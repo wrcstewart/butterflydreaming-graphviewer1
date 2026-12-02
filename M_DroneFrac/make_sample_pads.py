@@ -223,6 +223,33 @@ PADS = [
         target=-28.0,
     ),
     dict(
+        out='plugdata_drone_raw',
+        src='plugdata_drone_7692.wav',
+        # THE SAME TAKE WITH AS LITTLE PROCESSING AS POSSIBLE (2026-12-02), at the
+        # author's request: the plugdata patch ALREADY detunes three saw waves, so
+        # the builder's three detuned voices duplicate work the source has done.
+        # "I'm curious to know how it plays with just granulation."
+        #
+        # Everything optional is off:
+        #  - voices=[0]: one copy, no added detuning (beating on top of beating)
+        #  - smooth=0: no flattening — the source wanders only ~7 dB over 60 s
+        #    with no swell, and its slow movement is left as it is
+        #  - transpose 0
+        #  - a 36 s window, the pad's full length, so nothing repeats inside it;
+        #    the only loop is the module's own wrap at 36 s
+        # What remains: one gain to bring it to the set's level, and the 5 ms
+        # fades at both ends. Compare against `plugdata_drone` (2.5 s loop x 3
+        # voices) to hear what the builder's processing adds.
+        win=(12.00, 36.00),
+        smooth=0,
+        transpose=0,
+        voices=[0],
+        # -23.3 measured, not derived: at -20 the finished pad came out at
+        # -16.4 dB RMS with a -3.4 dB peak, too hot for grain summing. Lowered
+        # by the 3.3 dB that matches plugdata_drone (-19.7 RMS).
+        target=-23.3,
+    ),
+    dict(
         out='synth_pad_A2',
         src='synth_r110_20s_p9_1-2-3-4-5-6-8-2p41-5p13.wav',
         # SYNTHESISED by ../make_synth_pad.js — no upstream, no licence to

@@ -27,6 +27,7 @@ record, and a file that cannot be stated here should not be in the directory.
 | `paulx_drone.mp3` | **CC0** | Freesound 870087 through PaulXStretch — chain confirmed | **yes** |
 | `synth_pad_A2.mp3` | **CC0 by construction** | synthesised — **no upstream at all** | **yes** |
 | `plugdata_drone.mp3` | **CC0** | the author's own, made with Claude in plugdata — see below | **yes** |
+| `plugdata_drone_raw.mp3` | **CC0** | the same take, minimally processed — see below | **yes** |
 
 ## The two organ pads
 
@@ -601,6 +602,23 @@ with the settings used for the other processed sources:
 
 The source's channels are nearly independent (side/mid −0.5 dB), which makes
 it the widest source in the set.
+
+### plugdata_drone_raw — the same take, minimally processed
+
+Built at the author's request. The patch already detunes three saw waves, so
+the builder's own three detuned voices repeat work the source has done; this
+version is for hearing **how the take plays with granulation alone**.
+
+The settings:
+- one voice;
+- no flattening (`smooth=0`);
+- no transposition;
+- a 36 s window starting 12 s in, so nothing repeats inside the pad.
+
+The only processing left is the level and the 5 ms end fades. The target is
+−23.3, found by measuring the result: at −20 the pad came out too hot (peak
+−3.4 dB). Finished pad: RMS −19.7 dB, peak −6.8 dB, 0 of 720 windows transient,
+centroid 151 Hz (the source's own), flux 0.391.
 
 ## Loop length is a musical choice, not a technical one
 
