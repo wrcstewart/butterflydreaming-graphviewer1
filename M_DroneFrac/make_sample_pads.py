@@ -200,6 +200,29 @@ PADS = [
         target=-28.0,
     ),
     dict(
+        out='plugdata_drone',
+        src='plugdata_drone_7692.wav',
+        # MADE BY THE AUTHOR WITH CLAUDE IN PLUGDATA (2026-12-02), delivered as
+        # drone-take-7692.wav: 60.0 s, 24-bit/44.1k stereo, unnormalised
+        # (RMS -34.5 dB, peak -21.5). CC0 — the author's own work, no upstream.
+        #
+        # Measured before choosing anything:
+        #  - 0 of 1199 windows transient; 1 s RMS wanders -33.7 to -40.9 dB with
+        #    no swell or decay, so any window will do and none needs hunting
+        #  - centroid 151 Hz, 11.3% below C2 — already in register, so NO
+        #    transposition (the rule above: start a processed source at 0)
+        #  - spectral flux 0.407 in a 2 s window, in the Alchemy/PaulXStretch
+        #    range; side/mid -0.5 dB, i.e. the channels are nearly independent,
+        #    the widest source in the set
+        # 2.5 s window (13.75 s in, the flattest at that length, 3.9 dB spread)
+        # for the recognisable-loop reason in the note below.
+        win=(13.75, 2.50),
+        smooth=1.00,
+        transpose=0,
+        voices=[0, 6, -6],
+        target=-28.0,
+    ),
+    dict(
         out='synth_pad_A2',
         src='synth_r110_20s_p9_1-2-3-4-5-6-8-2p41-5p13.wav',
         # SYNTHESISED by ../make_synth_pad.js — no upstream, no licence to

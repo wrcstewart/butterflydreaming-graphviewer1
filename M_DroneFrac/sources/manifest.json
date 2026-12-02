@@ -74,6 +74,14 @@
       "seconds": 36.05
     },
     {
+      "id": "plugdata_drone",
+      "file": "plugdata_drone.mp3",
+      "v": "c00e75e873",
+      "label": "plugdata drone",
+      "bytes": 577245,
+      "seconds": 36.05
+    },
+    {
       "id": "synth_pad_a2",
       "file": "synth_pad_A2.mp3",
       "v": "f3c77bd17c",

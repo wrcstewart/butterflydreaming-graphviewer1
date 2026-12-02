@@ -26,6 +26,7 @@ record, and a file that cannot be stated here should not be in the directory.
 | `gtr_ens_Cmaj7.mp3` | **CC0** | 870087 through Ensemble + ChromaVerb — both algorithmic | **yes** |
 | `paulx_drone.mp3` | **CC0** | Freesound 870087 through PaulXStretch — chain confirmed | **yes** |
 | `synth_pad_A2.mp3` | **CC0 by construction** | synthesised — **no upstream at all** | **yes** |
+| `plugdata_drone.mp3` | **CC0** | the author's own, made with Claude in plugdata — see below | **yes** |
 
 ## The two organ pads
 
@@ -560,6 +561,46 @@ what stop it sounding like an organ. More `copies` and wider `cents` thicken the
 beating; higher `driftHz` and `driftDepth` give more movement at the cost of
 sounding pulsed. The filename describes the patch, so two attempts never
 collide.
+
+## plugdata_drone — the author's own drone (2026-12-02)
+
+**Origin.** The author made this drone with Claude in **plugdata**, a free
+graphical front end for the Pure Data audio programming language. It was
+delivered as `drone-take-7692.wav`. The author states that it is their own work
+and **CC0**.
+
+**Why there is no licence question.** A Pd patch contributes no audio of its
+own: oscillators and filters are computation. So, as with `synth_pad_A2`,
+nothing upstream needs a licence. That holds **on the assumption that the patch
+loads no sound files**. If a later take does load samples, those samples need
+their own entry here.
+
+**The master.** `plugdata_drone_7692.wav`:
+- 60.0 s, 24-bit, 44.1 kHz, stereo;
+- unnormalised: average level −34.5 dB, peak −21.5 dB.
+
+It is gitignored like every master.
+
+**Build.** It is built by `../make_sample_pads.py` (entry `plugdata_drone`)
+with the settings used for the other processed sources:
+- a 2.5 s window starting 13.75 s in;
+- level changes slower than 1.0 s divided out;
+- three voices at 0 and ±6 cents;
+- **no transposition**.
+
+**Measured.**
+
+| | source | finished pad |
+|---|---|---|
+| average level (RMS) | −34.5 dB | −19.7 dB (`paulx_drone` is the same) |
+| peak | −21.5 dB | −5.5 dB |
+| transient windows | 0 of 1199 | 0 of 720 |
+| centroid (average pitch of the energy) | 151 Hz | 170 Hz |
+| energy below C2 (65.4 Hz) | 11.3% | 12.4% |
+| spectral flux, 2 s window (how fast the timbre changes) | 0.407 | 0.410 |
+
+The source's channels are nearly independent (side/mid −0.5 dB), which makes
+it the widest source in the set.
 
 ## Loop length is a musical choice, not a technical one
 
