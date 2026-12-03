@@ -1540,3 +1540,15 @@ Detail and the author's words in `UserJourney_Notes.md`.
 | **Gateways' line grey** | DESCENDS_FROM colouring loop | **BUILT (`3490228`).** Width was already equal; white read thicker. |
 | **Collage Create-only** | `style.css` `#collage-btn` rule + `collageModeOk` | **BUILT (`169c3ab`).** The player-active exception removed from both. |
 | **Retrace reminder at Conversations** | `retraceHintFor`, `#retrace-hint` | **BUILT (`f21621f`).** Retired after Local is pressed (my choice; one line to change). Not yet seen on a phone. |
+
+## BUILT 2026-12-03 — the drone workbench
+
+Detail in `DroneWorkbench_Notes.md`; brief in `Drone-workbench-handover.md`.
+
+| design | where | status |
+|---|---|---|
+| **One-take builder** | `M_DroneFrac/make_sample_pads.py --wav --name` | **BUILT 2026-12-03.** Auto flattest window, level solved by measuring, record in `pads_auto.json`. Reproduced take 7692's hand choices. |
+| **Take watcher / shipper** | `M_DroneFrac/drone_ship.py`, `~/DroneWorkbench/Start-drone-watcher.command` | **BUILT 2026-12-03.** Tested on copies and a throwaway repo. **NOT yet run on a real plugdata-standalone take.** |
+| **Keep/discard before shipping** | — | **NOT BUILT** — every passing take ships, per the handover; add once there are many takes. |
+| **Pad sound development** (per-note offsets and pan, 5-7 saws with stereo spread, modulated delay, XY macro) | Pd patch | **NOT BUILT** — Claude chat's side; see handover §8. |
+| **Standalone fractal drone player** | — | **NOT BUILT** — handover §8, "later project". |

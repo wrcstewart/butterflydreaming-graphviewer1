@@ -1,0 +1,120 @@
+# Drone workbench — notes (2026-12-03)
+
+The workflow that turns a sound played in plugdata into a pad in BD's drone
+module (`M_DroneFrac`), with no Logic Pro in the chain. The original design
+brief is `Drone-workbench-handover.md`, written by Claude chat. This file
+records what was actually built, and where it differs from that brief.
+
+The author's aims, in their words: a workbench for (1) "getting nice sounds which
+may be polyphonic and controlled with the MPK", and (2) "when drone selected
+take a sound for the drone".
+
+---
+
+## 1. The pieces
+
+| piece | where | what |
+|---|---|---|
+| the synth | `~/DroneWorkbench/lush-pad-v8.pd` (copied from the Desktop) | vanilla Pd pad played from the MPK mini IV. DRONE_MODE, and RECORD (settle, then take) write `drone-take-NNNNN.wav` and then `drone-take-NNNNN.done` next to the patch |
+| the watcher | `M_DroneFrac/drone_ship.py` | sees each `.done`, checks the take, builds two pads, ships them into BD, commits and pushes |
+| the launcher | `~/DroneWorkbench/Start-drone-watcher.command` | double-click to start the watcher in a Terminal window |
+| the builder | `M_DroneFrac/make_sample_pads.py --wav … --name …` | the existing pad builder, given a one-take command-line form |
+| the record | `M_DroneFrac/pads_auto.json` | the settings used for every workbench pad, so `python3 make_sample_pads.py` with no arguments rebuilds them along with `PADS` |
+| the archive | `~/DroneWorkbench/takes/` (and `takes/rejected/`) | each raw take, its `.done`, and a JSON sidecar of measurements and outcome |
+
+## 2. Corrections to the handover (checked against the repository)
+
+1. **−28/−29 dB is a target per voice, not the finished level.** The finished
+   pads sit at about **−19.7 dB RMS**. A target has never equalled its result,
+   because of the voice sum, the limiter and the codec. So the builder now
+   builds, measures, corrects and rebuilds (up to 4 times, to within 0.3 dB).
+2. **There is no assumed root pitch.** The module's notes are `detune` offsets
+   in cents applied to whatever is in the file. A held chord is moved as a whole,
+   and its reference pitch is simply what was played. Polyphonic sources are fine:
+   Dmin7, Amin9 and Cmaj7 pads were already in the set.
+3. **The manifest is never written by hand.** `make_manifest.py` regenerates it
+   and adds each file's content hash, which is what keeps caches honest.
+4. **There is no "1 s RMS spread under 3 dB" check.** Take 7692 spread 7.2 dB
+   at 1 s and made a good pad, because the builder divides slow level out. The
+   check uses 5 s blocks instead, which catch a swell or a decay and ignore texture.
+5. **Commits go on the current branch.** Every take is one commit, so removing a
+   bad drone is one `git revert`.
+6. **`M_DroneFrac` is not its own repository.** It is a folder inside BD.
+
+## 3. Checks on a take (`check_take` in drone_ship.py)
+
+| check | rule | why |
+|---|---|---|
+| rate and channels | not 44.1 kHz → resampled; not stereo → spread to stereo | `writesf~` records at plugdata's engine rate |
+| length | ≥ 45 s | the raw variant needs 36 s plus a 1 s margin at each end |
+| clipping | peak < −0.5 dBFS | a flattened peak is in every grain read from there |
+| silence | RMS > −60 dB | DSP off records zeros without complaint |
+| attacks | ≤ 3 windows of 50 ms above 3× the median | every shipped pad scored 0; a note struck mid-take is heard in every grain read from that point |
+| swell | 5 s block levels span ≤ 6 dB (first and last 2 s trimmed) | a fade-in or a decay across the take, which no window choice can hide |
+
+A rejected take is kept in `takes/rejected/` with its reasons in the JSON. It is
+never deleted.
+
+## 4. The two variants (each passing take ships both)
+
+| name | what | from |
+|---|---|---|
+| `pd_NNNNN` | 2.5 s loop × 3 voices (0/+6/−6 cents), slow level divided out over 1 s, auto-chosen flattest window | the first pad built from take 7692 (`plugdata_drone`) |
+| `pd_NNNNN_raw` | 36 s, one voice, no flattening: only level and the 5 ms end fades | `plugdata_drone_raw`, the author's "how it plays with just granulation" |
+
+Neither variant transposes (synthesised material has never wanted it). If a
+take number recurs, the name gets `_b`, `_c`… The patch derives the number from
+a clock mod 90000, so a recurrence is possible.
+
+## 5. Running it
+
+1. Start the plugdata standalone. Settings (Cmd-,): Audio at **44100 Hz**,
+   MIDI input = the MPK, with a User preset loaded on the MPK. Open
+   `~/DroneWorkbench/lush-pad-v8.pd`, with DSP on.
+2. Double-click `~/DroneWorkbench/Start-drone-watcher.command`.
+3. Play. For a drone: DRONE_MODE on, hold the chord, press RECORD, hands off
+   for settle + take (10 + 75 s by default).
+4. The watcher prints the measurements, then either **READY — pick pd NNNNN,
+   pd NNNNN raw**, or **REJECTED — reason**. Reload the drone module and choose
+   from the dropdown.
+
+Options:
+- `--once file.wav` processes a single take;
+- `--dry-run` builds into a scratch folder and touches nothing;
+- `--variant x3|raw`;
+- `--note "text"`, or `--ask` to be prompted for a note on each passing take;
+- `--no-push`.
+
+## 6. How it was tested (2026-12-03)
+
+All runs were on copies; the real repository was untouched until commit.
+
+- **Builder, take 7692:** the auto window found **13.75 s**, the same window
+  chosen by hand on 12-02. Both variants reached −19.7 dB on the first build.
+  Time: 12 s.
+- **Rejections:**
+  - a 20 s slice: "too short";
+  - 50 s of silence at 48 kHz: resampled, then "silent (is DSP on?)";
+  - a 40 s fade-in: "swell 21.1 dB";
+  - clicks every 10 s: clipped, plus 30 attacks, plus swell.
+- **Watch mode, run for real** in a throwaway git copy of `M_DroneFrac`: one
+  `.done` for a short take and one for a good take. The short take went to
+  `takes/rejected/`. The good take shipped:
+  - 2 mp3s;
+  - manifest regenerated;
+  - 2 table rows plus a new section in SOURCES.md;
+  - `pads_auto.json` written;
+  - archived with its sidecar;
+  - one commit of five named files.
+- **Not tested:**
+  - the patch in the plugdata standalone (whether `.done` is written, the
+    rate, relative paths). The author's short test take answers all three;
+  - real MPK playing;
+  - the served-manifest line saying "yes" on a real ship (it correctly said
+    "NO" in the unserved copy).
+
+## Commits
+
+| commit | what |
+|---|---|
+| (this commit) | `make_sample_pads.py` one-take form; `drone_ship.py`; these notes; handover filed |

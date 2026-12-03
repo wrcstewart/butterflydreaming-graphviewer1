@@ -344,8 +344,9 @@ def _flatten(seg, N, sr, smooth):
     return seg
 
 
-def build(cfg):
-    src = os.path.join(SRCDIR, cfg['src'])
+def build(cfg, outdir=None):
+    outdir = outdir or SRCDIR
+    src = cfg.get('src_path') or os.path.join(SRCDIR, cfg['src'])
     if not os.path.exists(src):
         print('  SKIP %s — source not found' % cfg['out']); return
     chans, sr = read_any(src)
@@ -406,17 +407,139 @@ def build(cfg):
                    ['-filter_complex',
                     '%samix=inputs=%d:normalize=0[m];[m]alimiter=limit=0.63[o]' % (mix, n),
                     '-map', '[o]', '-c:a', 'pcm_s16le', wavout], check=True)
-    out = os.path.join(SRCDIR, '%s.mp3' % cfg['out'])
+    out = os.path.join(outdir, '%s.mp3' % cfg['out'])
     subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', wavout,
                     '-codec:a', 'libmp3lame', '-b:a', '128k', out], check=True)
     print('  %-18s loop %5.2f s x %d voices  ->  %d KB' % (
         cfg['out'] + '.mp3', N / sr * 2 ** (-cfg['transpose'] / 1200.0) if False else N / sr,
         n, os.path.getsize(out) // 1024))
+    return out
+
+
+# ── ONE TAKE FROM THE COMMAND LINE (2026-12-03, the drone workbench) ─────
+#
+#   python3 make_sample_pads.py --wav take.wav --name pd_12345 [--variant both]
+#
+# Builds one take without editing PADS by hand. Three things the hand-written
+# entries above did by eye are done here by measurement:
+#
+#  - THE WINDOW: the flattest stretch of the take at the variant's length,
+#    found on a 50 ms RMS envelope (as `win` was chosen by hand, 2026-12-02).
+#  - THE LEVEL: built, measured, corrected and rebuilt until the finished pad's
+#    RMS is TARGET_RMS. Every `target` above was "measured, not derived" — the
+#    figure that goes in never equals the figure that comes out (the voice sum,
+#    the limiter, the codec) — so the loop does that solving instead of a person.
+#  - THE RECORD: the settings actually used go into pads_auto.json, which
+#    `main()` builds after PADS, so a plain `python3 make_sample_pads.py` still
+#    rebuilds every pad, the workbench ones included (given their masters).
+#
+# Variants — the two built for take 7692 on 2026-12-02:
+#   x3   2.5 s loop, three voices at 0/+6/-6 cents, slow level divided out
+#   raw  36 s, one voice, no flattening: the take with granulation alone
+# Neither transposes: synthesised material has wanted none (see paulx_drone).
+#
+# With no arguments the script behaves exactly as before.
+
+import json
+AUTO_JSON  = os.path.join(HERE, 'pads_auto.json')
+TARGET_RMS = -19.7     # dB, the level of paulx_drone and both plugdata pads
+VARIANTS = {
+    'x3':  dict(length=2.50,   smooth=1.00, voices=[0, 6, -6], suffix='',     target=-28.0),
+    'raw': dict(length=LENGTH, smooth=0,    voices=[0],        suffix='_raw', target=-23.3),
+}
+
+
+def envelope_db(chans, sr, hop=0.05):
+    """50 ms RMS envelope of the channel average, in dB."""
+    w = int(hop * sr); n = len(chans[0]) // w; out = []
+    for k in range(n):
+        acc = 0.0
+        for i in range(k * w, (k + 1) * w):
+            x = sum(c[i] for c in chans) / len(chans)
+            acc += x * x
+        out.append(10 * math.log10(acc / w + 1e-20))
+    return out, hop
+
+
+def flattest_window(env, hop, length, margin=1.0):
+    """Start time of the `length`-second window with the smallest max-min
+    spread of the envelope, keeping `margin` s clear of both ends (where the
+    take may still be settling or cut). Returns (start, spread_db)."""
+    span = int(round(length / hop)); lo = int(round(margin / hop))
+    hi = len(env) - lo - span
+    if hi < lo:
+        raise SystemExit('take too short for a %.1f s window' % length)
+    best = None
+    for a in range(lo, hi + 1, max(1, int(0.25 / hop))):
+        seg = env[a:a + span]; d = max(seg) - min(seg)
+        if best is None or d < best[1]:
+            best = (a * hop, d)
+    return best
+
+
+def measure_rms(path):
+    chans, sr = read_any(path)
+    n = len(chans[0]) * len(chans)
+    rms = math.sqrt(sum(x * x for c in chans for x in c) / n)
+    peak = max(abs(x) for c in chans for x in c)
+    return 20 * math.log10(rms + 1e-12), 20 * math.log10(peak + 1e-12)
+
+
+def build_take(wav, name, variants, outdir=None, record=True, note=''):
+    chans, sr = read_any(wav)
+    env, hop = envelope_db(chans, sr)
+    del chans
+    results = []
+    for v in variants:
+        spec = VARIANTS[v]
+        start, spread = flattest_window(env, hop, spec['length'])
+        cfg = dict(out=name + spec['suffix'], src=os.path.basename(wav),
+                   src_path=os.path.abspath(wav),
+                   win=(round(start, 2), spec['length']), smooth=spec['smooth'],
+                   transpose=0, voices=spec['voices'], target=spec['target'])
+        for attempt in range(4):
+            out = build(cfg, outdir)
+            rms, peak = measure_rms(out)
+            err = TARGET_RMS - rms
+            if abs(err) <= 0.3:
+                break
+            cfg['target'] = round(cfg['target'] + err, 2)
+        print('  %-22s window %.2f s at %.2f s (spread %.1f dB)  RMS %.1f  peak %.1f  target %.2f'
+              % (cfg['out'], spec['length'], start, spread, rms, peak, cfg['target']))
+        cfg.pop('src_path')
+        cfg.update(variant=v, measured=dict(rms=round(rms, 1), peak=round(peak, 1),
+                                            window_spread_db=round(spread, 1)))
+        if note:
+            cfg['note'] = note
+        results.append(dict(cfg, mp3=out))
+        if record:
+            entries = json.load(open(AUTO_JSON)) if os.path.exists(AUTO_JSON) else []
+            entries = [e for e in entries if e['out'] != cfg['out']] + [cfg]
+            json.dump(entries, open(AUTO_JSON, 'w'), indent=2)
+            open(AUTO_JSON, 'a').write('\n')
+    return results
 
 
 def main():
+    import argparse
+    ap = argparse.ArgumentParser(description='Build the drone pads (all, or one take).')
+    ap.add_argument('--wav', help='build ONE take from this WAV instead of every pad')
+    ap.add_argument('--name', help='pad name for --wav, e.g. pd_12345')
+    ap.add_argument('--variant', choices=['x3', 'raw', 'both'], default='both')
+    ap.add_argument('--out-dir', help='write the mp3s here instead of sources/ (and do not record them)')
+    ap.add_argument('--note', default='', help='free text stored with the take')
+    a = ap.parse_args()
+    if a.wav:
+        if not a.name:
+            ap.error('--wav needs --name')
+        vs = ['x3', 'raw'] if a.variant == 'both' else [a.variant]
+        build_take(a.wav, a.name, vs, a.out_dir, record=not a.out_dir, note=a.note)
+        return
     for cfg in PADS:
         build(cfg)
+    if os.path.exists(AUTO_JSON):
+        for cfg in json.load(open(AUTO_JSON)):
+            build(cfg)
 
 
 if __name__ == '__main__':
