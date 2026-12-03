@@ -1,0 +1,44 @@
+[
+  {
+    "out": "pd_42026",
+    "src": "drone-take-42026.wav",
+    "win": [
+      62.5,
+      2.5
+    ],
+    "smooth": 1.0,
+    "transpose": 0,
+    "voices": [
+      0,
+      6,
+      -6
+    ],
+    "target": -28.0,
+    "variant": "x3",
+    "measured": {
+      "rms": -19.7,
+      "peak": -4.9,
+      "window_spread_db": 6.8
+    }
+  },
+  {
+    "out": "pd_42026_raw",
+    "src": "drone-take-42026.wav",
+    "win": [
+      16.0,
+      36
+    ],
+    "smooth": 0,
+    "transpose": 0,
+    "voices": [
+      0
+    ],
+    "target": -23.3,
+    "variant": "raw",
+    "measured": {
+      "rms": -19.7,
+      "peak": -6.5,
+      "window_spread_db": 15.5
+    }
+  }
+]

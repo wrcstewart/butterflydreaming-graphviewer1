@@ -28,6 +28,8 @@ record, and a file that cannot be stated here should not be in the directory.
 | `synth_pad_A2.mp3` | **CC0 by construction** | synthesised — **no upstream at all** | **yes** |
 | `plugdata_drone.mp3` | **CC0** | the author's own, made with Claude in plugdata — see below | **yes** |
 | `plugdata_drone_raw.mp3` | **CC0** | the same take, minimally processed — see below | **yes** |
+| `pd_42026.mp3` | **CC0** | lush-pad-v8 workbench take 42026 (x3) — see below | **yes** |
+| `pd_42026_raw.mp3` | **CC0** | lush-pad-v8 workbench take 42026 (raw) — see below | **yes** |
 
 ## The two organ pads
 
@@ -619,6 +621,20 @@ The only processing left is the level and the 5 ms end fades. The target is
 −23.3, found by measuring the result: at −20 the pad came out too hot (peak
 −3.4 dB). Finished pad: RMS −19.7 dB, peak −6.8 dB, 0 of 720 windows transient,
 centroid 151 Hz (the source's own), flux 0.391.
+
+## Workbench takes — lush-pad-v8 in the plugdata standalone
+
+Made by the author, playing `lush-pad-v8.pd` (vanilla Pure Data, written with
+Claude) on the MPK mini IV in the plugdata standalone. Each take was shipped
+automatically by `../drone_ship.py`. **CC0**: the patch is all oscillators,
+filters and reverb, computed, with no sound files loaded, so there is nothing
+upstream. Masters are gitignored. Their settings are in `../pads_auto.json`, and
+the raw takes are archived in `~/DroneWorkbench/takes/` with JSON sidecars.
+
+| pad | take | date | window | RMS / peak | note |
+|---|---|---|---|---|---|
+| `pd_42026` | 42026 | 2026-12-03 | 2.50 s at 62.50 s | -19.7 / -4.9 dB |  |
+| `pd_42026_raw` | 42026 | 2026-12-03 | 36.00 s at 16.00 s | -19.7 / -6.5 dB |  |
 
 ## Loop length is a musical choice, not a technical one
 
