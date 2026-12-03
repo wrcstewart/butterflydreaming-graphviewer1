@@ -113,8 +113,67 @@ All runs were on copies; the real repository was untouched until commit.
   - the served-manifest line saying "yes" on a real ship (it correctly said
     "NO" in the unserved copy).
 
+## 7. The live monitor: `music_module.html?live=1` (2026-12-03)
+
+The author: "Option 1 sounds the way to go … Effectively we are developing both
+the monitor (therefore the module player) and the originating sound via
+plugdata patch." Detuning stays in both places: in the patch (baked into the
+sound) and in the module's own controls (applied fresh on each grain).
+
+**Not a copy.** The monitor is the drone module itself, opened directly with
+`?live=1`. Inside BD the flag is never set and nothing changes. So the monitor
+and the module cannot drift apart: anything developed in the monitor is
+already in the module.
+
+**The plumbing.** plugdata → **BlackHole 2ch** (a virtual audio device that is
+an output for plugdata and an input for the browser) → the page. BlackHole is
+not about matching: it is only a cable, because a web page can read an INPUT
+device and nothing else.
+
+**What the page does:**
+- it keeps the last 40 s of input in a ring buffer, through an AudioWorklet;
+- **Grab** turns the latest `length` s (default 8) into the GrainPlayers'
+  sample, by `buffer.set()` on the running players, so playback never stops;
+- **every** N s (default 10, 0 = off) repeats the grab while "◉ live input" is
+  selected. Picking a file sample stops it.
+- each grab is levelled to −19.7 dB RMS, peak capped at 0.89, and its loop is
+  made seamless with a 0.25 s equal-power crossfade of the extra tail into the
+  start. That last part is better than the builder's 5 ms fades, which leave a
+  dip at every wrap.
+- **Bake** renders the live material too.
+- the x3 variant (3 detuned copies) is NOT emulated.
+
+**Setup (once):**
+1. `brew install blackhole-2ch` (asks for the password; the Mac may need to
+   restart its audio).
+2. plugdata Settings → Audio → output **BlackHole 2ch** at 44100 Hz. To hear
+   the dry patch as well, make a Multi-Output Device (BlackHole + speakers) in
+   Audio MIDI Setup and choose that.
+3. Open `http://localhost:8080/bd_M_DroneFrac/music_module.html?live=1` in
+   Chrome. Press **Connect input** and allow microphone access; BlackHole is
+   picked automatically if present. Then **Grab**, then **Play**.
+
+**Recording takes still works as before:** plugdata's `writesf~` records
+whatever the output device is, and the watcher ships the takes.
+
+**Tested (headless Chrome, fake audio input standing in for BlackHole):**
+- the row appears and "◉ live input" heads the dropdown;
+- Connect lists the inputs; the meter reads −17.0 dB;
+- Grab of 8 s: input −17.1 dB, gain −2.6 dB, and the dropdown switches to live;
+- Play runs.
+
+The first run caught `createScriptProcessor` missing on Tone's wrapped
+context, which is why the AudioWorklet is used.
+
+**Not tested:**
+- real BlackHole (not installed at the time);
+- hearing the swap;
+- the auto-refresh timer firing.
+
 ## Commits
 
 | commit | what |
 |---|---|
-| (this commit) | `make_sample_pads.py` one-take form; `drone_ship.py`; these notes; handover filed |
+| `aa9ddaa` | `make_sample_pads.py` one-take form; `drone_ship.py`; these notes; handover filed |
+| `958f131` | first real take, 42026, shipped by the watcher |
+| (this commit) | live monitor `?live=1` in `music_module.html`; canaries BLUE 2026-12-03a |

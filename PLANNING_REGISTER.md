@@ -1551,4 +1551,5 @@ Detail in `DroneWorkbench_Notes.md`; brief in `Drone-workbench-handover.md`.
 | **Take watcher / shipper** | `M_DroneFrac/drone_ship.py`, `~/DroneWorkbench/Start-drone-watcher.command` | **BUILT 2026-12-03.** Tested on copies and a throwaway repo. **NOT yet run on a real plugdata-standalone take.** |
 | **Keep/discard before shipping** | — | **NOT BUILT** — every passing take ships, per the handover; add once there are many takes. |
 | **Pad sound development** (per-note offsets and pan, 5-7 saws with stereo spread, modulated delay, XY macro) | Pd patch | **NOT BUILT** — Claude chat's side; see handover §8. |
-| **Standalone fractal drone player** | — | **NOT BUILT** — handover §8, "later project". |
+| **Live monitor** (the "standalone", as the module itself) | `M_DroneFrac/music_module.html?live=1` | **BUILT 2026-12-03.** plugdata → BlackHole → the module's own grains and effects. Tested headless with a fake input; **NOT yet with real BlackHole.** |
+| **x3 variant in the monitor** | — | **NOT BUILT** — the monitor plays raw; x3 is heard only after shipping. |

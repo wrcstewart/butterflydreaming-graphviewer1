@@ -398,7 +398,7 @@
        one move on EVERY change, "including scripts" — a canary that stays put
        after a DB write leaves no way to tell a reload picked the new text up,
        which is the one case the colour was never being bumped for. */
-    background: #27ae60 !important;
+    background: #2980b9 !important;
     color: #fff !important;
   }
   .big-btn.stop { background: #e59b9b !important; }
@@ -493,6 +493,13 @@
      DEFAULTS TO FALSE, so BD and any host that says nothing keeps the button
      and nothing already working changes. */
   body.host-script-panel #copy-script-btn { display: none; }
+  /* ── LIVE MONITOR (?live=1, 2026-12-03) — see the script block "LIVE MONITOR" */
+  #live-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+              margin-top: 6px; font-size: 0.75rem; color: var(--dim); }
+  #live-row select, #live-row input { font-size: 16px; background: #111; color: var(--ink);
+              border: 1px solid #666; border-radius: 3px; }
+  #live-row input { width: 3.2em; }
+  #live-row .live-read { font-variant-numeric: tabular-nums; color: var(--ink); }
   #status:empty { display: none; }
   #status { font-size: 0.6rem; color: var(--dim); }
   /* ── output-only: the module's OUTPUT and nothing else (2026-10-08) ──
@@ -1038,6 +1045,12 @@ function buildSampleSelect() {
     opt.textContent = SAMPLE_LABELS[id] || id;
     if (id === current) opt.selected = true;
     sel.appendChild(opt);
+  }
+  if (LIVE_MODE) {
+    const opt = document.createElement('option');
+    opt.value = LIVE_ID; opt.textContent = '◉ live input';
+    sel.insertBefore(opt, sel.firstChild);
+    if (liveActive) sel.value = LIVE_ID;
   }
 }
 
@@ -2087,6 +2100,8 @@ function announce() {
 // ── Sample selection ───────────────────────────────────────────────────
 document.getElementById('sample-select').addEventListener('change', (e) => {
   const id = e.target.value;
+  if (id === LIVE_ID) { liveGrab(true); return; }
+  liveActive = false;               // a file sample was chosen: stop refreshing
   if (!SAMPLES[id]) return;
   // STOP FIRST. loadSample disposes the running GrainPlayer and builds a new
   // one, so without this the transport would go on firing trajectory events at
@@ -2404,6 +2419,211 @@ storedText = [
   '%%bd_p_balance 0.00',
   '',
 ].join('\n');
+
+// ── LIVE MONITOR (?live=1, 2026-12-03) ─────────────────────────────────
+// The drone workbench's monitor: hear a plugdata patch AS THIS MODULE PLAYS IT,
+// while it is being played. Open this file directly with ?live=1. Inside BD
+// the flag is never set and none of this runs.
+//
+// plugdata outputs to BlackHole, a virtual audio device that is both an output
+// (plugdata plays into it) and an input (this page records from it). The page
+// keeps the last 40 s of that input in a ring buffer. A GRAB turns the most
+// recent `length` seconds into the GrainPlayers' sample, so it goes through the
+// SAME grains, chorus, vibrato, reverb and fractal trajectory as any pad. It
+// is the module's code, not a copy, so monitor and module cannot drift apart.
+//
+// What a grab does to the audio, mirroring make_sample_pads.py's raw variant:
+//  - LEVEL to -19.7 dB RMS, the finished level of every workbench pad
+//  - a SEAMLESS LOOP: the extra 0.25 s after the window is crossfaded
+//    (equal power) into its start, so the wrap is continuous; the builder's
+//    5 ms fades to zero would put a dip in every pass
+// The x3 variant (2.5 s loop x 3 detuned copies) is NOT emulated: detuning
+// stays a matter for the patch and for the module's own controls.
+//
+// The swap is buffer.set() on the running GrainPlayers, so playback is not
+// stopped; the next grains read the new material.
+const LIVE_MODE = new URLSearchParams(location.search).get('live') === '1';
+const LIVE_ID = '__live__';
+const LIVE_TARGET_DB = -19.7;
+const LIVE_RING_S = 40, LIVE_XF_S = 0.25;
+let liveActive = false, liveRing = null, liveW = 0, liveFill = 0, liveSR = 44100;
+let liveStream = null, liveSrc = null, liveProc = null, liveTimer = null, liveLastGrab = 0;
+
+function liveEl(id) { return document.getElementById(id); }
+
+function buildLiveRow() {
+  const row = document.createElement('div');
+  row.id = 'live-row';
+  row.innerHTML =
+    '<button id="live-connect" type="button">Connect input</button>' +
+    '<select id="live-device" aria-label="Live input device" hidden></select>' +
+    '<button id="live-grab" type="button" disabled>Grab</button>' +
+    '<label>length <input id="live-len" type="number" min="1" max="36" step="0.5" value="8"> s</label>' +
+    '<label>every <input id="live-every" type="number" min="0" max="120" step="1" value="10"> s</label>' +
+    '<span class="live-read" id="live-read">input not connected</span>';
+  document.querySelector('.output-panel').appendChild(row);
+  liveEl('live-connect').addEventListener('click', liveConnect);
+  liveEl('live-device').addEventListener('change', () => liveOpen(liveEl('live-device').value));
+  liveEl('live-grab').addEventListener('click', () => liveGrab(true));
+  liveEl('live-every').addEventListener('change', liveSchedule);
+}
+
+async function liveConnect() {
+  // Inside the click: the AudioContext and the microphone permission both want
+  // a gesture, and a gesture does not survive an await, so start() comes first.
+  await Tone.start();
+  try {
+    const probe = await navigator.mediaDevices.getUserMedia({ audio: true });
+    probe.getTracks().forEach(t => t.stop());
+  } catch (err) {
+    liveEl('live-read').textContent = 'input refused: ' + err.message; return;
+  }
+  const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+  const sel = liveEl('live-device');
+  sel.innerHTML = '';
+  for (const d of devs) {
+    const o = document.createElement('option');
+    o.value = d.deviceId; o.textContent = d.label || d.deviceId.slice(0, 8);
+    sel.appendChild(o);
+  }
+  const bh = devs.find(d => /blackhole/i.test(d.label));
+  if (bh) sel.value = bh.deviceId;
+  sel.hidden = false;
+  liveEl('live-connect').hidden = true;
+  if (!bh) liveEl('live-read').textContent = 'BlackHole not found — pick an input';
+  await liveOpen(sel.value);
+}
+
+async function liveOpen(deviceId) {
+  if (liveStream) liveStream.getTracks().forEach(t => t.stop());
+  if (liveProc) { try { liveSrc.disconnect(); liveProc.disconnect(); } catch (_) {} }
+  // Every browser "voice" treatment OFF: echo cancellation, noise suppression
+  // and auto gain would each reshape a drone, and the auto gain would undo the
+  // level a take is meant to carry.
+  liveStream = await navigator.mediaDevices.getUserMedia({ audio: {
+    deviceId: { exact: deviceId }, channelCount: 2,
+    echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  const ctx = Tone.getContext().rawContext;
+  liveSR = ctx.sampleRate;
+  liveRing = [new Float32Array(LIVE_RING_S * liveSR), new Float32Array(LIVE_RING_S * liveSR)];
+  liveW = 0; liveFill = 0;
+  liveSrc = ctx.createMediaStreamSource(liveStream);
+  // An AudioWorklet that only COPIES samples out, batched to 4096 frames per
+  // message. Not a ScriptProcessor: Tone's rawContext is a
+  // standardized-audio-context wrapper that has no createScriptProcessor
+  // (found by the first headless test). The worklet's code is a Blob URL, so
+  // there is still no separate file. Its output is silence, routed through a
+  // zero gain so that the node is pulled by the graph and keeps running.
+  if (!liveOpen.loaded) {
+    const code = `class LiveCap extends AudioWorkletProcessor {
+      constructor() { super(); this.n = 0; this.L = new Float32Array(4096); this.R = new Float32Array(4096); }
+      process(inputs) {
+        const inp = inputs[0];
+        if (inp && inp.length) {
+          const L = inp[0], R = inp[1] || inp[0];
+          for (let i = 0; i < L.length; i++) {
+            this.L[this.n] = L[i]; this.R[this.n] = R[i];
+            if (++this.n === 4096) { this.port.postMessage([this.L, this.R]);
+              this.L = new Float32Array(4096); this.R = new Float32Array(4096); this.n = 0; }
+          }
+        }
+        return true;
+      }
+    }
+    registerProcessor('bd-live-cap', LiveCap);`;
+    await Tone.getContext().addAudioWorkletModule(
+      URL.createObjectURL(new Blob([code], { type: 'application/javascript' })), 'bd-live-cap');
+    liveOpen.loaded = true;
+  }
+  liveProc = Tone.getContext().createAudioWorkletNode('bd-live-cap', {
+    numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
+    channelCount: 2, channelCountMode: 'explicit' });
+  liveProc.port.onmessage = (ev) => {
+    const [L, R] = ev.data, n = L.length, N = liveRing[0].length;
+    for (let i = 0; i < n; i++) { liveRing[0][liveW] = L[i]; liveRing[1][liveW] = R[i]; liveW = (liveW + 1) % N; }
+    liveFill = Math.min(N, liveFill + n);
+  };
+  const mute = ctx.createGain(); mute.gain.value = 0;
+  liveSrc.connect(liveProc); liveProc.connect(mute); mute.connect(ctx.destination);
+  liveEl('live-grab').disabled = false;
+  const track = liveStream.getAudioTracks()[0];
+  console.log('[live] input: ' + (track && track.label) + ' at ' + liveSR + ' Hz');
+  liveSchedule();
+  liveMeter();
+}
+
+// The most recent `sec` seconds of the ring, oldest first.
+function liveTail(sec) {
+  const N = liveRing[0].length, n = Math.min(Math.round(sec * liveSR), liveFill);
+  const out = [new Float32Array(n), new Float32Array(n)];
+  for (let c = 0; c < 2; c++)
+    for (let i = 0; i < n; i++) out[c][i] = liveRing[c][(liveW - n + i + N) % N];
+  return out;
+}
+function rmsDb(chs) {
+  let s = 0, n = 0;
+  for (const c of chs) { for (let i = 0; i < c.length; i++) s += c[i] * c[i]; n += c.length; }
+  return 10 * Math.log10(s / Math.max(1, n) + 1e-20);
+}
+
+function liveMeter() {
+  clearInterval(liveMeter.t);
+  liveMeter.t = setInterval(() => {
+    if (!liveRing) return;
+    const db = rmsDb(liveTail(0.5));
+    const ago = liveLastGrab ? Math.round((Date.now() - liveLastGrab) / 1000) + ' s ago' : 'none yet';
+    liveEl('live-read').textContent =
+      'in ' + (db < -90 ? 'silent' : db.toFixed(1) + ' dB') + ' · last grab ' + ago;
+  }, 500);
+}
+
+function liveSchedule() {
+  clearInterval(liveTimer); liveTimer = null;
+  const every = parseFloat(liveEl('live-every').value) || 0;
+  if (every > 0) liveTimer = setInterval(() => { if (liveActive) liveGrab(false); }, every * 1000);
+}
+
+function liveGrab(byHand) {
+  if (!liveRing) { setStatus('connect the live input first', true); return; }
+  const len = Math.max(1, Math.min(36, parseFloat(liveEl('live-len').value) || 8));
+  const need = len + LIVE_XF_S;
+  if (liveFill < need * liveSR) { setStatus('live: only ' + (liveFill / liveSR).toFixed(1) + ' s captured so far', true); return; }
+  const src = liveTail(need);
+  const db = rmsDb(src);
+  if (db < -75) { setStatus('live: no signal — is plugdata’s output set to BlackHole, with DSP on?', true); return; }
+  const N = Math.round(len * liveSR), X = src[0].length - N;
+  // Level first, capped at +60 dB so a near-silent input is not blown up into noise.
+  const gain = Math.min(1000, Math.pow(10, (LIVE_TARGET_DB - db) / 20));
+  const ab = Tone.getContext().rawContext.createBuffer(2, N, liveSR);
+  let peak = 0;
+  for (let c = 0; c < 2; c++) {
+    const s = src[c], o = ab.getChannelData(c);
+    for (let i = 0; i < N; i++) {
+      let v = s[i];
+      if (i < X) { const a = Math.PI / 2 * i / X; v = s[i] * Math.sin(a) + s[N + i] * Math.cos(a); }
+      o[i] = v * gain; peak = Math.max(peak, Math.abs(o[i]));
+    }
+  }
+  if (peak > 0.89) { const k = 0.89 / peak; for (let c = 0; c < 2; c++) { const o = ab.getChannelData(c); for (let i = 0; i < N; i++) o[i] *= k; } }
+  // Bake renders from `buffer`, so it renders the live material too.
+  buffer = new Tone.ToneAudioBuffer(ab);
+  for (const g of [grain, grain2]) if (g) g.buffer.set(ab);
+  bufferReady = !!grain;
+  liveActive = true; liveLastGrab = Date.now();
+  const sel = document.getElementById('sample-select');
+  if (sel) sel.value = LIVE_ID;
+  updateControls();
+  setStatus('');
+  console.log('[live] grab ' + len + ' s, input ' + db.toFixed(1) + ' dB, gain ' +
+              (20 * Math.log10(gain)).toFixed(1) + ' dB, peak ' + (20 * Math.log10(peak + 1e-12)).toFixed(1) + (byHand ? ' (by hand)' : ''));
+}
+
+if (LIVE_MODE) {
+  document.body.classList.add('no-host-chrome');
+  buildLiveRow();
+  console.log('[live] monitor mode — plugdata -> BlackHole -> this page');
+}
+
 params = parseScript(storedText);
 buildSampleSelect();
 // Fetch the real list, then re-sync: syncSteppersFromScript decides which
