@@ -170,10 +170,61 @@ context, which is why the AudioWorklet is used.
 - hearing the swap;
 - the auto-refresh timer firing.
 
+## 8. Session end, 2026-12-03 — status and an open question
+
+**Done:**
+- BlackHole 2ch is installed, and the Mac rebooted. BD, the tunnel and Memgraph
+  all came back by themselves (launchd agents, and the Docker container's
+  restart policy is `unless-stopped`).
+- The watcher was restarted by double-clicking `Start-drone-watcher.command`. A
+  reboot does NOT restart it.
+- plugdata's output is set to BlackHole. So plugdata itself is now SILENT,
+  correctly: its test tone and the keyboard both go into BlackHole. The Mac's
+  own output must stay on the speakers, because that is where the monitor (in
+  Chrome) plays.
+
+**Not yet confirmed:** the monitor meter reading a level from BlackHole, Grab,
+and hearing it. Start the next session there.
+- plugdata's Audio settings showed no sample-rate field. That does not matter:
+  the browser converts any rate, and the watcher resamples takes. To fix it
+  anyway, use Audio MIDI Setup → BlackHole 2ch → 44,100 Hz.
+- plugdata's DSP switch was not found either. The patch's init message ends
+  `pd dsp 1`, so DSP turns on when the patch loads.
+
+**The author's question: "the sounds are sounding better than they do in the
+BD player — I wonder why?"** It is not yet clear which two things were
+compared, so these are the candidate reasons for each pairing. None has been
+measured yet.
+
+- **plugdata direct vs a shipped pad in BD.** Every stage between them can
+  change the sound:
+  - the pad builder's choices. x3 has a 2.5 s loop (audible repetition), slow
+    level divided out, and +6/−6 cent copies; raw has 5 ms fades to zero, a
+    small dip at every wrap.
+  - MP3 at 128 kbit/s;
+  - the module's own chain: grains, ch2 two octaves up (+2400 cents) at −5 dB,
+    chorus, vibrato, reverb (wet 0.45), EQ and limiter. These are all things a
+    drone may or may not want.
+- **Monitor (`?live=1`) vs the same take as a shipped pad.** Same module code,
+  but:
+  - the monitor's loop is a 0.25 s crossfade, with no dip;
+  - its material is refreshed every 10 s, so the grains never meet the same
+    loop for long;
+  - no MP3;
+  - it is raw only, never x3.
+- **Desktop vs phone, or the speakers.** Same file, different playback.
+
+**Next step:** find out which comparison it was, then A/B (switch between two
+versions and compare) one difference at a time. For example, hear the same
+take as `pd_N_raw` and live in the monitor, both at the same grain settings.
+If the crossfade loop is the difference, the builder can use it too (a small
+change to `make_sample_pads.py`).
+
 ## Commits
 
 | commit | what |
 |---|---|
 | `aa9ddaa` | `make_sample_pads.py` one-take form; `drone_ship.py`; these notes; handover filed |
 | `958f131` | first real take, 42026, shipped by the watcher |
-| (this commit) | live monitor `?live=1` in `music_module.html`; canaries BLUE 2026-12-03a |
+| `8b665d5` | live monitor `?live=1` in `music_module.html`; canaries BLUE 2026-12-03a |
+| (this commit) | session-end notes §8; CONTINUATION section |

@@ -709,3 +709,32 @@ Read **`Lorenz_Notes.md` §3**.
   - Device (AV) rendering;
   - a Standalone page;
   - a lexicon entry `Lorenz3D` (only if the voice needs it).
+
+## Added 2026-11-19 to 2026-12-03 — Information routes, work methods, the drone workbench
+
+- **Information routes through Aims (11-19):** the edges out to Methods and
+  Development Status are drawn faint (`route_faint`), and a new strong
+  Aims→Methods edge carries `route_strong`. See `UserJourney_Notes.md` §8.
+- **`General_Work_Methods.md` (11-19):** the working routines, written so they
+  can be carried into other projects. The first is the author's Welsh project
+  in `~/welsh`.
+- **Drone pads from the author's own plugdata takes (12-02):**
+  - `plugdata_drone` (a 2.5 s loop × 3 detuned copies);
+  - `plugdata_drone_raw` (36 s, one voice, level only).
+- **The drone workbench (12-03).** Read **`DroneWorkbench_Notes.md`** first.
+  - **Take → pad:** plugdata `lush-pad-v8.pd` records a take into
+    `~/DroneWorkbench`. `M_DroneFrac/drone_ship.py` checks it, builds `pd_N`
+    and `pd_N_raw`, ships them into the module, commits and pushes.
+  - **First real take:** 42026 shipped end to end.
+  - **The live monitor:** `bd_M_DroneFrac/music_module.html?live=1` is the
+    module itself with a live input (plugdata → BlackHole → browser).
+    BlackHole was installed and the Mac rebooted.
+  - **Status at the end of the day:** the full live chain (meter reading,
+    Grab, hearing it) was NOT yet confirmed by the author.
+  - **An open question from the author:** the sounds seem better than in the
+    BD player. Why? The candidate reasons are in `DroneWorkbench_Notes.md` §8.
+  - **The author's direction:** develop the monitor (and therefore the module)
+    and the plugdata patch together. Detune stays available in both. Claude
+    chat is out of the loop "for the time being".
+- **Canaries:** BLUE, build 2026-12-03a.
+
