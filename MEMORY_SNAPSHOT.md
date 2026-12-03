@@ -28,121 +28,120 @@ Sections: 119 files.
 ```markdown
 # Memory Index
 
-- **[Shan Shui — page + BD module (2026-11-12)](project_shan_shui.md)** — entry point repo `ShanShuiEndless_Notes.md` § START HERE. Module `bd_V_ShanShuiV1` BUILT; node ShanShui_001 under Mountain/Water. Next: author tweaks, then ranging. Scene code exists TWICE (page + module).
-- **[Drone workbench — plugdata take → BD pad (2026-12-03)](project_drone_workbench.md)** — repo `DroneWorkbench_Notes.md`. `M_DroneFrac/drone_ship.py` watches `~/DroneWorkbench`; two pads per take; finished level −19.7 dB, solved by measuring. Not yet run on a real take.
-- **[Lorenz — Workbench, root butterfly, BD module (2026-11-15)](project_lorenz.md)** — repo `Lorenz_Notes.md`. Module `bd_V_LorenzV1`, node Lorenz3D_001 under Graphics→LorenzEqu; the author's first VR test node. Root butterfly is a canvas BEHIND #cy. Colour control: author to decide.
-- **[User journey — JOURNEY_ARROWS, route-taken, retrace hint (2026-11-14)](project_user_journey.md)** — repo `UserJourney_Notes.md`. Hub arrows = one table line; edge direction in DB is inconsistent, so head end is per edge. Collage is Create-only.
-- [Scaling (2026-08-23, **corrected 2026-11-02**)](project_scaling.md) — the ~12.6x per-edge duplication was **FIXED 2026-10-08**; do not repeat that figure. What binds is that ALL text ships at boot — 137 KB / 506 nodes.
-- **[Start with the doc indexes](project_docs_navigation.md)** — `DOCS_INDEX.md` (what each doc is) and `PLANNING_REGISTER.md` (how far each design is built, plus every unbuilt item in one table). Both are linked from HowToRestore.md as step 0.
+- **[Shan Shui — page + BD module (2026-11-12)](project_shan_shui.md)** — entry point repo `ShanShuiEndless_Notes.md` § START HERE.
+- **[Drone workbench — plugdata take → BD pad (2026-12-03)](project_drone_workbench.md)** — repo `DroneWorkbench_Notes.md`. `M_DroneFrac/drone_ship.py` watches …
+- **[Lorenz — Workbench, root butterfly, BD module (2026-11-15)](project_lorenz.md)** — repo `Lorenz_Notes.md`. Module `bd_V_LorenzV1`, node Lorenz3D_001 under …
+- **[User journey — JOURNEY_ARROWS, route-taken, retrace hint (2026-11-14)](project_user_journey.md)** — repo `UserJourney_Notes.md`. Hub arrows = one table line;
+- [Scaling (2026-08-23, **corrected 2026-11-02**)](project_scaling.md) — the ~12.6x per-edge duplication was **FIXED 2026-10-08**;
+- **[Start with the doc indexes](project_docs_navigation.md)** — `DOCS_INDEX.md` (what each doc is) and `PLANNING_REGISTER.md` (how far each …
 
-- [Stable IDs — DONE (2026-08-21)](project_stable_ids.md) — **cy node ids ARE the durable `url` now**, not Memgraph elementId. No NODE id may come from getElementId (edges may). `nodeId()`'s fallback is load-bearing — 42 edges have url-less orphan endpoints.
-- [Docs navigation (2026-08-23)](project_docs_navigation.md) — `DOCS_INDEX.md` = what each repo doc IS; `PLANNING_REGISTER.md` = how far each design is BUILT, ending in every unbuilt item in one table.
-- [Cluster-view layout (2026-08-22/23)](project_cluster_layout.md) — gateways carry `seq = -1`, so the seq-grid branch fires for EVERY cluster view. Pattern: seed → simulate → shift the group whole.
-- [Verify the effect, not the exit code (2026-08-23)](feedback_verify_the_effect.md) — a failed step inside a multi-command shell invocation still prints the `PUSHED` line that follows it. …
-- [DB edits need a RELOAD (2026-09-29)](feedback_db_edits_need_a_reload.md) — node text loads with the graph **at boot**, so a `bd_tool` edit never reaches a running BD and **re-tapping shows the stale copy**. Say "reload BD" after editing stored text.
-- [Magnitude is not direction (2026-11-06)](feedback_magnitude_is_not_direction.md) — a symmetric magnitude cannot tilt a balanced sequence; then **convert the fix into the units being LOOKED at** — 0.025 px/m made it invisible.
-- [Measure before the THIRD theory (2026-10-24)](feedback_measure_before_the_third_theory.md) — three plausible CSS causes, three rounds; one probe reading closed it. `::-webkit-scrollbar` is desktop-only; a module's media query reads its IFRAME.
-- **[An empty save must never report success (2026-11-02)](feedback_never_write_while_he_authors.md)** — four Sv saves carried the EMPTY STRING and all four said saved. **Cause NOT established — I claimed it twice and was wrong twice.** Never restart the server while he works.
-- [Check the frame of reference (2026-11-01, +2 on 11-07)](feedback_check_the_frame_of_reference.md) — **a denominator the numerator inflates reports nothing**; a p99.9/median ratio INVERTS when the median moves; **constant-k is not constant-distance** — a ridge read as a valley for six rounds.
-- [Measure, don't model (2026-08-23)](feedback_measure_dont_model.md) — BD forwards client console to **`/private/tmp/bd_server.log`**; one log line settled what five rounds of modelling a GUESSED canvas could not (real 430x381 …
-- [Work views — gateway/title/passage (2026-08-31)](project_work_views.md) — shapes carry real load now state is achromatic. **New `CONTAINS_SECTION` relation**; `CHILD` is now strictly the reading spine. …
-- [Remote view sharing — BUILT, branch `remote-graph-view` (2026-08-30)](project_remote_view.md) — repo `CONTINUATION.md` is the entry point after context loss. **NO wholesale merge**: their view is stored, never drawn. Every identifier saying "merge" here lies.
-- [Ink mode — transparent bodies, identity in the LABEL (2026-08-28/31)](project_ink_mode.md) — `?ink=1`. Transparent bodies, identity in the LABEL, amber local halo. **Equal legibility = equal indistinguishability; low saturation is INFORMATION.**
-- [Mark palette (2026-08-25)](project_mark_palette.md) — local gold **#8d7900** (strip + card head + selection ring, one colour), remote blue, agreed green. `MARK_WHITE` is now `MARK_LOCAL`. …
-- [Explore sessions — REDESIGNED v0.2 (2026-08-27)](project_explore_sessions.md) — **Marks are DOM CONTROLS, not graph nodes**: a cytoscape node has ONE position, so it cannot be both in the graph and in a corner.
-- [Blue Node + graph sync (2026-08-21)](project_blue_node.md) — Remote crumb becomes a haloed node on YOUR graph; spec at repo `blue_node_spec.md`. Halo is outline-* not border-*; agreement = two rings, OUTER = arrived last …
-- [Remote breadcrumb panel (2026-08-20)](project_remote_breadcrumb_panel.md) — #buddy-latest, the enlarged copy of the newest remote crumb: a THIRD cytoscape instance sharing buildStyle(). …
-- [Kolam player chrome (2026-08-19/20)](project_kolam_player_chrome.md) — Ext strip under the canvas + ↓↑ arrows left of the stepper column at EVERY width, measured from the column's live rect (never a constant). …
-- [Handover audio (2026-08-20)](feedback_handover_audio.md) — Stop your own audio before jumping to the other player. `window.open` does NOT fire pagehide, so wire both an explicit call and a listener …
-- [Consent model (2026-08-19)](project_consent_model.md) — Personal saving/export is unrestricted by design; ONLY writing to the BD graph DB needs partner agreement. …
-- [Music-player layout (2026-08-18)](project_music_player_layout.md) — Shared panel-grid for media modules: the module owns a CSS grid + two empty dock-slots, and BD's `positionExtendPanel` mirrors the arrows and Extension panel onto…
+- [Stable IDs — DONE (2026-08-21)](project_stable_ids.md) — **cy node ids ARE the durable `url` now**, not Memgraph elementId.
+- [Cluster-view layout (2026-08-22/23)](project_cluster_layout.md) — gateways carry `seq = -1`, so the seq-grid branch fires for EVERY cluster view.
+- [Verify the effect, not the exit code (2026-08-23)](feedback_verify_the_effect.md) — a failed step inside a multi-command shell invocation still prints the `PUSHED` …
+- [DB edits need a RELOAD (2026-09-29)](feedback_db_edits_need_a_reload.md) — node text loads with the graph **at boot**, so a `bd_tool` edit never reaches a …
+- [Magnitude is not direction (2026-11-06)](feedback_magnitude_is_not_direction.md) — a symmetric magnitude cannot tilt a balanced sequence;
+- [Measure before the THIRD theory (2026-10-24)](feedback_measure_before_the_third_theory.md) — three plausible CSS causes, three rounds; one probe reading closed it.
+- **[An empty save must never report success (2026-11-02)](feedback_never_write_while_he_authors.md)** — four Sv saves carried the EMPTY STRING and all four said saved.
+- [Check the frame of reference (2026-11-01, +2 on 11-07)](feedback_check_the_frame_of_reference.md) — **a denominator the numerator inflates reports nothing**;
+- [Measure, don't model (2026-08-23)](feedback_measure_dont_model.md) — BD forwards client console to **`/private/tmp/bd_server.log`**;
+- [Work views — gateway/title/passage (2026-08-31)](project_work_views.md) — shapes carry real load now state is achromatic.
+- [Remote view sharing — BUILT, branch `remote-graph-view` (2026-08-30)](project_remote_view.md) — repo `CONTINUATION.md` is the entry point after context loss.
+- [Ink mode — transparent bodies, identity in the LABEL (2026-08-28/31)](project_ink_mode.md) — `?ink=1`. Transparent bodies, identity in the LABEL, amber local halo.
+- [Mark palette (2026-08-25)](project_mark_palette.md) — local gold **#8d7900** (strip + card head + selection ring, one colour), remote …
+- [Explore sessions — REDESIGNED v0.2 (2026-08-27)](project_explore_sessions.md) — **Marks are DOM CONTROLS, not graph nodes**: a cytoscape node has ONE position, …
+- [Blue Node + graph sync (2026-08-21)](project_blue_node.md) — Remote crumb becomes a haloed node on YOUR graph;
+- [Remote breadcrumb panel (2026-08-20)](project_remote_breadcrumb_panel.md) — #buddy-latest, the enlarged copy of the newest remote crumb: a THIRD cytoscape …
+- [Kolam player chrome (2026-08-19/20)](project_kolam_player_chrome.md) — Ext strip under the canvas + ↓↑ arrows left of the stepper column at EVERY …
+- [Handover audio (2026-08-20)](feedback_handover_audio.md) — Stop your own audio before jumping to the other player.
+- [Consent model (2026-08-19)](project_consent_model.md) — Personal saving/export is unrestricted by design;
+- [Music-player layout (2026-08-18)](project_music_player_layout.md) — Shared panel-grid for media modules: the module owns a CSS grid + two empty …
 
-- [Unified Focus Model (2026-08-16/17)](project_unified_focus.md) — Default-ON one-tap: node tap shows text + neighbourhood together; `?uf=0` restores legacy. Root boot (message 0 → tap → message 1 + Settling). …
-- [Nodes-mode single pane (2026-08-17)](project_nodes_single_pane.md) — Nodes mode collapses History+bar into one scrollable Current pane (34dvh), reclaims depth for #cy. …
-- [Speech — spoken node text in a cloned voice (2026-09-02)](project_speech.md) — engine is **PIPER** (vits-web). **RULE: BD derives every high-data presentation on the CLIENT** — if it cannot run in the browser it is not viable.
-- [Voice training — Piper fine-tune (2026-09-05/06)](project_voice_training.md) — 6.2 min of audio gave a usable voice. **The model never sees WORDS, only phoneme ids**, so a word espeak mispronounces corrupts those phonemes everywhere. Fixes in repo `voice_training_pipeline.md`.
-- [Node text is CONTENT, not a changelog (2026-10-26)](feedback_node_text_is_content.md) - 4,095 chars of my dev notes were reader-facing prose in a node, and stale. Comments/CHANGELOG, never `text`.
-- [Curation write path — Sv vs Wr (2026-09-01)](project_curation_write_path.md) — **Sv saves TEXT, Wr saves LAYOUT**, and both say "saved". **A renderer needs its INVERSE beside it.**
-- [Cluster rename gotcha](project_cluster_rename_gotcha.md) — Renaming a Cluster needs display_name + label updated too (viewer renders display_name||name), not just name; SubFamily/Entry use name directly. …
+- [Unified Focus Model (2026-08-16/17)](project_unified_focus.md) — Default-ON one-tap: node tap shows text + neighbourhood together;
+- [Nodes-mode single pane (2026-08-17)](project_nodes_single_pane.md) — Nodes mode collapses History+bar into one scrollable Current pane (34dvh), …
+- [Speech — spoken node text in a cloned voice (2026-09-02)](project_speech.md) — engine is **PIPER** (vits-web). **RULE: BD derives every high-data presentation …
+- [Voice training — Piper fine-tune (2026-09-05/06)](project_voice_training.md) — 6.2 min of audio gave a usable voice. **The model never sees WORDS, only …
+- [Node text is CONTENT, not a changelog (2026-10-26)](feedback_node_text_is_content.md) — 4,095 chars of my dev notes were reader-facing prose in a node, and stale.
+- [Curation write path — Sv vs Wr (2026-09-01)](project_curation_write_path.md) — **Sv saves TEXT, Wr saves LAYOUT**, and both say "saved".
+- [Cluster rename gotcha](project_cluster_rename_gotcha.md) — Renaming a Cluster needs display_name + label updated too (viewer renders …
 
-- [Visual effects](project_ghost_settings.md) — Border/shadow trials across node types; root: 5px #90EE90 border only (no shadow — rejected as "trying too hard")
-- [Relationship types](project_relationships.md) — DB simplified to DESCENDS_FROM + CHILD only; EDGE_COLOURS type palette in code is now largely dead, edge colour approach TBD
-- [History beats grep (2026-09-25)](feedback_history_beats_grep.md) — **a user remembering a feature working is EVIDENCE.** `git log -S` found it built then dropped with the button it hung off.
-- [Check the right dialect (2026-09-23)](feedback_check_the_right_dialect.md) — **`node --check` parses as CommonJS and silently passes ES-module errors.** Use `./check_module.sh viewer.js` — with arguments — and READ the result.
-- [A miss-only log hides the RATE (2026-10-08)](feedback_a_miss_only_log_hides_the_rate.md) — I read 35 failures as a 97% miss rate; successes were silent by design. **Count both and carry the tally on the failure line.**
-- [The model's newest card is not the one on screen (2026-10-11)](feedback_model_newest_is_not_on_screen.md) — `topLocalCard()` is newest in **cards[]**; the user means **the first card in #current-stack**. They diverge at `promoteCurrentToHistory`.
-- [A directive name carries the `p_` prefix (2026-10-11)](feedback_directive_name_carries_p_prefix.md) — it is `%%bd_p_opacity`. Matching the bare name INSERTS a second line and the parser takes the LAST.
-- [An iframe is ONE hit target (2026-10-10)](feedback_iframe_hit_target.md) — `pointer-events:none` on it kills every control inside; a **`clip-path` takes part in hit-testing**, and need not be one rectangle. **One document is one rectangle.**
-- [A dropped CSS declaration leaves nothing behind (2026-10-08)](feedback_dropped_declaration_leaves_nothing.md) — dropped WHOLE, so an iframe falls back to its intrinsic **150px**. It is a replaced element.
-- [A once-only log hides a repeating bug (2026-09-23)](feedback_log_once_hides_the_bug.md) — logging only when the REASON CHANGES turns a repeating failure into silence, which reads as "the handler never ran". Cost a round twice in two days. **Log on change AND every Nth repeat.**
-- [Block scope is not function scope (2026-09-22)](feedback_block_scope_not_function_scope.md) — **two sites can both be "inside `init()`" and not see each other.** Compare INDENTATION, not the enclosing function. A throw deletes everything below it silently.
-- [A gesture does not survive an await (2026-09-20)](feedback_gesture_expires_across_await.md) — **`window.open` AND clipboard writes are refused after an `await`.** Claim the resource INSIDE the click; Safari refuses what Chrome allows.
+- [Visual effects](project_ghost_settings.md) — Border/shadow trials across node types; root: 5px #90EE90 border only (no …
+- [Relationship types](project_relationships.md) — DB simplified to DESCENDS_FROM + CHILD only;
+- [History beats grep (2026-09-25)](feedback_history_beats_grep.md) — **a user remembering a feature working is EVIDENCE.** `git log -S` found it …
+- [Check the right dialect (2026-09-23)](feedback_check_the_right_dialect.md) — **`node --check` parses as CommonJS and silently passes ES-module errors.** Use …
+- [A miss-only log hides the RATE (2026-10-08)](feedback_a_miss_only_log_hides_the_rate.md) — I read 35 failures as a 97% miss rate; successes were silent by design.
+- [The model's newest card is not the one on screen (2026-10-11)](feedback_model_newest_is_not_on_screen.md) — `topLocalCard()` is newest in **cards[]**;
+- [A directive name carries the `p_` prefix (2026-10-11)](feedback_directive_name_carries_p_prefix.md) — it is `%%bd_p_opacity`. Matching the bare name INSERTS a second line and the …
+- [An iframe is ONE hit target (2026-10-10)](feedback_iframe_hit_target.md) — `pointer-events:none` on it kills every control inside;
+- [A dropped CSS declaration leaves nothing behind (2026-10-08)](feedback_dropped_declaration_leaves_nothing.md) — dropped WHOLE, so an iframe falls back to its intrinsic **150px**.
+- [A once-only log hides a repeating bug (2026-09-23)](feedback_log_once_hides_the_bug.md) — logging only when the REASON CHANGES turns a repeating failure into silence, …
+- [Block scope is not function scope (2026-09-22)](feedback_block_scope_not_function_scope.md) — **two sites can both be "inside `init()`" and not see each other.** Compare …
+- [A gesture does not survive an await (2026-09-20)](feedback_gesture_expires_across_await.md) — **`window.open` AND clipboard writes are refused after an `await`.** Claim the …
 - [Git push after commit](feedback_git_push.md) — Always push to GitHub immediately after every commit
-- [A shared mechanism does not share its exceptions (2026-10-15)](feedback_shared_mechanism_not_shared_exceptions.md) — a slider rode another's clock without its hand-wins re-seed. **The exceptions are where the mechanism meets a person.**
-- [A limit written twice will be changed once (2026-10-19)](feedback_a_limit_written_twice.md) — three in three days in `V_Kolam3D`. **Grep the OLD BOUND'S DIGITS and every `Math.round`/`toFixed`**, not the quantity's name — then de-duplicate.
-- [An enumerating matcher is an obligation (2026-09-27)](feedback_enumerating_matcher.md) — a regex LISTING a category's members breaks silently when the category grows. A comment predicting it is not a mechanism.
-- [A relayed message needs THREE sites (2026-08-27)](feedback_relay_three_sites.md) — sender, server whitelist, **client RECEIVE whitelist**. Two of three fails SILENTLY: relay logs delivery, handler is fine …
-- [Never `git add -A` here (2026-08-27)](feedback_git_add_explicit.md) — Stage BY NAME. The repo root permanently holds 127 MB of untracked mp3s + ingest files; one `add -A` pushed them all.
-- [Canary rotation + REPORTING RULE (2026-09-15)](feedback_canary_rotation.md) — red → green → blue on EVERY change. **Last line of every reply = the current canary.** BD / AV / sr_editor rotate separately.
-- [Backup safety](feedback_backup_safety.md) — Every DB-mutating bd_tool.js subcommand does a pre-flight auto-backup (full DB dump + .md copy) into ./backups/; skip only on --dry-run or --no-backup. …
-- [View-scoped hints (2026-07-23)](project_view_scoped_hints.md) — Layout hints now per-edge-AND-per-viewing-parent (`hint_x_<parentUuid>` etc), replacing the old single-slot `hint_x`. …
+- [A shared mechanism does not share its exceptions (2026-10-15)](feedback_shared_mechanism_not_shared_exceptions.md) — a slider rode another's clock without its hand-wins re-seed.
+- [A limit written twice will be changed once (2026-10-19)](feedback_a_limit_written_twice.md) — three in three days in `V_Kolam3D`. **Grep the OLD BOUND'S DIGITS and every …
+- [An enumerating matcher is an obligation (2026-09-27)](feedback_enumerating_matcher.md) — a regex LISTING a category's members breaks silently when the category grows.
+- [A relayed message needs THREE sites (2026-08-27)](feedback_relay_three_sites.md) — sender, server whitelist, **client RECEIVE whitelist**.
+- [Never `git add -A` here (2026-08-27)](feedback_git_add_explicit.md) — Stage BY NAME. The repo root permanently holds 127 MB of untracked mp3s + …
+- [Canary rotation + REPORTING RULE (2026-09-15)](feedback_canary_rotation.md) — red → green → blue on EVERY change. **Last line of every reply = the current …
+- [Backup safety](feedback_backup_safety.md) — Every DB-mutating bd_tool.js subcommand does a pre-flight auto-backup (full DB …
+- [View-scoped hints (2026-07-23)](project_view_scoped_hints.md) — Layout hints now per-edge-AND-per-viewing-parent (`hint_x_<parentUuid>` etc), …
 - [Chunked UX — **RETIRED 2026-09-01**](project_chunked_ux.md) — one tap gives ALL the text; `%%bd_chunk` is in zero nodes.
-- [Curation access + write gating (2026-09-15)](project_curation_access.md) — **`curationCodeOk()` is the ONE check** — 3 write handlers were found ungated. **`socket.data.userId` is NOT authorisation.** NEVER grant by loopback IP — cloudflared makes every visitor 127.0.0.1.
+- [Curation access + write gating (2026-09-15)](project_curation_access.md) — **`curationCodeOk()` is the ONE check** — 3 write handlers were found ungated.
 - [Dev-panel (2026-07-25)](project_dev_panel.md) — Curation code `3850`, 4-char input; Edit checkbox retired (edit mode = code-field non-empty) …
-- [Landing page (2026-07-27)](project_landing_page.md) — Sibling repo `github.com/wrcstewart/butterflydreaming` at `/Users/williamstewart2/butterflydreaming/` …
-- [Ingest workflow (2026-08-01)](project_ingest_workflow.md) — Gateway + Section-title + N chunks + CLUSTER_REL weights. **A CHILD edge is not enough to be SEEN** — the cluster view keys on the gateway's `source_text` AND a CLUSTER_REL.
+- [Landing page (2026-07-27)](project_landing_page.md) — Sibling repo `github.com/wrcstewart/butterflydreaming` at …
+- [Ingest workflow (2026-08-01)](project_ingest_workflow.md) — Gateway + Section-title + N chunks + CLUSTER_REL weights.
 - [bd_M_Fractal → BD integration TODO](project_bd_m_fractal_integration_todo.md) — **SUPERSEDED** by `ff8a11f`.
-- [STANDING: graphics render through three.js (2026-09-28)](project_graphics_threejs.md) — **no new visual module on a 2D canvas**, to keep WebXR open. In VR the steppers move the WORLD, not the eye. The collage fork is still open.
-- [bd_M_ABC music module built (2026-08-05)](project_bd_m_abc.md) — ABC player, embedded at `M_Music/` + standalone repo `bd_M_ABC`. `MODULE_REGISTRY` consolidated into `MODULES`. **Two `music_module.html` copies now DIVERGE.**
+- [STANDING: graphics render through three.js (2026-09-28)](project_graphics_threejs.md) — **no new visual module on a 2D canvas**, to keep WebXR open.
+- [bd_M_ABC music module built (2026-08-05)](project_bd_m_abc.md) — ABC player, embedded at `M_Music/` + standalone repo `bd_M_ABC`.
 - [A38/A39 read indicator & chat append](project_a38_a39.md) — 2px grey border on a clicked node; chat "+" append mode.
 - [A40 CodeMirror 6 editor](project_a40_codemirror6.md) — **SUPERSEDED/reverted.** BD chat cards are plain `<textarea>`.
-- [Chat panel current state](project_chat_panel.md) — v401 / commits 893e9af + fd43b45: chat panel always active (see [[always-on-chat]]); A48–A52 layout still current (deferred-tap, action-bar unified, snake-view adaptive). …
-- [Layout topology](project_layout_topology.md) — post-A51 screen layout: bottom-anchored breadcrumbs, unified `#action-bar`, dark-amber theme, gone-but-not-forgotten element list
-- [A42 card-stack design](project_a42_card_stack_design.md) — Working spec + phase log through phase 21 (A44 colour-coded heads). Spec at cards_spec.md + communications.md
-- [A42 visual module](project_a42_visual_module.md) — V_Kolam iframe live at c4a4d84; BD↔Standalone round-trip via ?data= envelope (node_url preserved); #bd-bar in preview.html with Copy BD Link + Enter BD …
-- [MM1 amendment (2026-07-05)](project_mm1_amendment.md) — Module naming (bd_V_Kolam); MODULE_REGISTRY + Strategy B Player-mode auto-load; full URL rename /visual1 → /bd_V_Kolam; migrate_mm1.js DB runner …
-- [MM2 amendment (2026-07-11)](project_mm2_amendment.md) — hasModuleScript property + Memgraph indexes; migrate_mm2.js DB runner; two HTTP endpoints (/api/module-default, /api/module-sibling) with LIMIT-2 boundary idiom …
-- [MM3 amendment (2026-07-12)](project_mm3_amendment.md) — BD viewer invite panel (Jump to / Copy Link to External Website); canvas snug against module column via justify-content:flex-end …
-- [Socket.IO migration (2026-07-12)](project_socketio_migration.md) — Full ws→Socket.IO v4 for iOS reconnect; connectionStateRecovery (60s) + our 65s grace-period purge preserves pair across screen locks …
-- [Always-on chat + Join/Leave (2026-07-15)](project_always_on_chat.md) — Chat panel visible from boot; Chat button → Join/Leave and only toggles pair state; radios/Player/EV panel unlocked on arrival; N=0 ghost dropped …
-- [Ancillary Viewer + BD/AV resync (2026-09-17)](project_ancillary_viewer.md) — **A BUILT card must be READ BACK, not flattened.** `advanceOrNavigate` is a TOGGLE — clear on the REQUEST. State rides WITH `av_return`.
-- [Script is the source of truth (2026-09-18)](project_script_source_of_truth.md) — BD pushes the CARD; a viewer follows the script unconditionally. **A drift timer rescheduled AFTER its render has a systematic rate bias.** Fix the WRITER, not the reader.
-- [Module data modes LD/SD/UD (2026-09-14)](project_module_data_modes.md) — **Socket.IO CORS allowlist BUILT**, so third-party modules can be hosted anywhere. **NR (one payload shape) is the integration; the rest is transport.** UD = JSP, already built.
-- [DroneFrac — the granular drone module (2026-10-02)](project_dronefrac.md) — **GrainPlayer's `detune`/`grainSize`/`overlap` are PLAIN NUMBERS, not Signals**, so the trajectory is SCHEDULED and there are no LFOs.
-- [An async node is SILENT, and `wet` is the share that disappears (2026-10-06)](feedback_async_node_silent_at_wet.md) — Tone.Reverb's convolver is NULL until it generates; at **wet 0.90 that is 20 dB down**. **The spectrum still showing is what rules out a loading fault.**
-- [A formula from one example is not a mechanism (2026-10-06)](feedback_formula_from_one_example.md) — a skip hardwired `L(N-1)` from the DEFAULT rules; the grammar is user-editable. **Measure the invariant.**
-- ["Royalty-free" is not "redistributable" (2026-10-02)](feedback_royalty_free_is_not_redistributable.md) — two pads were **verified publicly downloadable** from BD against their licence, and BD's CC0 claim over them was worse. **No safe folder inside the checkout.**
-- [Generate rather than source (2026-10-04)](feedback_generate_rather_than_source.md) — a synthesised source has **no upstream**: no licence, no chain, seamless and reproducible by construction. **Detuning is not movement** — each oscillator needs its own drift rate.
-- [A regular artefact reads as a fault (2026-10-03)](feedback_regular_artefacts_read_as_faults.md) — the SAME defect was a glaring pulse in one voice and inaudible texture in another; only REGULARITY differed. Reported as "steady" or "every N seconds"? **Look for a clock.**
-- [Loop length is a musical choice (2026-10-03)](feedback_loop_length_is_musical.md) — a 2.5 s pad beat one from 16 s of four-times-steadier material: **repetition is what the ear follows.** A metric chosen to exclude a fault must not start standing for merit.
-- [Standalones v2 (2026-09-30)](project_standalones_v2.md) — four `ButterflyDreaming-Standalone-*` repos **supersede** the frozen bd_V_Kolam / bd_M_ABC / bd_M_Fractal. **`hostChrome` split out of `controls-hidden`**; deep links deliberately dropped.
-- [Copying a file copies its claims (2026-09-30)](feedback_copying_a_file_copies_its_claims.md) — three spliced hosts shipped six comments true only of the origin, one a LAYOUT BUG in disguise. Grep the copies for the origin's proper nouns.
-- [BD View — BUILT 2026-10-09](project_bd_view.md) — the **in-page** presentation surface. **View = here, Device = there.** Reparenting an iframe RELOADS it, so nothing moves in the DOM; the RELAY was the missed site.
-- [Speech: serialising and staleness (2026-10-14)](feedback_speech_serialising_and_staleness.md) — synthesis ~50 ms/char beats speech's ~70, so only the FIRST utterance is unhidden. **`stopSpeech` cannot cancel dispatched work** — serialise.
-- [Collage v2 — BUILT 2026-10-11/13, desktop only](project_collage_v2.md) — the **Collage button** assembles into the **top CARD**, and a **pasted module script is an instruction to make a collage**. Spec `CollageV2Plan_2026-10-11.md`. Expect the model-vs-screen fault again.
-- [Collage v1 — DECIDED 2026-10-07](project_collage_v1.md) — **PRESENTATION IS IN-PAGE**, not a second tab: iOS suspends Web Audio in a background tab, and in-page is the only shape VR can use. Runs the **real** modules.
-- [Ancillary tabs replace standalones (2026-09-14)](project_external_collage.md) — **standalones FROZEN not retired**; new presentation work = a tab served by BD. Same origin so BroadcastChannel carries any size. NEXT: what controls an AT needs.
-- [Deep-link ARRIVAL behaviour (2026-09-13)](project_deep_link_arrival.md) — Root recorded as a real step; **the breadcrumb seed is DEAD CODE** (BREADCRUMB_BARS false). `setupInteractions` vs `init` are different scopes. rAF never fires headless.
-- [Permanent node URLs — BUILT 2026-10-23](project_permanent_node_urls.md) — `/n/<uuid>` serves any node; **the id existed since MM1 and nothing served it**. State link retired: median 1,042 chars vs a 659 ceiling.
-- [Hosting and domains (2026-10-23, launchd 11-10)](project_hosting_and_domains.md) — **the tunnel is LOCALLY managed**. **launchd now runs server + tunnel: `kill` RESTARTS them**, stop with `launchctl bootout`. `server: hcdn` vs `server: cloudflare` is the diagnostic.
+- [Chat panel current state](project_chat_panel.md) — v401 / commits 893e9af + fd43b45: chat panel always active (see [[always-on-chat]]);
+- [Layout topology](project_layout_topology.md) — post-A51 screen layout: bottom-anchored breadcrumbs, unified `#action-bar`, …
+- [A42 card-stack design](project_a42_card_stack_design.md) — Working spec + phase log through phase 21 (A44 colour-coded heads).
+- [A42 visual module](project_a42_visual_module.md) — V_Kolam iframe live at c4a4d84; BD↔Standalone round-trip via ?data= envelope …
+- [MM1 amendment (2026-07-05)](project_mm1_amendment.md) — Module naming (bd_V_Kolam); MODULE_REGISTRY + Strategy B Player-mode auto-load;
+- [MM2 amendment (2026-07-11)](project_mm2_amendment.md) — hasModuleScript property + Memgraph indexes; migrate_mm2.js DB runner;
+- [MM3 amendment (2026-07-12)](project_mm3_amendment.md) — BD viewer invite panel (Jump to / Copy Link to External Website);
+- [Socket.IO migration (2026-07-12)](project_socketio_migration.md) — Full ws→Socket.IO v4 for iOS reconnect; connectionStateRecovery (60s) + our 65s …
+- [Always-on chat + Join/Leave (2026-07-15)](project_always_on_chat.md) — Chat panel visible from boot; Chat button → Join/Leave and only toggles pair …
+- [Ancillary Viewer + BD/AV resync (2026-09-17)](project_ancillary_viewer.md) — **A BUILT card must be READ BACK, not flattened.** `advanceOrNavigate` is a …
+- [Script is the source of truth (2026-09-18)](project_script_source_of_truth.md) — BD pushes the CARD; a viewer follows the script unconditionally.
+- [Module data modes LD/SD/UD (2026-09-14)](project_module_data_modes.md) — **Socket.IO CORS allowlist BUILT**, so third-party modules can be hosted …
+- [DroneFrac — the granular drone module (2026-10-02)](project_dronefrac.md) — **GrainPlayer's `detune`/`grainSize`/`overlap` are PLAIN NUMBERS, not …
+- [An async node is SILENT, and `wet` is the share that disappears (2026-10-06)](feedback_async_node_silent_at_wet.md) — Tone.Reverb's convolver is NULL until it generates;
+- [A formula from one example is not a mechanism (2026-10-06)](feedback_formula_from_one_example.md) — a skip hardwired `L(N-1)` from the DEFAULT rules; the grammar is user-editable.
+- ["Royalty-free" is not "redistributable" (2026-10-02)](feedback_royalty_free_is_not_redistributable.md) — two pads were **verified publicly downloadable** from BD against their licence, …
+- [Generate rather than source (2026-10-04)](feedback_generate_rather_than_source.md) — a synthesised source has **no upstream**: no licence, no chain, seamless and …
+- [A regular artefact reads as a fault (2026-10-03)](feedback_regular_artefacts_read_as_faults.md) — the SAME defect was a glaring pulse in one voice and inaudible texture in …
+- [Loop length is a musical choice (2026-10-03)](feedback_loop_length_is_musical.md) — a 2.5 s pad beat one from 16 s of four-times-steadier material: **repetition is …
+- [Standalones v2 (2026-09-30)](project_standalones_v2.md) — four `ButterflyDreaming-Standalone-*` repos **supersede** the frozen bd_V_Kolam …
+- [Copying a file copies its claims (2026-09-30)](feedback_copying_a_file_copies_its_claims.md) — three spliced hosts shipped six comments true only of the origin, one a LAYOUT …
+- [BD View — BUILT 2026-10-09](project_bd_view.md) — the **in-page** presentation surface. **View = here, Device = there.** …
+- [Speech: serialising and staleness (2026-10-14)](feedback_speech_serialising_and_staleness.md) — synthesis ~50 ms/char beats speech's ~70, so only the FIRST utterance is …
+- [Collage v2 — BUILT 2026-10-11/13, desktop only](project_collage_v2.md) — the **Collage button** assembles into the **top CARD**, and a **pasted module …
+- [Collage v1 — DECIDED 2026-10-07](project_collage_v1.md) — **PRESENTATION IS IN-PAGE**, not a second tab: iOS suspends Web Audio in a …
+- [Ancillary tabs replace standalones (2026-09-14)](project_external_collage.md) — **standalones FROZEN not retired**; new presentation work = a tab served by BD.
+- [Deep-link ARRIVAL behaviour (2026-09-13)](project_deep_link_arrival.md) — Root recorded as a real step; **the breadcrumb seed is DEAD CODE** …
+- [Permanent node URLs — BUILT 2026-10-23](project_permanent_node_urls.md) — `/n/<uuid>` serves any node; **the id existed since MM1 and nothing served …
+- [Hosting and domains (2026-10-23, launchd 11-10)](project_hosting_and_domains.md) — **the tunnel is LOCALLY managed**. **launchd now runs server + tunnel: `kill` …
 - [Read URL state AT LOAD (2026-10-23)](feedback_read_url_state_at_load.md) — the consumer runs later than the thing that erases the URL. Third instance.
 - [A control needs a surface (2026-10-23)](feedback_a_control_needs_a_surface.md) — View hides the action bar, so a branch added to Copy Link was unpressable.
-- [Deep-link sizing + JSP (2026-09-12)](project_deep_link_transport.md) — 659-char Apple detector cap on PLAIN TEXT; `<a href>` has none. Hash + rich-clipboard REVERTED. See repo `DeepLinking.md`.
-- [Deep link v2 + content moderation (2026-07-15, extended 2026-07-17)](project_deep_link_v2_moderation.md) — BD-self Copy Link button + Ops 1/2/3 (receiver-gates payload.script on isModuleTarget; EV textarea readonly …
-- [bd_tool + Helper Messages (2026-07-16, extended 2026-07-17)](project_bd_tool_and_helper_messages.md) — new `bd_tool.js` CLI (read / write / cypher / sync-helpers / backup / **backfill-urls** / **dump-nav-nodes**) at repo root …
-- [EV standalone deployment (2026-07-17/18)](project_ev_standalone_deployment.md) — EV extracted to `github.com/wrcstewart/bd_V_Kolam` (public, CC0), served at `wrcstewart.github.io/bd_V_Kolam/preview.html` …
-- [Media-module control convention](feedback_media_module_controls.md) — Reusable +/− stepper rule for all media modules: buttons above, directive-name label below, iOS-hardening CSS quartet, press-hold repeat
+- [Deep-link sizing + JSP (2026-09-12)](project_deep_link_transport.md) — 659-char Apple detector cap on PLAIN TEXT; `<a href>` has none.
+- [Deep link v2 + content moderation (2026-07-15, extended 2026-07-17)](project_deep_link_v2_moderation.md) — BD-self Copy Link button + Ops 1/2/3 (receiver-gates payload.script on …
+- [bd_tool + Helper Messages (2026-07-16, extended 2026-07-17)](project_bd_tool_and_helper_messages.md) — new `bd_tool.js` CLI (read / write / cypher / sync-helpers / backup / …
+- [EV standalone deployment (2026-07-17/18)](project_ev_standalone_deployment.md) — EV extracted to `github.com/wrcstewart/bd_V_Kolam` (public, CC0), served at …
+- [Media-module control convention](feedback_media_module_controls.md) — Reusable +/− stepper rule for all media modules: buttons above, directive-name …
 - [System card placement](project_system_card_placement.md) — **SUPERSEDED**; all card kinds are strict newest-on-top.
 - [N=0 ghost protocol](project_n0_ghost.md) — **SUPERSEDED**; historical only.
-- [TDZ destructure gotcha](feedback_tdz_destructure.md) — In init(), DOM bindings that immediately call setupInteractions-destructured helpers must run AFTER the destructure
+- [TDZ destructure gotcha](feedback_tdz_destructure.md) — In init(), DOM bindings that immediately call setupInteractions-destructured …
 - [User colour vision](user_colour_vision.md) — Reduced colour vision; never rely on hue alone, prefer luminance contrast + non-colour cues
 - [iOS input auto-zoom](feedback_ios_input_zoom.md) — Every focusable input must be font-size ≥16px or iOS Safari auto-zooms on focus
-- [#cy init-order rule](feedback_cy_init_order.md) — Pin #cy.style.top BEFORE cytoscape({...}) constructs, or initial cy.fit lands the root off-centre. …
+- [#cy init-order rule](feedback_cy_init_order.md) — Pin #cy.style.top BEFORE cytoscape({...}) constructs, or initial cy.fit lands …
 - [cy.fit padding rule](feedback_cy_fit_padding.md) — Always pass fitPadding(cy, maxPad) to cy.fit; absolute pixel padding crushes content on phones
-- [Performance knobs](project_perf_knobs.md) — Click-debounce values (320/560 ms) + the all-upfront vs lazy-text-fetch ceiling (trigger: iPhone load > ~3s)
-- [Safari Private breaks bake (2026-08-09)](project_safari_private_bake.md) — bd_M_Fractal Bake in Safari Private mode gives noise (Apple's Safari-17+ anti-fingerprinting injects noise into `getChannelData`). …
-- [SR editor prototype (2026-08-13)](project_sr_editor.md) — `sr_editor.html` at BD repo root. Whisper base.en via transformers.js. AudioWorklet direct-PCM capture (MediaRecorder retired, Safari truncation bug). …
-- [Define EVERY term at first use (2026-11-09, +11-10, +11-11)](feedback_define_signatures_first.md) — functions: params, units, return, and what is NOT a param. **Also jargon, in CHAT too** — asked three times; graphics vocabulary is not shared ground.
+- [Performance knobs](project_perf_knobs.md) — Click-debounce values (320/560 ms) + the all-upfront vs lazy-text-fetch ceiling …
+- [Safari Private breaks bake (2026-08-09)](project_safari_private_bake.md) — bd_M_Fractal Bake in Safari Private mode gives noise (Apple's Safari-17+ …
+- [SR editor prototype (2026-08-13)](project_sr_editor.md) — `sr_editor.html` at BD repo root. Whisper base.en via transformers.js.
+- [Define EVERY term at first use (2026-11-09, +11-10, +11-11)](feedback_define_signatures_first.md) — functions: params, units, return, and what is NOT a param.
 ```
 
 ---
@@ -275,6 +274,13 @@ the same window doesn't it so there will be no copy link visible"*. The fix was 
   **`innerHTML`** — `textContent` collapses it to one line for the rest of the
   session. Already documented on `#copy-link-btn`; met again on a button of the
   same shape, which is [[feedback-copying-a-file-copies-its-claims]] in reverse.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+View hides the action bar, so a branch added to Copy Link was unpressable.
 ```
 
 ---
@@ -346,6 +352,13 @@ author spotted it from that alone.
 survive X", add to that statement. Reach for a competing rule only when you have
 checked it can actually win — and with `!important` on both sides, count the ids,
 including the ones inside `:not()`.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+three in three days in `V_Kolam3D`. **Grep the OLD BOUND'S DIGITS and every `Math.round`/`toFixed`**, not the quantity's name — then de-duplicate.
 ```
 
 ---
@@ -401,6 +414,13 @@ timestamps**, which is why none of this could be dated and why inference stood
 in for evidence. Timestamped 2026-10-08. When a question about "is it slower
 than it was" cannot be answered from a log that holds every timing, the missing
 thing is usually the clock.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+I read 35 failures as a 97% miss rate; successes were silent by design. **Count both and carry the tally on the failure line.**
 ```
 
 ---
@@ -457,6 +477,13 @@ an OUTPUT problem, and narrows it fast.
   wins and the page cannot even notice.
 
 See [[dronefrac]].
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+Tone.Reverb's convolver is NULL until it generates; at **wet 0.90 that is 20 dB down**. **The spectrum still showing is what rules out a loading fault.**
 ```
 
 ---
@@ -568,6 +595,13 @@ And the related rule it exposed: **a renderer must live beside its inverse.**
 module scope, so writing a card "by hand" looked reasonable and would have
 broken the round trip. See [[project-curation-write-path]] — the same fault has
 now cost three separate bugs.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+**two sites can both be "inside `init()`" and not see each other.** Compare INDENTATION, not the enclosing function. A throw deletes everything below it silently.
 ```
 
 ---
@@ -848,6 +882,13 @@ The full list is now: style.css (2 borders + `--bd-css-build`), index.html (2
 M_DroneFrac, Lorenz Workbench. Build tokens are `<date><letter>` (letters run
 on within a day, back to `a` on a new day). A Python `rep()` that ASSERTS each
 match count catches a site that has drifted.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+red → green → blue on EVERY change. **Last line of every reply = the current canary.** BD / AV / sr_editor rotate separately.
 ```
 
 ---
@@ -979,6 +1020,13 @@ arithmetic. Compare [[feedback-measure-dont-model]] and
 [[feedback-measure-before-the-third-theory]]: those are about measuring instead
 of reasoning, this is about measuring the wrong thing correctly. See
 [[project-voice-training]].
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+**a denominator the numerator inflates reports nothing**; a p99.9/median ratio INVERTS when the median moves; **constant-k is not constant-distance** — a ridge read as a valley for six rounds.
 ```
 
 ---
@@ -1021,6 +1069,13 @@ the one it replaced.*
 
 Related: [[measure-dont-model]], [[feedback-verify-the-effect]] — the same
 family, which is: confirm the thing you believe you confirmed.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+**`node --check` parses as CommonJS and silently passes ES-module errors.** Use `./check_module.sh viewer.js` — with arguments — and READ the result.
 ```
 
 ---
@@ -1079,6 +1134,13 @@ check it against the file it describes.
 
 Related: [[standalones-v2]], [[bd-m-abc]] (two copies of one module diverged
 and polish landed in only one), [[verify-the-effect]].
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+three spliced hosts shipped six comments true only of the origin, one a LAYOUT BUG in disguise. Grep the copies for the origin's proper nouns.
 ```
 
 ---
@@ -1212,6 +1274,13 @@ with its directive list. That log settled this one in a single line.
 Related: [[feedback-measure-dont-model]] (the same log, the same lesson),
 [[project-kolam3d]], [[project-perf-knobs]] (the all-upfront text fetch this
 follows from).
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+node text loads with the graph **at boot**, so a `bd_tool` edit never reaches a running BD and **re-tapping shows the stale copy**. Say "reload BD" after editing stored text.
 ```
 
 ---
@@ -1267,6 +1336,13 @@ mapping, shoulder, grade, bloom, sprite, albedo, specular) is NOT shared ground.
 a one-line plain definition at first use, ideally with a number example (0 =
 black, 1 = white). Prefer the plain word ("clip") over shorthand ("pin"),
 especially where the shorthand collides with an existing identifier.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+functions: params, units, return, and what is NOT a param. **Also jargon, in CHAT too** — asked three times; graphics vocabulary is not shared ground.
 ```
 
 ---
@@ -1313,6 +1389,13 @@ has moved in an object dump means something wrote it earlier than usual.
   next one must too** — I wrote the new one two lines below it.
 - Grep for `%%bd_` matchers that do not allow the prefix; each is this bug
   waiting. See [[project-collage-v1]], [[project-kolam3d]].
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+it is `%%bd_p_opacity`. Matching the bare name INSERTS a second line and the parser takes the LAST.
 ```
 
 ---
@@ -1383,6 +1466,13 @@ Context: [[project-collage-v1]].
 And the ordering sibling: a **`border-color` longhand above a `border`
 shorthand** won on specificity and was still worth moving below it. Specificity
 settles it today; one more declaration settles it differently tomorrow.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+dropped WHOLE, so an iframe falls back to its intrinsic **150px**. It is a replaced element.
 ```
 
 ---
@@ -1438,6 +1528,13 @@ path that produces an existing signal, grep for the places that INTERPRET that
 signal. And prefer a test of the thing itself: here the honest test is "is the
 caret in this card", which cannot go stale, over "did this come from a stepper",
 which is an inference. See [[collage-v2]].
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+a regex LISTING a category's members breaks silently when the category grows. A comment predicting it is not a mechanism.
 ```
 
 ---
@@ -1482,6 +1579,13 @@ the reasoning names the default, the formula is about the default.
 Same family as [[enumerating-matcher]]: a rule that encodes today's membership
 of a category breaks silently when the category changes. See [[dronefrac]] for
 the measurements, and [[measure-dont-model]].
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+a skip hardwired `L(N-1)` from the DEFAULT rules; the grammar is user-editable. **Measure the invariant.**
 ```
 
 ---
@@ -1544,6 +1648,13 @@ formula cannot describe.
 
 Related: [[dronefrac]], [[royalty-free-is-not-redistributable]],
 [[loop-length-is-musical]].
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+a synthesised source has **no upstream**: no licence, no chain, seamless and reproducible by construction. **Detuning is not movement** — each oscillator needs its own drift rate.
 ```
 
 ---
@@ -1585,6 +1696,13 @@ time. Anything needing a gesture AND a network answer has this shape.
 writes the clipboard, enters fullscreen, plays audio, or requests a permission,
 restructure it before testing — and test in Safari, which refuses what Chrome
 allows. See [[project-bdx-demo]], [[feedback-handover-audio]].
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+**`window.open` AND clipboard writes are refused after an `await`.** Claim the resource INSIDE the click; Safari refuses what Chrome allows.
 ```
 
 ---
@@ -1618,6 +1736,13 @@ code was 0 and the work was wrong.
 
 Related: [[git-push]] (push immediately after every commit — still right, and it
 is what made this land on the remote before it was noticed).
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+Stage BY NAME. The repo root permanently holds 127 MB of untracked mp3s + ingest files; one `add -A` pushed them all.
 ```
 
 ---
@@ -1732,6 +1857,13 @@ what "never built" looks like from the present tense.
   whatever hung off it; the matching read path stays and looks healthy.
 - Related: [[feedback-check-the-right-dialect]] and [[measure-dont-model]] —
   the same family, which is *confirm the thing you believe you confirmed*.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+**a user remembering a feature working is EVIDENCE.** `git log -S` found it built then dropped with the button it hung off.
 ```
 
 ---
@@ -1782,6 +1914,13 @@ modules at once, but the layout stays the module's.
 See [[project-collage-v1]] for the built example, and
 [[dropped-declaration-leaves-nothing]] for the other CSS fault from the same
 work.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+`pointer-events:none` on it kills every control inside; a **`clip-path` takes part in hit-testing**, and need not be one rectangle. **One document is one rectangle.**
 ```
 
 ---
@@ -1955,6 +2094,13 @@ path running and the script being posted — which ruled out everything upstream
 every Nth, per the rule above. The test for whether a guard needs a voice: if it
 refuses wrongly, does anything else break loudly? If the answer is no, it needs
 one.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+logging only when the REASON CHANGES turns a repeating failure into silence, which reads as "the handler never ran". Cost a round twice in two days. **Log on change AND every Nth repeat.**
 ```
 
 ---
@@ -2017,6 +2163,13 @@ measuring the wrong property.
 
 Related: [[measure-dont-model]], [[verify-the-effect]], [[dronefrac]],
 [[regular-artefacts-read-as-faults]].
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+a 2.5 s pad beat one from 16 s of four-times-steadier material: **repetition is what the ear follows.** A metric chosen to exclude a fault must not start standing for merit.
 ```
 
 ---
@@ -2061,6 +2214,13 @@ with no data**; shade the gap. And measure the SIGNED mean, not the absolute:
 the absolute mean is the one statistic that cannot see cancellation, so the two
 differing IS the signature. Related: [[feedback-measure-dont-model]],
 [[feedback-check-the-frame-of-reference]].
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+a symmetric magnitude cannot tilt a balanced sequence; then **convert the fix into the units being LOOKED at** — 0.025 px/m made it invisible.
 ```
 
 ---
@@ -2139,6 +2299,13 @@ overhung by exactly the few pixels by which the graphic fell short. **A floor
 belongs on the branch that has no measurement**, never on the one that does —
 and when a defect appears on one form factor only, suspect a clamp that binds
 there and not elsewhere before suspecting the layout.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+three plausible CSS causes, three rounds; one probe reading closed it. `::-webkit-scrollbar` is desktop-only; a module's media query reads its IFRAME.
 ```
 
 ---
@@ -2375,6 +2542,13 @@ Its buttons came down to 34px rather than 39 because DroneFrac's values include
 enum WORDS, so it needs the most readout space of the four. 34px was already the
 vetted mobile tap size in both visual modules. See
 [[project-dronefrac]], [[feedback-measure-before-the-third-theory]].
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+Reusable +/− stepper rule for all media modules: buttons above, directive-name label below, iOS-hardening CSS quartet, press-hold repeat
 ```
 
 ---
@@ -2449,6 +2623,13 @@ right question and was not.
 Same shape as [[verify-the-effect]] — the log asserting success is not evidence
 the effect reached the user — and the diagnosis came from one line of the
 server log again, per [[measure-dont-model]].
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+`topLocalCard()` is newest in **cards[]**; the user means **the first card in #current-stack**. They diverge at `promoteCurrentToHistory`.
 ```
 
 ---
@@ -2511,6 +2692,13 @@ cleared the field", which is what makes it able to destroy work silently.
 Compare [[feedback-model-newest-is-not-on-screen]] and
 [[feedback-check-the-frame-of-reference]] — and [[project-curation-write-path]],
 where Sv destroyed markup because a renderer had no inverse beside it.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+four Sv saves carried the EMPTY STRING and all four said saved. **Cause NOT established — I claimed it twice and was wrong twice.** Never restart the server while he works.
 ```
 
 ---
@@ -2560,6 +2748,13 @@ what it is, and how to start it — not a specification. Compare
 [[project-curation-write-path]], where Sv round-tripped a RENDERED card back
 into the DB and destroyed markup: both are the same failure to ask what the
 `text` field is for.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+4,095 chars of my dev notes were reader-facing prose in a node, and stale. Comments/CHANGELOG, never `text`.
 ```
 
 ---
@@ -2608,6 +2803,13 @@ two bugs.** Compare [[feedback-verify-the-effect]].
 
 Related: [[project-permanent-node-urls]], [[feedback-gesture-expires-across-await]]
 — the same family, where the thing you need has expired by the time you ask.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+the consumer runs later than the thing that erases the URL. Third instance.
 ```
 
 ---
@@ -2654,6 +2856,13 @@ piece.
   will be heard; anything synchronous with the music will not.**
 
 Related: [[dronefrac]], [[loop-length-is-musical]], [[measure-dont-model]].
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+the SAME defect was a glaring pulse in one voice and inaudible texture in another; only REGULARITY differed. Reported as "steady" or "every N seconds"? **Look for a clock.**
 ```
 
 ---
@@ -2837,6 +3046,13 @@ Precedent in our own set: **voxlab** made Freesound 625157 by running a vocal
 through HALion, Acustica Ultramarine and MTurboEQ, and released it CC0.
 
 Related: [[dronefrac]], [[standalones-v2]], [[consent-model]].
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+two pads were **verified publicly downloadable** from BD against their licence, and BD's CC0 claim over them was worse. **No safe folder inside the checkout.**
 ```
 
 ---
@@ -2903,6 +3119,13 @@ quantity joins an existing mechanism, grep the ORIGINAL quantity's name across
 the whole file and account for every site.** The first rider's exceptions are
 not decoration — they are where the mechanism meets a person or a script, which
 is the part that fails visibly.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+a slider rode another's clock without its hand-wins re-seed. **The exceptions are where the mechanism meets a person.**
 ```
 
 ---
@@ -2963,6 +3186,13 @@ platform-specific. See [[collage-v2]], [[project-speech]], [[measure-dont-model]
 
 **`piper_direct.js` is imported with `?v=` and is the one file BD's canary cannot
 certify** — bump it by hand with every change.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+synthesis ~50 ms/char beats speech's ~70, so only the FIRST utterance is unhidden. **`stopSpeech` cannot cancel dispatched work** — serialise.
 ```
 
 ---
@@ -3033,6 +3263,13 @@ which misleadingly suggests "the file loaded fine".
   slice the script from its data block to the end of the injection loop, append
   the hoisted helper, stub `document.createElement`/`appendChild`, run under node.
   See [[music-player-layout]] for the module layout this bit under.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+In init(), DOM bindings that immediately call setupInteractions-destructured helpers must run AFTER the destructure
 ```
 
 ---
@@ -3425,6 +3662,13 @@ iOS rules out keyboard / shift-modified scrolling. The agreed fallback solution 
 ## How to apply
 
 If user returns asking about Cards / A42 / "the chat panel redesign", read this file and the upstream amendments [[project-a40-codemirror6]] and [[chat-panel-state]]. The spec doc itself lives at `cards_spec.md` (or whatever name the user accepted).
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+Working spec + phase log through phase 21 (A44 colour-coded heads). Spec at cards_spec.md + communications.md
 ```
 
 ---
@@ -3930,6 +4174,13 @@ viewer holding the CORRECT curation code still reaches no corpus handler.
 **Desktop is not throttled.** `document.hidden` stays false for a merely
 unfocused window, so `visibilitychange` never fires and BD runs at full rate
 while you wander. All of this only matters on the phone.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+**A BUILT card must be READ BACK, not flattened.** `advanceOrNavigate` is a TOGGLE — clear on the REQUEST. State rides WITH `av_return`.
 ```
 
 ---
@@ -4011,6 +4262,13 @@ Top-of-file comment in standalone `music_module.html` flags the divergence. If r
 *Verbatim, so nothing is lost in the shortening. May repeat points already made above.*
 
 **Phase 1 of [[fractal-music]] shipped.** ABC player deployed embedded at `M_Music/` + standalone `github.com/wrcstewart/bd_M_ABC` (live: `wrcstewart.github.io/bd_M_ABC/preview.html`). DB: SubFamily Sounds → M_Music, Cluster + gateway + `bd_M_ABC_001` created via `bd_m_abc_ingest.js`. **`MODULE_REGISTRY` consolidated into `MODULES` with `{embedded, standalone}` per module; `buildExternalWebsiteUrl` is module-aware** — extend panel "Copy Link to" now routes per `parseModuleId(script)`. Session-track pattern (blob URLs, cap 5, `URL.revokeObjectURL` on evict) in both BD `#media-bar` and standalone. Standalone-only Download button + session-only media bar; two `music_module.html` copies now diverge — flagged at top of standalone copy. Deep Link button retired v15 (dup of BD Copy Link). Mobile detection via viewport width < 768 px (not orientation); phone-landscape overlay uses `max-height: 500 px`. Kolam mobile handles its own left gutter via `padding-left: 88 px`. Latest standalone commit `93b20e9` — portrait invite panel moved to side-panel bottom-right alongside status; NOT yet user-verified.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+ABC player, embedded at `M_Music/` + standalone repo `bd_M_ABC`. `MODULE_REGISTRY` consolidated into `MODULES`. **Two `music_module.html` copies now DIVERGE.**
 ```
 
 ---
@@ -4475,6 +4733,13 @@ the thing you are about to test** — the right name was one line away, twice.
 Safe to know: `loadModuleForNode` MERGES recorded exploration onto the saved
 script rather than replacing it, so calling it on a node change cannot snap a
 half-adjusted figure back. See [[project-ancillary-viewer]].
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+the **in-page** presentation surface. **View = here, Device = there.** Reparenting an iframe RELOADS it, so nothing moves in the DOM; the RELAY was the missed site.
 ```
 
 ---
@@ -5716,6 +5981,13 @@ shared-scene consequence.
 
 Related: [[project-external-collage]], [[graphics-threejs]],
 [[script-source-of-truth]], [[ancillary-viewer]].
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+**PRESENTATION IS IN-PAGE**, not a second tab: iOS suspends Web Audio in a background tab, and in-page is the only shape VR can use. Runs the **real** modules.
 ```
 
 ---
@@ -5794,6 +6066,13 @@ explicitly set `duration` as a floor. See [[speech-serialising-and-staleness]].
 Still open: `on_top`/`zorder` (a v2 collage cannot ask for picture-over-text),
 deleting v1's preview code, and iOS. See [[collage-v1]],
 [[directive-name-carries-p-prefix]], [[project-curation-write-path]].
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+the **Collage button** assembles into the **top CARD**, and a **pasted module script is an instruction to make a collage**. Spec `CollageV2Plan_2026-10-11.md`. Expect the model-vs-screen fault again.
 ```
 
 ---
@@ -5962,6 +6241,13 @@ see [[project-deep-link-arrival]] for that scope trap.
 
 See [[project-module-data-modes]] for why CORS is open, and
 [[project-ancillary-viewer]] for the token path itself.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+**`curationCodeOk()` is the ONE check** — 3 write handlers were found ungated. **`socket.data.userId` is NOT authorisation.** NEVER grant by loopback IP — cloudflared makes every visitor 127.0.0.1.
 ```
 
 ---
@@ -6026,6 +6312,13 @@ built from.** The fix is to take the text from the CLIPBOARD and refuse the
 insertion (`preventDefault`), writing to a local `<textarea>` card instead —
 which also stops the node's own reading text being overwritten. See
 [[collage-v2]].
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+**Sv saves TEXT, Wr saves LAYOUT**, and both say "saved". **A renderer needs its INVERSE beside it.**
 ```
 
 ---
@@ -6099,6 +6392,13 @@ Three failed attempts, all instrument failures, not logic errors:
 outcomes that were already true via another branch and concluded new code worked when
 it had never run. See [[feedback-verify-the-effect]], [[feedback-measure-dont-model]],
 [[project-deep-link-transport]].
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+Root recorded as a real step; **the breadcrumb seed is DEAD CODE** (BREADCRUMB_BARS false). `setupInteractions` vs `init` are different scopes. rAF never fires headless.
 ```
 
 ---
@@ -6217,6 +6517,13 @@ is NOT percent-decoded the way `URLSearchParams.get()` is; re-pasting an identic
 fires no event at all.
 
 See [[project-deep-link-v2-moderation]], [[project-bd-m-abc]], [[project-fractal-music]].
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+659-char Apple detector cap on PLAIN TEXT; `<a href>` has none. Hash + rich-clipboard REVERTED. See repo `DeepLinking.md`.
 ```
 
 ---
@@ -6554,6 +6861,20 @@ it. See [[scaling]] `CC.9`.
 *Verbatim, so nothing is lost in the shortening. May repeat points already made above.*
 
 `DOCS_INDEX.md` = what each of the ~38 repo docs IS; `PLANNING_REGISTER.md` = how far each design is BUILT, evidence-based, ending in every unbuilt item in one table. A doc's own status line is wrong in BOTH directions. **Never leave a document in `backups/` — it is gitignored.**
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+`DOCS_INDEX.md` (what each doc is) and `PLANNING_REGISTER.md` (how far each design is built, plus every unbuilt item in one table). Both are linked from HowToRestore.md as step 0.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+`DOCS_INDEX.md` = what each repo doc IS; `PLANNING_REGISTER.md` = how far each design is BUILT, ending in every unbuilt item in one table.
 ```
 
 ---
@@ -6583,6 +6904,13 @@ Repo `DroneWorkbench_Notes.md` is the entry point. The original brief, `Drone-wo
 **Why:** the author's aim is a short repeatable loop: play → record → ship → listen in BD, without Logic.
 
 **How to apply:** for a new drone, run drone_ship rather than hand-adding a PADS entry. Sound-design decisions stay with the author. Related: [[dronefrac]], [[generate-rather-than-source]].
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+repo `DroneWorkbench_Notes.md`. `M_DroneFrac/drone_ship.py` watches `~/DroneWorkbench`; two pads per take; finished level −19.7 dB, solved by measuring. Not yet run on a real take.
 ```
 
 ---
@@ -6776,6 +7104,13 @@ canary of its own**, unlike this module.
 
 Related: [[formula-from-one-example]], [[loop-length-is-musical]], [[royalty-free-is-not-redistributable]],
 [[regular-artefacts-read-as-faults]], [[generate-rather-than-source]].
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+**GrainPlayer's `detune`/`grainSize`/`overlap` are PLAIN NUMBERS, not Signals**, so the trajectory is SCHEDULED and there are no LFOs.
 ```
 
 ---
@@ -7268,6 +7603,13 @@ showed up as blue appearing without green on one side.
 *Verbatim, so nothing is lost in the shortening. May repeat points already made above.*
 
 **marks become DOM CONTROLS, not graph nodes**: a cytoscape node has ONE position so it cannot be both in the graph and in a corner, and that redesign deletes edge-stretching, the `cy.fit` feedback loop, parking geometry and layout races at a stroke. Three corner STACKS (GN top-left / PN top-right / BN bottom-right). **The GN is created by a BN CLICK, not by coincidence** — which removes the whole offer/accept/lapse machinery and frees `Accept` for SAVING. Plan: repo `corner_controls_plan.md`. Original v0.1 entry: — collaborative editing on one node. **Green = the BN marker RECOLOURED** (not a copy; ONE ring, not two); green parks top-left, blue bottom-right, because both can be off-screen at once. **Leave is UNILATERAL and the partner's halo DIMS** — propose-to-end was rejected as a trap. **Exploratory consent is NOT save consent** — separate vocabularies or people press Save from muscle memory. Spec at repo `editing_spec.md`.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+**Marks are DOM CONTROLS, not graph nodes**: a cytoscape node has ONE position, so it cannot be both in the graph and in a corner.
 ```
 
 ---
@@ -7380,6 +7722,13 @@ pending the author's table of button × context × media type.
 **Caveat:** BD overwrites `node.data('text')` on a deep-link arrival, so a node that
 received an edited version earlier would compare "unchanged" against shadowed text
 and silently ship the DB version. Mark shadowed nodes; never send `?n=` for them.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+**standalones FROZEN not retired**; new presentation work = a tab served by BD. Same origin so BroadcastChannel carries any size. NEXT: what controls an AT needs.
 ```
 
 ---
@@ -7623,6 +7972,13 @@ Applied to: Family, Cluster, Settling, Conversations, gateway TextNodes, Search_
 
 **Why:** Exploring visual depth to improve overlapping nodes and give the graph a more atmospheric feel.
 **How to apply:** Don't re-try rejected approaches. Root node: border only, no shadow.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+Border/shadow trials across node types; root: 5px #90EE90 border only (no shadow — rejected as "trying too hard")
 ```
 
 ---
@@ -7826,6 +8182,13 @@ So take that option for the plumbing reason and leave comfort as a per-piece
 content decision. **(3) Roll remains the worst case regardless**: a floor helps a
 translation far more than a rotation about the view axis, and the vestibular
 system is most sensitive to that axis. `ThreeJS_and_VR` §5c–§5d hold this.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+**no new visual module on a 2D canvas**, to keep WebXR open. In VR the steppers move the WORLD, not the eye. The collage fork is still open.
 ```
 
 ---
@@ -7897,6 +8260,13 @@ never carry an id. See [[project-permanent-node-urls]].
 **`butterflydreaming.org` is the INFO SITE** — GitHub Pages from the sibling repo
 `wrcstewart/butterflydreaming`; `/n/<uuid>` 404s there. `rx.virtualfictions.uk`
 is a different machine and tunnel — see [[project-bdx-demo]].
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+**the tunnel is LOCALLY managed**. **launchd now runs server + tunnel: `kill` RESTARTS them**, stop with `launchctl bootout`. `server: hcdn` vs `server: cloudflare` is the diagnostic.
 ```
 
 ---
@@ -8015,6 +8385,13 @@ Related: [[chunked-ux]] for the chunk/hint rendering rules, [[dev-panel]] for th
 *Verbatim, so nothing is lost in the shortening. May repeat points already made above.*
 
 Repeatable pattern for adding a text work (Gateway + Section-title + N content chunks + CLUSTER_REL weights + auto-derived CONTAINS_CLUSTER counts). Chunks end with bare `%%bd_hint` to suppress the misleading auto-hint under snake-view. **Bulk inserts skip the server's automatic `n_r` refresh** — always run the UNWIND-based refresh query post-ingest or Cluster badges stay stale. Template: `du_fu_ingest.js` in repo root.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+Gateway + Section-title + N chunks + CLUSTER_REL weights. **A CHILD edge is not enough to be SEEN** — the cluster view keys on the gateway's `source_text` AND a CLUSTER_REL.
 ```
 
 ---
@@ -8383,6 +8760,13 @@ iPhone 8, so it clears Pair by only a few pixels — and `#pair-status` carries 
 voice-download progress text, which is much wider than either button label. If it
 touches, trim the strip's `gap` and `padding` on mobile (~10px available) rather
 than shrinking the type.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+post-A51 screen layout: bottom-anchored breadcrumbs, unified `#action-bar`, dark-amber theme, gone-but-not-forgotten element list
 ```
 
 ---
@@ -8431,6 +8815,13 @@ because the new image must load before it is drawn.
 - Phone frame rate is NOT measured.
 
 Related: [[project-graphics-threejs]], [[feedback-canary-rotation]].
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+repo `Lorenz_Notes.md`. Module `bd_V_LorenzV1`, node Lorenz3D_001 under Graphics→LorenzEqu; the author's first VR test node. Root butterfly is a canvas BEHIND #cy. Colour control: author to decide.
 ```
 
 ---
@@ -9027,6 +9418,13 @@ present controls that quietly do nothing. SD is stale (`max-age=600`) and public
 
 See [[project-external-collage]] for the ancillary-tab direction (same origin, needs
 none of this) and [[project-deep-link-transport]] for why UD is capped.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+**Socket.IO CORS allowlist BUILT**, so third-party modules can be hosted anywhere. **NR (one payload shape) is the integration; the rest is transport.** UD = JSP, already built.
 ```
 
 ---
@@ -9170,6 +9568,13 @@ changes nothing at the widths that were already right.
 *Verbatim, so nothing is lost in the shortening. May repeat points already made above.*
 
 Shared panel-grid for media modules (ABC/Fractal): module owns a CSS grid + two empty dock-slots (#bd-arrows-slot, #bd-ext-slot); BD's positionExtendPanel mirrors ↓↑ arrows + Extension panel onto them. White-framed panels, Play/Stop 2× green/red. ABC mobile done; desktop + Fractal TODO. **Standalone polish ran in the `bd_M_ABC` repo evening of 2026-08-18 (`dc18a56`..`9598b94`) — BD's own log stops at 13:51, so check both repos.** Spec at repo `music_player_layout_spec.md`. Gotchas: use max-width not max-aspect-ratio; Player iframe positionCyEl stale-rect fix.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+Shared panel-grid for media modules: the module owns a CSS grid + two empty dock-slots, and BD's `positionExtendPanel` mirrors the arrows and Extension panel onto…
 ```
 
 ---
@@ -9416,6 +9821,13 @@ Separate "identity / structure" (always loaded) from "text" (lazy):
 
 ## How to apply
 When user reports "feels slow on phone", first ask whether they mean (a) click-to-text latency (lever 1) or (b) initial load time (lever 2). Different roots, different fixes. See [[chat-panel-state]] for current debounce values.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+Click-debounce values (320/560 ms) + the all-upfront vs lazy-text-fetch ceiling (trigger: iPhone load > ~3s)
 ```
 
 ---
@@ -9504,6 +9916,13 @@ endpoints (42 × 2), not navigable.
 **Before publishing widely:** the read/write split. `curationCodeOk()` is the one
 gate and **every tunnel visitor arrives as 127.0.0.1**.
 See [[project-curation-access]].
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+`/n/<uuid>` serves any node; **the id existed since MM1 and nothing served it**. State link retired: median 1,042 chars vs a 659 ceiling.
 ```
 
 ---
@@ -9527,6 +9946,13 @@ The `EDGE_COLOURS` map in viewer.js still carries entries for all the old types,
 **Why:** DB was simplified as part of the hierarchy restructure (A25/A26).
 
 **How to apply:** When the user returns to edge colours, the fix is to replace the type-based palette with either a single neutral colour or node-derived colour (Bud-end colour is the natural choice, consistent with DESCENDS_FROM colouring in A27). The `EDGE_COLOURS` map and the `colour` field in `buildEdgeData` will need updating.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+DB simplified to DESCENDS_FROM + CHILD only; EDGE_COLOURS type palette in code is now largely dead, edge colour approach TBD
 ```
 
 ---
@@ -10120,6 +10546,13 @@ rather than inferred. Use it on the Quest.
 `fetchNodesSince`, `handleGatewayClick`. **Fix 3** — text on tap — remains
 unbuilt and is the least valuable of the three.
 
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+the ~12.6x per-edge duplication was **FIXED 2026-10-08**; do not repeat that figure. What binds is that ALL text ships at boot — 137 KB / 506 nodes.
 ```
 
 ---
@@ -10351,6 +10784,13 @@ button. `fromDrift:false` now blurs and writes.
 
 **BDX does not share it** — its panel is a `<textarea>`, so it can write and
 restore the selection (v2); a contentEditable card cannot.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+BD pushes the CARD; a viewer follows the script unconditionally. **A drift timer rescheduled AFTER its render has a systematic rate bias.** Fix the WRITER, not the reader.
 ```
 
 ---
@@ -10390,6 +10830,13 @@ Gateway **ShanShui**, node **ShanShui_001** (seq 1, hasModuleScript
 concept in the docs. Agreed module script is in ShanShuiEndless_Notes.md (end).
 Module BUILT 2026-11-12 (25987dc): `V_ShanShui/`, ASSEMBLED from Kolam3D's shell + the page's scene + glue (one CONTROLS table); see the notes' last section. V_Kolam3D squashes its figure when height binds (sizes to the padded wrapper) — reported, not fixed. Lexicon has Shui = ʃwˈeɪ; speech
 turns `_` between word chars into a space so names hit the lexicon.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+entry point repo `ShanShuiEndless_Notes.md` § START HERE. Module `bd_V_ShanShuiV1` BUILT; node ShanShui_001 under Mountain/Water. Next: author tweaks, then ranging. Scene code exists TWICE (page + module).
 ```
 
 ---
@@ -10924,6 +11371,13 @@ warm-up, **not model size**: a 19 MB and a 60 MB voice pay it equally. One
 throwaway inference inside `speakReady()` would move the cost to the consent
 moment, where the user is already waiting. NOT DONE.
 
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+engine is **PIPER** (vits-web). **RULE: BD derives every high-data presentation on the CLIENT** — if it cannot run in the browser it is not viable.
 ```
 
 ---
@@ -11134,6 +11588,13 @@ url it is redundant.
 *Verbatim, so nothing is lost in the shortening. May repeat points already made above.*
 
 cy node ids ARE the durable `url` now, not Memgraph elementId; the name-dedup block is deleted. No NODE id may come from getElementId (edges may). `nodeId()`'s fallback is load-bearing — 42 edges have url-less orphan endpoints.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+**cy node ids ARE the durable `url` now**, not Memgraph elementId. No NODE id may come from getElementId (edges may). `nodeId()`'s fallback is load-bearing — 42 edges have url-less orphan endpoints.
 ```
 
 ---
@@ -11189,6 +11650,13 @@ placeholder in `<section id="about">`, deliberately short so replacing it is
 one edit.
 
 Related: [[kolam3d]], [[media-module-controls]], [[copy-from-one-copies-its-claims]].
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+four `ButterflyDreaming-Standalone-*` repos **supersede** the frozen bd_V_Kolam / bd_M_ABC / bd_M_Fractal. **`hostChrome` split out of `controls-hidden`**; deep links deliberately dropped.
 ```
 
 ---
@@ -11333,6 +11801,13 @@ opening, one hub at a time.
   was the same width and brighter.
 
 Related: [[project-work-views]], [[user-colour-vision]].
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+repo `UserJourney_Notes.md`. Hub arrows = one table line; edge direction in DB is inconsistent, so head end is per edge. Collage is Create-only.
 ```
 
 ---
@@ -11782,6 +12257,13 @@ before any trained voice can ship.
 picker. "Instead of alba" is a one-line change; "alongside alba" would need one
 built. See also [[feedback-royalty-free-is-not-redistributable]] — "no safe
 folder inside the checkout" is the same fact from a different direction.
+
+
+## Index line before compaction (2026-12-03)
+
+*Verbatim from MEMORY.md.*
+
+6.2 min of audio gave a usable voice. **The model never sees WORDS, only phoneme ids**, so a word espeak mispronounces corrupts those phonemes everywhere. Fixes in repo `voice_training_pipeline.md`.
 ```
 
 ---
