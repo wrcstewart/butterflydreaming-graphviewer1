@@ -6,6 +6,26 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-10 — letters mode, step 2a: the partner's trail
+
+What went:
+- **Sending your position** to a partner: `publishPosition`, `emitPosition`,
+  `publishCurrentPosition` and `currentLocalViewIds`. `addYouChip` no longer
+  publishes anything.
+- **The partner's breadcrumb strip:** `buddyCy`, `#cy-buddy`, `appendBuddyChip`,
+  `panBuddyCyToLatest`, `resetBuddyBar` and their tap and zoom handlers.
+- **The `buddy_breadcrumb` handler.**
+
+The strip had been hidden since the breadcrumb bars were retired. Your own
+retired strip (`youCy`) and the Local button are unchanged.
+
+Checked headless, with the same browse on the live site and on the test copy:
+Root → Settling → Conversations → Emotion → Difficult Emotions →
+Wound/Healing → Tao Te Ching, then the Local button back. Both gave the same
+visible nodes, cards and Local labels.
+
+---
+
 ## 2026-12-10 — letters mode, step 1: no way to start pairing
 
 BD is moving to the letters mode: readers browse alone, and nothing one reader

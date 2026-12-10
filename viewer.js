@@ -2523,7 +2523,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-10b' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-10c' };
 
 let bdViewTitleText = '';
 
@@ -6483,7 +6483,7 @@ function showSessionExpired(message) {
   overlay.classList.add('active');
 }
 
-function setupInteractions(cy, wsRef, addBadge, youCy, buddyCy, pairingState) {
+function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
   // --- Module Session Token (MST) — 2026-09-14 ------------------------------
   //
   // A module may be hosted anywhere, so it cannot read BD's localStorage and
@@ -8147,12 +8147,11 @@ function setupInteractions(cy, wsRef, addBadge, youCy, buddyCy, pairingState) {
     overlay.onclick = (e) => { if (e.target === overlay) close(); };
   }
 
-  // Both breadcrumb bars, re-synced and re-anchored. Exposed for the same
-  // reason as reassertMarks: init() owns the resize handler, these live here.
+  // The breadcrumb bar, re-synced and re-anchored. Exposed for the same
+  // reason as reassertMarks: init() owns the resize handler, this lives here.
   function refitBars() {
     if (!BREADCRUMB_BARS) return;
     try { panYouCyToLatest();   } catch (_) {}
-    try { panBuddyCyToLatest(); } catch (_) {}
   }
 
   // Both marks, re-parked. Exposed because init() owns the resize handler and
@@ -8272,105 +8271,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy, buddyCy, pairingState) {
   //
   // The lesson is not "check the gates": it is that a transport concern was
   // sitting inside a rendering function, where nobody would look for it.
-  // 2026-08-29 — YOUR STRUCTURAL VIEW: what you are actually exploring, which
-  // is not the same as what is on screen once merging exists. Today they are
-  // identical because nothing merges yet; slice 2 subtracts mergedRemoteIds
-  // here, and this is the ONE place that has to change for it.
-  //
-  // Never send the merged remainder. A merges B's view, sends it all back, B
-  // merges that — and the union grows every round trip until both screens are
-  // the same blob and the remote channel means nothing.
-  function currentLocalViewIds() {
-    return cy.nodes(':visible').map(n => n.id()).filter(id => !mergedRemoteIds.has(id) || localViewIds.has(id));
-  }
-
-  // 2026-08-29 — DEFERRED BY ONE FRAME, and this is not an optimisation.
-  //
-  // addYouChip — and so this — runs at the TOP of the fresh-tap branch, before
-  // navigateInto expands the view at the bottom of it. So reading the visible
-  // set here described the view you were LEAVING: `current` named the node you
-  // had just tapped while `ids` still held the previous view. Pressing the
-  // partner's button merged a graph one navigation out of date, which is
-  // exactly how the user described it.
-  //
-  // A frame later the expand has run. Only the show/hide matters — the id set is
-  // settled synchronously, well before the layout animates positions.
-  //
-  // COALESCED, because deferring alone would have swapped one mismatch for
-  // another: two navigations inside one frame would fire two callbacks that
-  // both read the final view, so the first message would carry the second's
-  // ids. Keeping only the latest pending node sends one message describing the
-  // state actually arrived at — the intermediate one was never occupied.
-  let pendingPublishNode = null, publishScheduled = false;
-
-  function publishPosition(node) {
-    if (!pairingState.active) return;
-    pendingPublishNode = node;
-    if (publishScheduled) return;
-    publishScheduled = true;
-    requestAnimationFrame(() => {
-      publishScheduled = false;
-      const n = pendingPublishNode;
-      pendingPublishNode = null;
-      if (n && n.length) emitPosition(n);
-    });
-  }
-
-  function emitPosition(node) {
-    if (!pairingState.active) return;
-    const sendWs = wsRef.current;
-    if (!sendWs || !sendWs.connected) return;
-    sendWs.emit('msg', {
-      type: 'breadcrumb',
-      data: {
-        type:          node.data('type'),
-        display_name:  node.data('display_name') || node.data('name') || '',
-        colour:        node.data('colour') || '#444444',
-        name:          node.data('name') || '',
-        mainId:        node.id(),
-        url:           node.data('url') || null,   // the stable id (2026-08-21)
-        source_text:   node.data('source_text') || null,
-        seq:           node.data('seq') ?? null,
-        gateway:        node.data('gateway') || false,
-        section_title:  node.data('section_title') || false,
-        subfamily:      node.hasClass('subfamily'),
-        clusterNodeId:  lastClusterNode ? lastClusterNode.id() : null,
-        // 2026-08-29 — the view rides on the EXISTING crumb. server.js forwards
-        // msg.data wholesale, so these fields need no server change and no
-        // whitelist entries; a new message type would need three sites, and two
-        // of three fails silently.
-        //
-        // One message carries both the label and the set, so the button cannot
-        // name one view while merging another.
-        ids:            currentLocalViewIds(),
-        // null when it equals `current` — a re-tap on the same node leaves
-        // prevReadNodeId pointing at it, and "you came from where you are" is
-        // not a previous node. prevNodeEl() already guards this locally; the
-        // payload has to as well, or the 0.65 tier would fight the 0.85 one.
-        previous:       (prevReadNodeId && prevReadNodeId !== lastReadNodeId) ? prevReadNodeId : null,
-      }
-    });
-  }
-
-  // 2026-08-31 — publish where you already are, without waiting to move.
-  //
-  // publishPosition fired from ONE place, addYouChip, which only runs on
-  // navigation. So after pairing neither side had told the other anything: the
-  // first person to navigate became visible, and saw nothing back until their
-  // partner also moved. That is the asymmetric remote ring the user reported,
-  // and why it "settled down later" — it resolves once both have navigated.
-  //
-  // The rings are symmetric BY CONSTRUCTION: a node you can see is in your
-  // structural view, which is what you send, so your partner marks it if they
-  // can see it too. The symmetry only fails while one side has never spoken.
-  function publishCurrentPosition() {
-    if (!lastReadNodeId || lastReadNodeCy !== cy) return;
-    const n = cy.getElementById(lastReadNodeId);
-    if (n && n.length) publishPosition(n);
-  }
-
   function addYouChip(node) {
-    publishPosition(node);       // ALWAYS — never gated on the strip
     if (!BREADCRUMB_BARS) return;
     const type        = node.data('type');
     const sourceText  = type === 'TextNode' ? (node.data('source_text') || null) : null;
@@ -8555,7 +8456,6 @@ function setupInteractions(cy, wsRef, addBadge, youCy, buddyCy, pairingState) {
   // newest chip in its usual place at every zoom, which is the invariant the
   // bar is built around.
   youCy.on('zoom',   () => { try { panYouCyToLatest();   } catch (_) {} });
-  buddyCy.on('zoom', () => { try { panBuddyCyToLatest(); } catch (_) {} });
 
   function panYouCyToLatest() {
     if (!BREADCRUMB_BARS) return;
@@ -8606,8 +8506,6 @@ function setupInteractions(cy, wsRef, addBadge, youCy, buddyCy, pairingState) {
   // ("arden Wi" for "Garden Wild"). Cutting the string is deterministic and
   // cannot be defeated by style precedence or an unsupported text-wrap value.
   // 13 chars ≈ 55px at the chip's 8px font, inside the 63px node with margin.
-  // The ENLARGED copy is unaffected: appendBuddyChip passes it the untruncated
-  // data.display_name separately, which is that panel's whole purpose.
   const CHIP_LABEL_MAX = 13;
   // 2026-08-25 — FLATTEN first, then truncate.
   //
@@ -8635,147 +8533,6 @@ function setupInteractions(cy, wsRef, addBadge, youCy, buddyCy, pairingState) {
     }
     return str.slice(0, CHIP_LABEL_MAX - 1).trimEnd() + '\u2026';
   }
-
-  // --- buddyCy chip trail ---
-
-  let buddyChipCount = 0;
-  let buddyChipX = 0;
-  let lastBuddyChipId = null;
-  let lastBuddySourceText = null;
-
-  function appendBuddyChip(data) {
-    // The Blue Node is driven from here and must run whether or not the strip
-    // does — same fault as publishPosition above, on the receiving side. Moved
-    // to the TOP so the gate below cannot reach past it; it depends on nothing
-    // the chip builds.
-    showBlueNode(data).catch(err => console.warn('[BN] showBlueNode failed', err));
-    receiveRemoteView(data);   // slice 1 — stored, not drawn
-    if (!BREADCRUMB_BARS) return;
-    const type        = data.type;
-    const sourceText  = type === 'TextNode' ? (data.source_text || null) : null;
-    const seq         = data.seq ?? null;
-    const abbreviated = type === 'TextNode' && !data.gateway && !data.section_title && sourceText !== null && sourceText === lastBuddySourceText;
-    const isSubfamily = data.subfamily || false;
-    const displayName = abbreviated ? String(seq ?? '?')
-                       : truncateChipLabel(data.display_name || data.name || '');
-
-    const id = 'buddy_' + (buddyChipCount++);
-    if (lastBuddyChipId) {
-      const prev = buddyCy.getElementById(lastBuddyChipId);
-      if (prev.length) prev.removeClass('latest');
-    }
-    buddyCy.add({
-      group: 'nodes',
-      data: {
-        id,
-        type,
-        display_name:  displayName,
-        colour:        data.colour || '#444444',
-        name:          data.name || '',
-        mainId:        data.mainId || null,
-        url:           data.url || null,
-        source_text:   sourceText,
-        seq,
-        gateway:        data.gateway || false,
-        section_title:  data.section_title || false,
-        subfamily:      isSubfamily,
-        clusterNodeId:  data.clusterNodeId || null,
-      },
-      position: { x: 0, y: 11 }              // centre of 23px bar
-    });
-    const chip = buddyCy.getElementById(id);
-    chip.addClass('breadcrumb-chip');         // override per-type size to fit bar
-    if (abbreviated)  chip.addClass('abbreviated');
-    if (isSubfamily)  chip.addClass('subfamily');
-    const w = chip.width();
-    chip.position({ x: buddyChipX + w / 2, y: 11 });
-
-    if (lastBuddyChipId) {
-      buddyCy.add({
-        group: 'edges',
-        data: { id: 'buddy_e_' + id, source: lastBuddyChipId, target: id, colour: '#333333', weight: 0.2 }
-      });
-    }
-    chip.addClass('latest');
-    lastBuddySourceText = type === 'TextNode' ? sourceText : null;
-    buddyChipX    += w + 7;
-    lastBuddyChipId = id;
-    panBuddyCyToLatest();
-  }
-
-  // 2026-08-21 — the enlarged-copy panel (#buddy-latest / buddyLatestCy, built
-  // 2026-08-20) is RETIRED. The partner's position is now a node on the user's
-  // own graph — see showBlueNode above and blue_node_spec.md §6. Its unresolved
-  // problem went with it: circular types fitted badly into a fixed panel, and a
-  // real graph node has none.
-
-  function panBuddyCyToLatest() {
-    if (!BREADCRUMB_BARS) return;
-    if (buddyChipCount === 0) return;
-    buddyCy.resize();   // 2026-08-18 — sync canvas to the (possibly narrowed) container before panning
-    const containerWidth = document.getElementById('cy-buddy').offsetWidth;
-    const rightEdge = buddyChipX - 7;
-    // 2026-08-20 — right-ALIGNED at every length. The old Math.min(0, …) clamp
-    // pinned a short trail to the left edge and only started scrolling once it
-    // overflowed, so the newest chip moved rightwards as you went and only
-    // settled at the right end when the bar filled. Without the clamp the trail
-    // hangs from the right: newest always in the same place, older ones running
-    // off to the left — which is also where the enlarged copy now sits.
-    const panX = containerWidth - rightEdge - 12;
-    buddyCy.pan({ x: panX, y: barPanY(buddyCy, 'cy-buddy') });
-  }
-
-  function resetBuddyBar() {
-    // §2 — a new pair clears the partner's MARK as well as their trail, and the
-    // mark outlives the strip. Third function today whose gate would have
-    // reached past a rendering concern into a live one: without this, pairing
-    // with someone new leaves the previous partner's Blue Node on your graph.
-    retireBlueNode();
-    bnStack.length = 0;      // a new partner does not inherit the last one's trail
-    bnCursor = 0;
-    bnGone = false;
-    // 2026-08-31 — nor their VIEW. Without this a new pair keeps the previous
-    // partner's remote rings until the new one's first crumb arrives, which is
-    // the same asymmetry as the unpublished-on-pairing case wearing a different
-    // hat: one side showing rings the other has no reason to.
-    remoteViewIds.clear();
-    remoteCurrentId = null;
-    remotePrevId    = null;
-    try { renderMarks(); } catch (_) {}
-    if (!BREADCRUMB_BARS) return;
-    buddyCy.elements().remove();
-    buddyChipCount      = 0;
-    buddyChipX          = 0;
-    lastBuddyChipId     = null;
-    lastBuddySourceText = null;
-    buddyCy.pan({ x: 0, y: barPanY(buddyCy, 'cy-buddy') });
-  }
-
-  window.addEventListener('resize', panBuddyCyToLatest);
-
-  // --- buddyCy chip interactions ---
-  //
-  // 2026-07-24 — single-tap navigates. Same one-gesture model as the main
-  // canvas: no defer windows, no double-tap detection. Tapping a chip
-  // re-enters that node's view (chip becomes the centre) via handleNodeTap,
-  // which dispatches to the right expand function per node type. The old
-  // buddyTouchPending / buddyDesktopPending timer state is retired.
-
-  const buddyContainer = document.getElementById('cy-buddy');
-
-  buddyCy.on('tap', 'node', evt => {
-    const chip = evt.target;
-    // url first — the partner's cy id may not mean the same node here (see
-    // nodeByUrl). This is why tapping a remote Cluster or Family chip could
-    // already do nothing at all: the lookup missed and this guard returned
-    // silently, with no error and no explanation.
-    const main = resolveChipNode(chip);
-    if (!main || !main.length) return;
-    if (isTouchEvent(evt)) markRecentTouch();
-    hideTooltip();
-    markReadNode(chip, buddyCy);
-    handleNodeTap(main);
-  });
 
   // --- youCy chip interactions ---
 
@@ -11888,7 +11645,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy, buddyCy, pairingState) {
     renderMarks();
   }
 
-  return { publishCurrentPosition, refitBars, reassertMarks, handleExploreMsg, markBuddyGone, appendBuddyChip, resetBuddyBar, handleClusterRelMsg, handleClusterCloned, createCard, setChatText, prependSystemCard, prependPartnerCard, handleChatReady, setSendBtn, updateSendBtn, sendTopLocalCard, handleBuddyCardAck, topLocalCard, getActiveNodeId: () => activeNodeId, getLastReadNodeId: () => lastReadNodeId, enterNode, jumpToNode, addYouChip, toggleMediaBar, addSessionTrack, saveYouBreadcrumbs, restoreYouBreadcrumbs, refreshCardOpacities, devStatus, openNodeAsTap };
+  return { refitBars, reassertMarks, handleExploreMsg, markBuddyGone, handleClusterRelMsg, handleClusterCloned, createCard, setChatText, prependSystemCard, prependPartnerCard, handleChatReady, setSendBtn, updateSendBtn, sendTopLocalCard, handleBuddyCardAck, topLocalCard, getActiveNodeId: () => activeNodeId, getLastReadNodeId: () => lastReadNodeId, enterNode, jumpToNode, addYouChip, toggleMediaBar, addSessionTrack, saveYouBreadcrumbs, restoreYouBreadcrumbs, refreshCardOpacities, devStatus, openNodeAsTap };
 
 }
 
@@ -12583,22 +12340,10 @@ async function init() {
     boxSelectionEnabled: false,
   });
 
-  const buddyCy = cytoscape({
-    container: document.getElementById('cy-buddy'),
-    elements: [],
-    style: buildStyle(),
-    layout: { name: 'preset' },
-    zoom: 1,
-    userZoomingEnabled: true,
-    userPanningEnabled: true,
-    boxSelectionEnabled: false,
-  });
-
   // After CSS sets the new 23px bar heights, sync cytoscape's internal size
   // and fit any existing chips. Empty on first load — these are no-ops then —
   // but harmless and gives a clean reset point if the bars are ever rebuilt.
   youCy.resize();   youCy.fit();
-  buddyCy.resize(); buddyCy.fit();
 
   const pairingState = { active: false, waiting: false };
 
@@ -14225,7 +13970,7 @@ async function init() {
       // true when the two were swapped so the remote strip could sit under its
       // enlarged copy; the ext strip would then have been allowed 26px lower,
       // straight over the bar that had moved up.
-      const barTop = ['cy-buddy', 'cy-you'].reduce((top, id) => {
+      const barTop = ['cy-you'].reduce((top, id) => {
         const el = document.getElementById(id);
         if (!el) return top;
         const r = el.getBoundingClientRect();
@@ -14890,7 +14635,7 @@ async function init() {
   })();
 
   const { addBadge }      = setupNrBadges(cy);
-  const { publishCurrentPosition, refitBars, reassertMarks, handleExploreMsg, markBuddyGone, appendBuddyChip, resetBuddyBar, handleClusterRelMsg, handleClusterCloned, createCard, setChatText, prependSystemCard, prependPartnerCard, handleChatReady, setSendBtn, updateSendBtn, sendTopLocalCard, handleBuddyCardAck, topLocalCard, getActiveNodeId, getLastReadNodeId, enterNode, jumpToNode, addYouChip, toggleMediaBar, addSessionTrack, saveYouBreadcrumbs, restoreYouBreadcrumbs, refreshCardOpacities, devStatus, openNodeAsTap } = setupInteractions(cy, wsRef, addBadge, youCy, buddyCy, pairingState);
+  const { refitBars, reassertMarks, handleExploreMsg, markBuddyGone, handleClusterRelMsg, handleClusterCloned, createCard, setChatText, prependSystemCard, prependPartnerCard, handleChatReady, setSendBtn, updateSendBtn, sendTopLocalCard, handleBuddyCardAck, topLocalCard, getActiveNodeId, getLastReadNodeId, enterNode, jumpToNode, addYouChip, toggleMediaBar, addSessionTrack, saveYouBreadcrumbs, restoreYouBreadcrumbs, refreshCardOpacities, devStatus, openNodeAsTap } = setupInteractions(cy, wsRef, addBadge, youCy, pairingState);
 
   // 2026-08-25 — live resize. #cy had NO resize handler: only the two
   // breadcrumb bars and the media player listened, so the graph kept its old
@@ -18492,8 +18237,6 @@ async function init() {
       // the handler was correct, so the only symptom was the mark appearing on
       // one side. Two of three fails without a word.
       try { handleExploreMsg(msg); } catch (err) { console.warn('[explore] handler failed', err); }
-    } else if (msg.type === 'buddy_breadcrumb') {
-      appendBuddyChip(msg.data);
     } else if (msg.type === 'buddy_card') {
       // communications.md §1 — one inbound path, one rendering rule.
       if (typeof msg.text !== 'string') return;

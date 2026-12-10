@@ -17,7 +17,7 @@
      "css build (none — pre-marker)" while painting the NEW canary colour,
      which is a combination that cannot happen and so could only mean the
      property was not being read. The check caught its own installation.  */
-  --bd-css-build: "2026-12-10b";
+  --bd-css-build: "2026-12-10c";
   /* 2026-08-27 — BD's system gold, desaturated from #FFD700 (100 sat) to
      50. Designer feedback singled out the top-row buttons and the helper
      card header as the loudest thing on screen.
@@ -69,24 +69,6 @@ html, body {
    (blue_node_spec.md §6). Its styles, its mobile override and its tap-shield
    went with it; the shield existed because cytoscape swallows taps on its own
    container, which the main #cy already handles. */
-
-#cy-buddy {
-  position: fixed;                       /* 2026-08-20 — UPPER slot, swapped with
-                                            #cy-you so the remote strip is
-                                            contiguous with the navy enlarged
-                                            copy above it (A51c had put it in the
-                                            bottom slot). */
-  /* Full width by design — the strip fills the viewport at every width so
-     narrowing the browser leaves NO black side wings (the chips reflow via
-     buddyCy.resize() on the window-resize handler). */
-  left: 0;
-  right: 0;
-  bottom: 63px;                          /* clears #cy-you (bottom: 37px, 23px tall) + 3px gap */
-  height: 23px;                          /* -35% from 36px (2026-06-29) */
-  background: #001f4d;
-  cursor: url('cursor-wings.svg') 16 16, auto;
-  z-index: 5;                            /* above the cy canvas, below fixed top controls */
-}
 
 #status-corner {
   position: fixed;
@@ -534,7 +516,7 @@ body.text-node #av-sync-note { display: none; }
 /* 2026-08-27 — the two breadcrumb strips are RETIRED (see BREADCRUMB_BARS in
    viewer.js). Hidden rather than removed: the markup and all the chip code stay
    whole so flipping that one constant brings the parallel view back. */
-#cy-you, #cy-buddy { display: none !important; }
+#cy-you { display: none !important; }
 
 #cy {
   position: fixed;
@@ -2119,7 +2101,7 @@ body.edit-active #sr-wrap-btn    { display: inline-block; }
   z-index: 10;
   background: rgba(0, 0, 0, 0.75);
   color: #fff;
-  border: 2px solid #27ae60;             /* CANARY — green (was red) */
+  border: 2px solid #2980b9;             /* CANARY — blue (was green) */
   border-radius: 0;
   font-family: sans-serif;
   font-size: 11px;
@@ -3469,7 +3451,7 @@ body.view-active > #copy-link-fallback { z-index: 70; }
      button carries the same colour, to be checked without leaving View. It
      rotates WITH the #copy-link-btn border, same commit, same hex. 1px, not
      2px: the view bar is measured to the pixel (see the note below). */
-  border: 1px solid #27ae60;             /* CANARY — green (was red) */
+  border: 1px solid #2980b9;             /* CANARY — blue (was green) */
   color: #d8d8d0;
   /* TWO LINES AND SMALLER TYPE, so the full name costs LESS width than the
      one-word version did: "Copy" at 10px is ~24px of glyphs against ~32px at
