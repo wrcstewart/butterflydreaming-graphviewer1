@@ -6,6 +6,37 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-10 — letters mode, step 2b: where the partner is (Blue Node, Common, route view)
+
+What went:
+- **The partner's marks on your graph:** the Blue Node (their position), the
+  Common record (`gnStack`, `gn_mark`), the remote view sets, the route view
+  with its bridge path and next-step arrow, and the arrival pulse.
+- **The corner buttons** `#bn-btn`, `#gn-btn` and `#clear-merge-btn`.
+- **The retired Explore leftovers** (`sendExplore`, `handleExploreMsg`, the
+  never-shown snap dialog).
+- **`fetchNodeByUrl`**, which existed only to fetch the partner's node.
+- **The partner-only constants and Cytoscape styles** (`route-step`,
+  `bridge-edge`, `buddy-gone`, `bn-edge`).
+
+What changed:
+- **`renderMembership`** paints your view only: a thin white outline on every
+  visible node, and a thicker one on your centre. That is what a solo reader
+  saw before.
+- **`renderMarks`** is that pass plus the Local button repaint.
+- **`scheduleBlueReassert` is now `scheduleMarkRepaint`.**
+- **`skipNextSave`** existed only to keep a route out of the Back history, so
+  it went too.
+
+`viewer.js` is about 1,300 lines shorter.
+
+Checked headless, comparing the live site with the test copy: the same browse
+down to a text node and back with Local; the same ring widths (3.2 px on your
+centre, 0.8 px elsewhere) and the same edge widths and colours; resize; a
+deep-link arrival at Conversations; Ink mode. All identical, with no errors.
+
+---
+
 ## 2026-12-10 — letters mode, step 2a: the partner's trail
 
 What went:

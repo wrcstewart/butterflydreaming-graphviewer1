@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ButterflyDreaming — Graph Viewer</title>
-  <link rel="stylesheet" href="/style.css?v=2026-12-10c">
+  <link rel="stylesheet" href="/style.css?v=2026-12-10d">
 </head>
 <body>
   <!-- Small-viewport landscape overlay. Displayed via CSS media query on
@@ -261,21 +261,6 @@
          seconds after arriving at Conversations. Right of Local, arrow
          pointing at it. Driven by retraceHintFor() in viewer.js. -->
     <span id="retrace-hint" hidden><span class="rh-arrow">◀</span> Hint: Press here to retrace your steps.</span>
-    <!-- 2026-08-27 — the partner's position as a CORNER CONTROL (corner_controls_plan.md
-         step 4), replacing the blue-haloed graph node parked bottom-right. A cytoscape
-         node has one position and so could never be both in the graph and in a corner;
-         a DOM button can, which also lets it carry a LABEL — the thing that actually
-         tells you whether following your partner is worth it. Click jumps to them. -->
-    <button id="bn-btn"></button>
-    <!-- The GN: nodes you reached by FOLLOWING your partner — the BNs you actually
-         clicked. A record of your own choices, not of their wanderings (their trail
-         is already browsable in the remote breadcrumb strip). Cycles rather than
-         pops, because visiting a record must not destroy it. -->
-    <button id="gn-btn"></button>
-    <!-- 2026-08-29 — Clear the merged remote view. Icon-only: the other three
-         name nodes and earn their labels, this one names nothing. Hidden until
-         there is something to clear. -->
-    <button id="clear-merge-btn" type="button" title="Clear your partner's merged view">✕</button>
 
     <!-- 2026-09-29 — View and Device moved here from #bd-invite-panel-viewer.
          The JB is where things GO: Local is me, Remote is them, Green is where I
@@ -482,6 +467,6 @@
   <!-- JSP wire table — authored here, copied to the standalones by
        sync_module_tables.sh. Must load before viewer.js. -->
   <script src="/module_wire_tables.js"></script>
-  <script type="module" src="/viewer.js?v=2026-12-10c"></script>
+  <script type="module" src="/viewer.js?v=2026-12-10d"></script>
 </body>
 </html>

@@ -1203,7 +1203,7 @@ const ARRIVED_VIA_LINK = (() => {
            NODE_URL_UUID !== null;
   } catch (_) { return NODE_URL_UUID !== null; }
 })();
-const HALO_THIN = 0.8;   // px — the base ring width; selected states step off it (SEL_WIDTH_MUL)
+const HALO_THIN = 0.8;   // px — the base ring width; your centre steps off it (SEL_MUL_IN)
 const HALO_FAT  = 4;     // px
 // 2026-08-29 — TWO TIERS, not three. The predecessor is no longer signalled at
 // all: with amber and blue both carrying a scale, three levels in two colours
@@ -1223,25 +1223,7 @@ const LOCAL_HALO_CURRENT = 1.0;    // the node you are on
 // the colour anything.
 const LOCAL_HALO_REST    = 0.9;    // everything else in your view
 
-// 2026-08-29 — the REMOTE resting tier is separately settable, and quieter.
-// The overlap covers a lot of nodes at once — every node you and your partner
-// both happen to be looking at — so at the local value it reads as a second
-// full-strength scheme competing with your own rather than as an annotation on
-// it. Their CURRENT node keeps the same prominence as yours; it is the one
-// piece of remote information worth as much as a local one.
-const REMOTE_HALO_CURRENT = LOCAL_HALO_CURRENT;
-const REMOTE_HALO_REST    = 0.9;
 
-// 2026-08-30 — the route arrow is a LIGHTER blue than the remote halo, and its
-// own constant rather than a shade of MARK_BLUE.
-//
-// They say different things. The halo means "your partner is here"; the arrow
-// means "go this way to reach them". Sharing one colour read as one signal at
-// two weights — and now the arrow is the boldest thing on screen, at the halo's
-// own blue it looked like a halo that had stretched.
-//
-// Only the edge and its head take this. Every node halo keeps MARK_BLUE.
-const MARK_ROUTE = '#9FD0FF';
 
 // 2026-08-31 — STATE IS ACHROMATIC. The rings are white; only their OPACITY,
 // WIDTH and POSITION carry meaning.
@@ -1275,34 +1257,18 @@ const MARK_ROUTE = '#9FD0FF';
 // as two unrelated marks.
 const MARK_RING       = '#ffffff';
 const RING_LOCAL      = 0.5;    // inner: it is in your view
-const RING_REMOTE     = 0.8;    // outer: they can see it
-const RING_SNAP       = 1.0;    // outer: you are both on it
-// The route's shadow: faint at the node you are leaving, brightening by an even
-// step at each hop until it reaches the ordinary remote strength at the far end.
-// Distance becomes something you can see rather than count.
-const RING_ROUTE_MIN  = 0.2;
 
-// Module scope because applySeqSignals and runLayout live out here while the
-// route state lives inside setupInteractions. Set in exactly two places —
-// showRouteToPartner and exitRouteView — so it cannot drift from routeActive.
-let ROUTE_VIEW_ACTIVE = false;
 
 // The FILTERING CLUSTER's id, mirrored out here because applySeqSignals is module
 // scope while lastClusterNode lives inside setupInteractions. Same arrangement,
 // and the same reason, as ROUTE_VIEW_ACTIVE.
 let FILTER_CLUSTER_ID = null;
-const SEL_WIDTH_MUL   = 2;      // their centre widens the OUTER ring
 // 2026-08-31 — yours widens the INNER ring by FOUR, not two. The two rings are
 // not at the same opacity — 0.5 inside against 0.8 outside — so equal multipliers
 // do not buy equal visibility, and at 2x the inner step was 0.5px to 1px, which
 // the user could barely see. Compensating for the opacity is the principled
 // thing here, not a break in the symmetry.
 const SEL_MUL_IN      = 4;
-// 2026-08-31 — the snap gets 50% more again, so the rare state is not merely one
-// step up from a common one. Derived from SEL_WIDTH_MUL rather than written as 3:
-// the snap should stay proportionally louder than their centre whatever that is
-// set to, and a bare literal would silently lose that the next time either moves.
-const SNAP_WIDTH_MUL  = SEL_WIDTH_MUL * 1.5;
 
 const EDGE_COLOURS = {
   CHILD:         '#4A8C4F',
@@ -2523,7 +2489,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-10c' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-10d' };
 
 let bdViewTitleText = '';
 
@@ -5385,68 +5351,6 @@ function buildStyle() {
       }
     },
     {
-      // 2026-08-29 — THE NEXT STEP toward your partner. Blue because it points at
-      // them, dotted because it is guidance rather than part of your view, and
-      // arrowed because unlike every other signal here it has a DIRECTION: this
-      // way, not merely "these are related".
-      // 2026-08-30 — SOLID, THICKER, ARROWED: the viewer's "recommended step"
-      // convention, already carried by the reading-spine successor arrow. Dotted
-      // said "provisional", which was wrong — the next step toward your partner
-      // is a recommendation to act on. Blue rather than the spine's amber,
-      // because it points at THEM rather than onward through the text.
-      selector: 'edge.route-step',
-      style: {
-        'line-style': 'solid',
-        // 2026-08-31 — 5 -> 2.5 and the head back to default scale. It had been
-        // sized to carry alone, before the halos and the shadow ramp were doing
-        // as much of the work; at 5px it was the heaviest thing on a canvas of
-        // half-pixel rings.
-        'width': 2.5,
-        'arrow-scale': 1,
-        'line-color': MARK_ROUTE,
-        'opacity': 0.9,
-        // 2026-08-30 — the arrow SHAPES are set inline by updateNextStep, not
-        // here, because which end carries the head depends on the direction of
-        // TRAVEL and the stylesheet only knows the edge's own direction. CHILD
-        // runs seq 2->3, so heading backwards down a work put the head on the
-        // node you were already standing on — pointing at where you are rather
-        // than where to click.
-        'target-arrow-color': MARK_ROUTE,
-        'source-arrow-color': MARK_ROUTE,
-        'z-index': 30,
-      }
-    },
-    {
-      // A step BACKWARDS down the reading spine — they are behind you in the same
-      // work. Hollow head and dimmer: still available, but not urging you on.
-      // Drawn after .route-step so it wins on the properties it restates.
-      selector: 'edge.route-step.route-back',
-      style: {
-        'opacity': 0.55,
-        'width': 3,
-      }
-    },
-    {
-      // 2026-08-29 — a REVEALED path. These are real corpus edges, not drawn
-      // connections; the dotting is a provenance signal, saying "shown to
-      // explain how their node reaches yours" rather than "part of your
-      // neighbourhood". Solid would claim it was already in your view.
-      selector: 'edge.bridge-edge',
-      style: {
-        'line-style': 'dotted',
-        'width': 2,
-        'line-color': '#8b95a6',
-        'target-arrow-color': '#8b95a6',
-        'source-arrow-color': '#8b95a6',
-        'opacity': 0.75,
-        // 2026-08-31 — the arrow SHAPES are set inline by showRouteToPartner, per
-        // edge, because which end carries the head depends on the direction of
-        // TRAVEL and an edge's own source/target come from the database. The same
-        // reason the next-step arrow sets its own — and the same bug if it does
-        // not: heads landing on the node you came from.
-      }
-    },
-    {
       selector: 'edge[type="PART_OF"]',
       style: { 'opacity': 0.55, 'target-arrow-shape': 'none' }
     },
@@ -5555,10 +5459,6 @@ function buildStyle() {
       }
     },
     {
-      selector: 'node.buddy-gone',
-      style: { 'opacity': 0.3 }
-    },
-    {
       selector: 'node.family-view',
       style: { 'background-opacity': 0.35, 'text-opacity': 0.6 }
     },
@@ -5594,24 +5494,6 @@ function buildStyle() {
         'text-max-width': '48px',
         'border-width': 0,
         'overlay-padding': 4,
-      }
-    },
-    // Breadcrumb chip override — applied in addYouChip / appendBuddyChip via
-    // addClass('breadcrumb-chip'). Defined AFTER all per-type rules so it
-    // wins on specificity ties. The bar is 23px tall; chips need to fit
-    // inside that with a small margin. Width kept generous-ish so labels
-    // aren't truncated too aggressively — pinch-zoom is enabled if more
-    // reading room is needed.
-    {
-      // §4 — an edge from the Blue Node to something already on screen. Thin
-      // and blue so it reads as the partner's connection rather than part of
-      // the local structure.
-      selector: 'edge.bn-edge',
-      style: {
-        'line-color': '#4a9bff',
-        'width': 1,
-        'opacity': 0.75,
-        'line-style': 'solid',
       }
     },
     {
@@ -5805,8 +5687,8 @@ const JOURNEY_ARROWS = {
   Music:         { away: ['Drone', 'Fractal', 'Scores'], toward: '*' },
 };
 
-function applySeqSignals(cy, centralNode, suppress) {
-  retraceHintFor(suppress ? null : centralNode);
+function applySeqSignals(cy, centralNode) {
+  retraceHintFor(centralNode);
   cy.edges('.route-taken').removeClass('route-taken');
   cy.edges('.jh-target').removeClass('jh-target');
   cy.edges('.jh-source').removeClass('jh-source');
@@ -5814,10 +5696,6 @@ function applySeqSignals(cy, centralNode, suppress) {
   cy.nodes('.seq-successor').removeClass('seq-successor');
   cy.edges('.title-edge').removeClass('title-edge');
   cy.edges('.fc-edge').removeClass('fc-edge');
-  // 2026-08-31 — the reading spine is not part of a ROUTE view. A route shows
-  // one thing — how to reach your partner — and a second dotted arrow offering
-  // the next verse is a different conversation happening over the top of it.
-  if (suppress) return;
   if (!centralNode || !centralNode.length) return;
   // 2026-11-14 — the route already taken goes quiet; at Conversations the ways
   // on get arrowheads. Styles and reasons at `edge.route-taken` and JOURNEY_ARROWS.
@@ -5909,7 +5787,7 @@ function separateCoincidentNodes(nodes, skipIds) {
 
 function runLayout(cy, parentNode = null) {
   const visible = cy.elements(':visible');
-  applySeqSignals(cy, parentNode, ROUTE_VIEW_ACTIVE);
+  applySeqSignals(cy, parentNode);
   if (visible.nodes().length <= 1) {
     cy.fit(visible.not('.parked-mark, .imported-mark'), fitPadding(cy, 120));
     return;
@@ -6650,124 +6528,21 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
     lastReadNodeId = cytoNode.id();
     lastReadNodeCy = instanceCy;
     if (central) {
-      // 2026-08-21 — the white mark is now stamped by renderMarks(), which also
-      // knows about the partner's blue one. Arriving on a node the partner is
-      // already on means WHITE arrived last, so white takes the outer ring
-      // (§1.2 case B, "I went to them").
-      if (bnNodeId && bnNodeId === cytoNode.id()) bnOuter = 'white';
+      // The white mark is stamped by renderMarks().
       renderMarks();
     } else {
       cytoNode.style({ 'border-width': 2, 'border-color': '#cccccc', 'border-opacity': 1 });
     }
   }
 
-  // ══ Blue Node (blue_node_spec.md) ═══════════════════════════════════════
-  //
-  // TWO INDEPENDENT MARKS, never a combined "agreed" state (§1.2.1). The local
-  // user's white mark and the partner's blue mark are tracked separately and
-  // rendered by ONE function that reads both. Agreement is emergent: when the
-  // two land on the same node it wears two rings, and when either party moves
-  // its own mark moves with it — nothing to assemble, nothing to tear down.
-  //
-  // renderMarks() is a pure function of that state, so it is safe to call after
-  // every navigation (§5) — the same inputs always give the same result. The
-  // 2026-08-20 pane/anchor runaway is what happens when a re-asserted thing is
-  // not idempotent.
-  let bnNodeId  = null;   // node carrying the partner's mark
-  let bnOuter   = null;   // 'blue' | 'white' — which ring is OUTER when both coincide
-  let bnGone    = false;  // partner left: dim, do not remove (§2)
   let prevReadNodeId = null;   // the node selected before the current one
   // --- Explore sessions (editing_spec.md) --------------------------------
   // 'none' | 'offered' (we asked) | 'invited' (they asked) | 'active'
 
-  // 2026-08-27 — the GN STACK (corner_controls_plan.md step 4b/5). The BNs you
-  // actually CLICKED: a record of your own choices, not of your partner's
-  // wanderings. Their trail is already browsable in the remote breadcrumb strip
-  // and does not need a second, worse copy here.
-  //
-  // It CYCLES rather than pops — a record must survive being visited, unlike
-  // the back stack, where consuming the entry is the point.
-  const GN_CAP  = 3;
-  const gnStack = [];
 
-  // 2026-08-27 — the BN STACK. Reopened at the user's request after being
-  // deferred: their argument is that it makes BN and PN behave SYMMETRICALLY,
-  // which helps understanding and may simplify both, and is quasi-symmetrical
-  // with GN too. The symptom that reopened it is the argument making itself —
-  // once you have jumped, the button names the node you are standing on and
-  // there is nowhere further to go.
-  //
-  // A CURSOR, not a rotation. The stack is newest-first and the halo always
-  // tracks bnStack[0] — where your partner IS — while the cursor is where your
-  // browsing has got to. Rotating the array would make "their current position"
-  // wander, and that is the one thing the BN must never lie about.
-  //
-  // Any move by your partner resets the cursor to 0. They moved; that is news,
-  // and it outranks a tour of where they have been.
-  const BN_CAP  = 3;
-  const bnStack = [];
-  let   bnCursor = 0;
 
-  // 2026-08-29 — REMOTE VIEW, slice 1 of remote_view_spec.md. Received and
-  // stored; nothing is drawn from it yet. Their STRUCTURAL view only — what
-  // arrives is expand(their current node), never anything they merged from us,
-  // or the union would grow every time it crossed the wire.
-  // 2026-08-29 — held as a SET and consulted LIVE. Their view is no longer
-  // merged wholesale: a node of theirs lights blue only if it is ALREADY in your
-  // view, so consulting this costs nothing and moves nothing.
-  let remoteViewIds   = new Set();
-  let remoteCurrentId = null;   // the node they are on
-  let remotePrevId    = null;   // the node they came from
 
-  // 2026-08-29 — slice 2a. The merged snapshot of their view, and YOUR OWN set
-  // recorded separately, because once merging exists the two can no longer be
-  // read off what is on screen (remote_view_spec.md §4).
-  const mergedRemoteIds = new Set();
-  let   localViewIds    = new Set();
-  // Nodes on a revealed shortest path. Declared HERE, with the other view sets,
-  // rather than beside findBridge — applyMergedView reads it, and a const
-  // declared further down would be a temporal-dead-zone throw waiting for the
-  // first caller that runs early enough.
-  const bridgeIds       = new Set();
-  // id -> outer-ring opacity along a revealed route. Consulted by
-  // renderMembership rather than painted directly: that pass repaints every
-  // visible node on every change, so anything painted outside it is overwritten
-  // on the next navigation.
-  const routeRamp       = new Map();
-  // 2026-08-29 — raised 3 -> 5. The route is now shown INSTEAD of your view
-  // rather than added to it, so a longer chain costs nothing: five nodes alone
-  // on the canvas is still a simpler picture than any ordinary cluster view.
-  const BRIDGE_MAX      = 5;      // intermediate nodes; beyond this there is no route to show
-  let   routeActive     = false;
 
-  // Snapshot what is yours, THEN reveal what is theirs. The order is the whole
-  // correctness of it: a navigation hides everything and shows its own expand
-  // set, so at this moment "visible" means exactly "mine" — and after the merged
-  // nodes are shown it never does again.
-  function applyMergedView() {
-    localViewIds = new Set(cy.nodes(':visible').map(n => n.id()));
-    if (!mergedRemoteIds.size) return;
-    mergedRemoteIds.forEach(id => {
-      const n = cy.getElementById(id);
-      if (n.length) n.show();
-    });
-    // Bridge nodes are LOCAL — they are on your screen, so they wear amber like
-    // everything else and are re-shown with the rest of your view.
-    bridgeIds.forEach(id => {
-      const n = cy.getElementById(id);
-      if (n.length) n.show();
-    });
-    // 2026-08-30 — NO blanket edge reveal. This showed every edge whose endpoints
-    // both happened to be visible, which is NOT the rule the expands use:
-    // expandToNode shows the closed neighbourhood of the CENTRE, so edges between
-    // two of its neighbours stay hidden. The looser rule here put onward and
-    // backward edges on intermediate nodes — real relationships that say nothing
-    // about the view you are in, and clutter exactly where the route is trying to
-    // be legible.
-    //
-    // Whatever needs an edge now shows its own: the route view reveals its path
-    // edges, updateNextStep reveals the single step it draws.
-  }
 
   // 2026-08-29 — SIMPLIFIED, at the user's judgement that the full union is more
   // than a reader can hold. Their whole view is no longer pulled across; only
@@ -6789,447 +6564,17 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
   // connected to the next. Its .imported-mark class is still cleared on exit in
   // case an older session left one behind.
 
-  // 2026-08-29 — the shortest path from where you are to where they are.
-  //
-  // Entirely local: the whole corpus is resident, so this is a Dijkstra in
-  // memory — no query, and nothing asked of the partner, which is the principle
-  // that these controls never touch remote structure.
-  //
-  // HUBS EXCLUDED — root, the Entry nodes, and __root_edge__. They connect
-  // broadly, so paths would route up through the hierarchy and back down, and if
-  // everything is four hops from everything by way of the root then the answer
-  // carries no information. Excluding them forces the path through the
-  // meaningful channel: shared clusters, which is what the corpus's 1,640
-  // CLUSTER_REL edges are.
-  function findBridge(fromNode, toNode) {
-    if (!fromNode || !fromNode.length || !toNode || !toNode.length) return null;
-    try {
-      // 2026-08-29 — GATEWAYS excluded too. The user found routes "commoning out
-      // on the gateways, which leaves a lot unsaid", and that is exactly right:
-      // a gateway carries up to 48 CONTAINS_CLUSTER edges, so it is as much a hub
-      // as the root. A route through one says only "these are both in the
-      // corpus". Excluded as INTERMEDIATES; still reachable as an endpoint.
-      const hubs = cy.nodes().filter(n => {
-        const ty = n.data('type');
-        return ty === 'root' || ty === 'Entry' || (ty === 'TextNode' && n.data('gateway'));
-      });
-      // Never exclude the two ENDS, whatever they are. Dijkstra needs its root
-      // in the collection, and the partner may legitimately be standing on an
-      // Entry node — excluding it would fail every route to them.
-      const drop = hubs.difference(fromNode).difference(toNode);
-      const searchable = cy.elements()
-        .difference(drop)
-        .difference(drop.connectedEdges())
-        .difference(cy.edges('[type="__root_edge__"]'));
-      // 2026-08-31 — A CANONICAL shortest path, so both of you compute the SAME
-      // one. The user found that Analytical→Dance and Dance→Analytical returned
-      // different node sequences of equal length, which quietly breaks the whole
-      // convergence idea: two people following their own arrows walk different
-      // corridors and never meet.
-      //
-      // The cause is that dijkstra's pathTo reconstructs through a predecessor
-      // tree rooted at the SOURCE, and with ties the tree from A differs from the
-      // one from B. Both answers are correct; they are just not the same answer.
-      //
-      // Two things make it symmetric. Distances are run from the endpoint with
-      // the smaller url — so both clients solve the identical problem regardless
-      // of who is asking — and ties are broken by url, which is order-independent
-      // and therefore immune to the two graphs having been built up differently.
-      const a = fromNode.id() <= toNode.id() ? fromNode : toNode;
-      const b = fromNode.id() <= toNode.id() ? toNode   : fromNode;
-      const dj = searchable.dijkstra({ root: a, directed: false });
-      const total = dj.distanceTo(b);
-      if (!isFinite(total) || total <= 0) return null;      // unreachable without hubs
-      if (total - 1 > BRIDGE_MAX) {
-        console.log('[bridge] nearest route is', total - 1, 'nodes — beyond the cap of', BRIDGE_MAX);
-        return null;
-      }
 
-      // Walk back from b to a, always stepping to a neighbour one closer to a,
-      // and among those choosing the smallest url. Deterministic, and identical
-      // on both machines.
-      const seq = [b];
-      let cur = b;
-      for (let step = total; step > 0; step--) {
-        const d = dj.distanceTo(cur);
-        let pick = null;
-        cur.openNeighborhood().nodes().forEach(nb => {
-          if (!searchable.contains(nb)) return;
-          if (dj.distanceTo(nb) !== d - 1) return;
-          if (!pick || nb.id() < pick.id()) pick = nb;
-        });
-        if (!pick) return null;                             // should not happen
-        seq.push(pick);
-        cur = pick;
-      }
-      seq.reverse();                                        // now a ... b
 
-      // Hand it back in the direction the CALLER travels.
-      const nodes = (seq[0].id() === fromNode.id()) ? seq : seq.slice().reverse();
-      const edges = [];
-      for (let i = 0; i < nodes.length - 1; i++) {
-        const e = nodes[i].edgesWith(nodes[i + 1]).first();
-        if (!e || !e.length) return null;
-        edges.push(e);
-      }
-      return { nodes, edges };
-    } catch (err) {
-      console.warn('[bridge] failed:', err && err.message);
-      return null;
-    }
-  }
 
-  // 2026-08-29 — THE NEXT STEP. Recomputed whenever either of you moves, and
-  // drawn as a dotted blue arrow from where you are to the first node on the way
-  // to your partner.
-  //
-  // The whole route was too much to read; one step is not. And it costs almost
-  // nothing on screen, because the first hop from your current node is a DIRECT
-  // NEIGHBOUR — usually already visible, so the arrow points at something you can
-  // already tap and no new node appears at all.
-  //
-  // Follow it and it recomputes from where you land. If your partner is doing the
-  // same, the two of you close on each other without either having to know where
-  // the other is going.
-  let stepEdgeId = null, stepNodeId = null, hopDistance = null;
-  // 2026-08-29 — where they are IN THE WORK, when that is a meaningful thing to
-  // say: same work, and a route that never leaves it. Within a work the route
-  // runs along CHILD, which IS the seq order, so the hop count already equals the
-  // gap — what it cannot say is which SIDE of you they are on, and that is the
-  // whole difference. Four verses forward is an invitation; four verses back is
-  // asking you to un-read something.
-  let remoteSeq = null, remoteAhead = false;
 
-  function clearNextStep() {
-    hopDistance = null; remoteSeq = null; remoteAhead = false;
-    if (stepEdgeId) {
-      const e = cy.getElementById(stepEdgeId);
-      if (e.length) {
-        e.removeClass('route-step route-back');
-        e.removeStyle('target-arrow-shape source-arrow-shape');
-      }
-    }
-    stepEdgeId = null; stepNodeId = null;
-  }
 
-  function updateNextStep() {
-    clearNextStep();
-    if (routeActive) return;                 // the full route is already on screen
-    if (!remoteCurrentId || !pairingState || !pairingState.active) return;
-    const from = (lastReadNodeId && lastReadNodeCy === cy) ? cy.getElementById(lastReadNodeId) : null;
-    const to   = cy.getElementById(remoteCurrentId);
-    if (!from || !from.length || !to.length) return;
-    if (from.id() === to.id()) return;        // you are there — the Snap ring says so
 
-    const path = findBridge(from, to);
-    if (!path) return;
-    const nodes = path.nodes;
-    if (nodes.length < 2) return;
-    const next = nodes[1];
 
-    // Adjacent by construction, so a REAL edge always exists — nothing synthetic
-    // is drawn, and the arrow is the corpus's own relationship, marked.
-    hopDistance = nodes.length - 1;   // the count stands whether or not an arrow is drawn
 
-    // Their position in the work, computed BEFORE any early return: the readout
-    // is wanted even when the arrow is not, and it is the countdown that makes
-    // waiting for someone legible.
-    const work = from.data('source_text');
-    const inWork = !!work && to.data('source_text') === work &&
-                   nodes.every(nd => nd.data('source_text') === work);
-    if (inWork) {
-      const mySeq = from.data('seq'), theirSeq = to.data('seq');
-      if (typeof mySeq === 'number' && typeof theirSeq === 'number') {
-        remoteSeq = theirSeq; remoteAhead = theirSeq > mySeq;
-      }
-    }
 
-    // 2026-08-29 — DRAW NOTHING WHEN THE OVERLAP ALREADY SAYS IT.
-    //
-    // In a TextNode view your linked Clusters are on screen, so when you share a
-    // cluster with your partner — which is 80% of pairs, at two hops — that
-    // cluster is ALREADY visible on both screens wearing a blue ring. The route
-    // system would be pointing at something the halos have already answered.
-    //
-    // Worse than redundant: at two hops EVERY shared cluster is an equally short
-    // way to them, so an arrow picks one arbitrarily and implies it is the way.
-    // Saying nothing is more honest — tap any blue node.
-    //
-    // The test is on the node itself rather than on the distance, so it adjusts
-    // to the view: a Cluster view does not show one-hop neighbours, and there the
-    // arrow is still needed at the same distance.
-    if (next.visible() && remoteViewIds.has(next.id())) return;
 
-    const link = path.edges[0];
-    if (!link || !link.length) return;
 
-    if (!next.visible()) next.show();
-    link.show().addClass('route-step');
-
-    // THE HEAD GOES ON THE NODE YOU SHOULD CLICK. An edge's source and target
-    // come from the database and are arbitrary with respect to the journey, so
-    // the end to mark is worked out here: whichever end IS the next step.
-    const headAtTarget = link.target().id() === next.id();
-    const head = (remoteSeq !== null && !remoteAhead) ? 'triangle-tee' : 'triangle';
-    link.style({
-      'target-arrow-shape': headAtTarget ? head : 'none',
-      'source-arrow-shape': headAtTarget ? 'none' : head,
-    });
-
-    stepEdgeId = link.id();
-    stepNodeId = next.id();
-
-    // A step BACKWARDS down the reading spine is a different act from a step
-    // onward, so it is drawn differently — an invitation to return, not to
-    // continue. Only ever a probably: they may not be "behind" at all, just
-    // elsewhere in the text. So it flags, and never forbids.
-    if (remoteSeq !== null && !remoteAhead) link.addClass('route-back');
-  }
-
-  // 2026-08-29 — THE ROUTE VIEW. Pressing Remote replaces your view with just
-  // the chain of nodes from where you are to where your partner is.
-  //
-  // Adding their node to your existing view produced a graph too complicated to
-  // read — the user's judgement twice over, and the second time the bridge made
-  // it worse rather than better, because a path drawn THROUGH a full cluster
-  // view is one more thing on top rather than an explanation.
-  //
-  // Shown ALONE it is an explanation: five nodes and the edges between them,
-  // answering "how do I get from here to there" and nothing else. Your ordinary
-  // view comes back with the Local control, which is the existing Back — the
-  // route is an ordinary view change, so saveState already covers it.
-  function showRouteToPartner() {
-    if (!remoteCurrentId) return;
-    const target = cy.getElementById(remoteCurrentId);
-    if (!target.length) return;
-    const from = (lastReadNodeId && lastReadNodeCy === cy) ? cy.getElementById(lastReadNodeId) : null;
-    if (!from || !from.length) {
-      console.log('[route] nowhere to route FROM — select a node first');
-      return;
-    }
-    if (from.id() === remoteCurrentId) {
-      console.log('[route] you are already on their node');
-      return;
-    }
-
-    saveState();                      // Local/Back restores your view
-    const path = findBridge(from, target);
-    mergedRemoteIds.clear();
-    bridgeIds.clear();
-    routeRamp.clear();
-    cy.elements().hide();
-
-    if (path) {
-      // findBridge now returns { nodes, edges } as plain arrays IN TRAVEL ORDER,
-      // which is what makes the arrow direction and the ramp straightforward —
-      // a cytoscape collection has no inherent order to read them from.
-      path.nodes.forEach(pn => pn.show());
-      path.edges.forEach(e => e.show().addClass('bridge-edge'));
-      path.nodes.forEach(pn => { if (pn.id() !== from.id()) bridgeIds.add(pn.id()); });
-
-      // EVERY hop gets an arrowhead, pointing the way to them. A dijkstra path
-      // comes back in walk order — node, edge, node, edge, … — so the node
-      // FOLLOWING an edge is the direction of travel across it, whatever the
-      // edge's own orientation in the database happens to be.
-      path.edges.forEach((e, i) => {
-        const onward = path.nodes[i + 1];
-        const headAtTarget = e.target().id() === onward.id();
-        e.style({
-          'target-arrow-shape': headAtTarget ? 'triangle' : 'none',
-          'source-arrow-shape': headAtTarget ? 'none' : 'triangle',
-        });
-      });
-      // The shadow brightens toward them: RING_ROUTE_MIN at the node you are
-      // leaving, one even step per hop, reaching the ordinary remote strength at
-      // the far end. The ENDPOINTS still win — your centre is local, theirs is
-      // their centre — so the ramp only really paints what lies between.
-      const ns = path.nodes, hops = ns.length - 1;
-      if (hops > 0) {
-        const step = (RING_REMOTE - RING_ROUTE_MIN) / hops;
-        ns.forEach((pn, i) => routeRamp.set(pn.id(), RING_ROUTE_MIN + i * step));
-      }
-      console.log('[route] showing', path.nodes.length, 'nodes,', path.nodes.length - 1, 'hops');
-    } else {
-      // No route within the cap. Show the two ends anyway and let the absence of
-      // a line between them say it — that is a fact about the corpus, and more
-      // useful than refusing to do anything.
-      from.show();
-      target.show();
-      console.log('[route] no near route — showing both ends, unconnected');
-    }
-
-    mergedRemoteIds.add(remoteCurrentId);
-    routeActive  = true;
-    ROUTE_VIEW_ACTIVE = true;
-    localViewIds = new Set(cy.nodes(':visible').map(n => n.id()));
-    runLayout(cy, from);
-  }
-
-  // The route is transient: it must not be re-shown after the view it replaced
-  // comes back, which is what applyMergedView would otherwise do on every
-  // navigation. Emptying the sets is what stops that.
-  function exitRouteView() {
-    if (!routeActive) return;
-    routeActive = false;
-    ROUTE_VIEW_ACTIVE = false;
-    clearNextStep();
-    cy.edges('.bridge-edge')
-      .removeStyle('target-arrow-shape source-arrow-shape')
-      .removeClass('bridge-edge');
-    cy.nodes('.imported-mark').removeClass('imported-mark');
-    mergedRemoteIds.clear();
-    bridgeIds.clear();
-    routeRamp.clear();
-  }
-
-  // The ✕ leaves the route, exactly as the Local control does. Kept as a second
-  // way out because Local also unwinds your navigation history, and someone who
-  // only wants their view back should not have to think about which.
-  function clearMergedView() {
-    if (!routeActive) return;
-    if (!restoreState()) exitRouteView();
-    console.log('[route] left');
-  }
-
-  function receiveRemoteView(data) {
-    if (!data) return;
-    remoteViewIds   = new Set(Array.isArray(data.ids) ? data.ids : []);
-    remoteCurrentId = data.url || null;
-    remotePrevId    = data.previous || null;
-    // Resolvable HERE, not merely received: an id that names nothing in this
-    // graph is useless later, and counting now is what makes a mismatch visible
-    // while it is still cheap to explain.
-    let known = 0;
-    remoteViewIds.forEach(id => { if (cy.getElementById(id).length) known++; });
-    console.log('[remote-view] received', remoteViewIds.size, 'ids,',
-                known, 'resolvable | current=', remoteCurrentId, '| prev=', remotePrevId);
-    renderMarks();     // the overlap re-lights immediately — nothing moves
-    updateNextStep();  // they moved: the way to them changed
-  }
-
-  function pushBn(id) {
-    const i = bnStack.indexOf(id);
-    if (i !== -1) bnStack.splice(i, 1);        // revisiting moves it to the top
-    bnStack.unshift(id);
-    while (bnStack.length > BN_CAP) bnStack.pop();
-    bnCursor = 0;                              // their move resets your browsing
-  }
-
-  // The ONE place a GN is minted: a click on the LIVE BN. That is what makes
-  // this cheap — your marker lands on their screen on the node they are
-  // standing on, so both sides record the same moment with no protocol at all.
-  // A click on a stale remote breadcrumb chip navigates but mints NOTHING:
-  // there is no convergence to record, and a green mark for a node your partner
-  // has already left would be a fiction.
-  function pushGn(id) {
-    const i = gnStack.indexOf(id);
-    if (i !== -1) gnStack.splice(i, 1);      // revisiting moves it to the top
-    gnStack.unshift(id);
-    while (gnStack.length > GN_CAP) gnStack.pop();
-    updateGnBtn();
-  }
-  let snapNodeId    = null;   // node currently carrying BOTH marks, or null
-  // Did WE reveal this node, or was it already part of the user's view? Only a
-  // node we revealed may be hidden again when the BN moves on — hiding one the
-  // user had navigated to would delete part of their own view.
-  let bnWasRevealed = false;
-  // Edges WE revealed, so retiring can put exactly those back. Same rule as
-  // the node: never hide an edge the view itself had shown.
-  let bnShownEdges = null;
-  // Types the design draws at opacity 0 on purpose — structural links that
-  // exist for derivation and layout, not for reading. edge.bn-edge sits LATER
-  // in the stylesheet than their rules, so for equal specificity it wins and
-  // marking one would override that zero, drawing a line the graph is meant
-  // never to show.
-  const BN_EDGE_SKIP = new Set(['CONTAINS_CLUSTER', '__root_edge__']);
-  // 2026-08-22 — the high-level navigation views. There the graph is a few
-  // large hub nodes spread wide, and a BN sized to whatever peer happens to be
-  // on screen, dropped at a fraction of the extent, lands at a scale that
-  // makes no sense. Suppress it on the main canvas entirely; the breadcrumb
-  // trail still carries the partner's position, so nothing is lost.
-  //
-  // The test is which node is CENTRED, not which are on screen. Those are
-  // very different: selecting a Family leaves Conversations sitting in the
-  // view, and an on-screen test wrongly suppressed the whole Family level.
-  //
-  // lastParentNode is the right signal of the three available. activeNodeId is
-  // nulled by restoreState, and lastReadNodeId is never re-set by it — both go
-  // wrong on Back, the navigation most likely to return you to the top, which
-  // is exactly when this must be right. lastParentNode is set by every expand
-  // AND restored from the saved state on Back.
-  const BN_SUPPRESS_HUBS = new Set(['Settling', 'Gateways', 'Conversations']);
-  function bnViewSuppressed() {
-    const centre = lastParentNode;
-    if (!centre || !centre.length) return true;     // boot, and the root view
-    const type = centre.data('type');
-    if (type === 'root') return true;
-    return type === 'Entry' && BN_SUPPRESS_HUBS.has(centre.data('name'));
-  }
-
-  // Put the BN out of sight WITHOUT forgetting it — bnNodeId and bnOuter
-  // survive, so navigating down to an ordinary view brings it straight back
-  // via the re-assert. Distinct from retireBlueNode, which forgets.
-  function hideBlueVisualsForView() {
-    clearBlueEdges();
-    if (!bnNodeId) return;
-    const n = cy.getElementById(bnNodeId);
-    if (!n.length) return;
-    if (isExploreAnchor(bnNodeId)) {
-      // Green is NOT suppressed at the top-level views (§10) — it is the way
-      // back. So leave the node alone and let renderMarks repaint it green.
-      gnWasRevealed = gnWasRevealed || bnWasRevealed;
-    } else {
-      clearMarksFrom(n);
-      const isLocalCentral = (lastReadNodeId === bnNodeId && lastReadNodeCy === cy);
-      n.removeStyle('opacity');      // unconditional: it may survive on screen
-      if (bnWasRevealed && !isLocalCentral) { n.removeStyle(BN_SIZE_KEYS); n.hide(); }
-    }
-    bnWasRevealed = false;
-    renderMarks();          // restore the local white mark clearMarksFrom stripped
-  }
-
-  // 2026-08-25 — the local mark is AMBER, not white: the same #7f6d00 as
-  // #cy-you, .card.local .card-head and .hi-bread. That makes the three marks
-  // read as one scheme — local amber, remote blue, agreed green — and green
-  // then sits between the two it is made of.
-  //
-  // Named for its ROLE rather than its colour, because "MARK_WHITE = amber"
-  // is exactly the sort of stale name that misleads a future reader.
-  //
-// MARK_LOCAL / MARK_SUCCESSOR are declared at module scope — see there.
-  const MARK_BLUE  = '#4a9bff';
-  // §5 — the agreed node's ring, DERIVED from the two breadcrumb colours rather
-  // than picked: hue 134° sits midway between local gold (51°) and remote navy
-  // (216°). Agreed is made from local and remote, and now says so.
-  //
-  // Mixing the two literally does NOT work — averaging or adding them lands on
-  // olive at hue 68-69°, barely 17° from the gold and 1.4:1 from it in
-  // luminance. Additive yellow + blue gives grey-olive on a screen; the pigment
-  // intuition does not transfer. Only the hue midpoint gives an actual green.
-  //
-  // 6.8:1 against the canvas, 1.7:1 from the gold ([[user-colour-vision]] —
-  // never hue alone, so the luminance gap matters).
-  // 2026-08-30 — A THREE-STEP LADDER, hue and luminance progressing together.
-  //
-  //   thin blue      #4a9bff  hue 213  contrast  6.9   they see it
-  //   fat turquoise  #16CAB8  hue 174  contrast  9.5   their centre
-  //   green          #50E272  hue 134  contrast 11.7   you are both here
-  //
-  // The user's turquoise: literally the hue midpoint of the blue and the green,
-  // so the colour moves along the same axis as the meaning — awareness, focus,
-  // convergence.
-  //
-  // Green was RAISED to keep the ladder monotonic. At #1bbb40 it was contrast
-  // 7.7, only 1.1x above the blue: for a reading that leans on luminance rather
-  // than hue those two were nearly the same, and a turquoise between them had
-  // nowhere to sit. Its hue is untouched — 134 is still the midpoint of the
-  // local gold and the remote navy, which is where it came from.
-  //
-  // The culmination should also be the brightest thing, and it now is. Before
-  // this the rare, meaningful state was dimmer than the common one.
-  const MARK_TURQ  = '#16CAB8';
-  const MARK_GREEN = '#50E272';
-  let   gnWasRevealed = false;
 
   function clearMarksFrom(node) {
     if (!node || !node.length) return;
@@ -7240,35 +6585,6 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
                      'background-gradient-stop-positions');
   }
 
-  // The RIM glows, not the core. A radial gradient is the obvious way to make
-  // a node conspicuous, but the LABEL sits in the middle — a bright centre
-  // fights it for contrast, on nodes whose labels are already tight. Holding
-  // the node's own colour across the middle and running it out to a blue rim
-  // keeps the text on its normal background and reinforces the halo instead
-  // of competing with it.
-  //
-  // THE STOP POSITIONS ARE NOT INTUITIVE. Cytoscape builds a node's radial
-  // gradient as createRadialGradient(cx, cy, 0, cx, cy, max(paddedWidth,
-  // paddedHeight)) — the radius is the node's FULL long dimension, not half
-  // of it. So the node's own edge sits at 50% along the gradient, and
-  // everything from 50% to 100% is painted outside the shape where it can
-  // never be seen. A stop at 100% therefore does nothing at all, which is
-  // exactly how the first attempt failed: it looked like the property was
-  // unsupported when in fact the blue was landing off the node.
-  //
-  // Hence blue by 50%. On a wide node the short axis reaches only
-  // (height/2)/width along the radius, so the glow lands on the long-axis
-  // ends and the corners rather than evenly all round — inherent to putting
-  // a circular gradient on a rectangle, and acceptable: it reads as the node
-  // being lit from its edges.
-  function applyBlueFill(node) {
-    const base = bnBaseColour(node);
-    node.style({
-      'background-fill': 'radial-gradient',
-      'background-gradient-stop-colors': base + ' ' + base + ' ' + MARK_BLUE,
-      'background-gradient-stop-positions': '0% 30% 50%',
-    });
-  }
 
   // The gradient must start from what the node ACTUALLY renders as, which is
   // not data('colour'). Several types set background-color literally in the
@@ -7302,220 +6618,34 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
     return '#666666';
   }
 
-  // Arrival pulse. The static marks say WHERE the partner is; nothing said
-  // WHEN they moved — which is why an arrival on a node already on screen was
-  // so easy to miss: it simply gained a thin ring, with no perceptible moment
-  // of change. Motion is detected pre-attentively and does not depend on
-  // telling two blues apart, so it carries where a colour cue would not.
-  //
-  // The RING pulses, never the body: an outline draws entirely outside the
-  // shape, so the label is untouched throughout.
-  //
-  // Rest values are READ, not assumed — solo and Snap use different widths,
-  // and hardcoding either would leave the other wrong when it settles.
-  // 6 cycles at 560ms each ~= 3.4s. Doubled from 3 on 2026-08-22: the rhythm
-  // was right, only the duration was short. Extended by adding CYCLES rather
-  // than slowing each one, so the beat the user approved is unchanged.
-  function pulseBlueNode(node, cycles = 6) {
-    if (!node || !node.length) return;
-    try { node.stop(true); } catch (_) {}
-    const restW = node.numericStyle('outline-width');
-    const restO = node.numericStyle('outline-opacity');
-    if (!restW) return;                        // nothing drawn to pulse
-    let done = 0;
-    const settle  = () => node.style({ 'outline-width': restW, 'outline-opacity': restO });
-    const outward = () => {
-      if (done++ >= cycles) { settle(); return; }
-      node.animate({
-        style: { 'outline-width': restW * 3, 'outline-opacity': Math.max(0.05, restO * 0.2) },
-        duration: 300, complete: inward,
-      });
-    };
-    const inward = () => node.animate({
-      style: { 'outline-width': restW, 'outline-opacity': restO },
-      duration: 260, complete: outward,
-    });
-    outward();
-  }
 
-  // THE RULE (§1.2): the OUTER ring is whoever arrived last. Rings accrete
-  // outward, like tree rings. Whichever mark belongs inside is drawn as the
-  // BORDER, whichever outside as the OUTLINE — the pairing is not fixed.
-  // An outline draws entirely outside the shape, so it never eats the node's
-  // interior the way a border does (which is what nibbles tight labels).
-  // 2026-08-29 — AMBER IS NOT A CATEGORY, IT IS THE GROUND. Everything on your
-  // screen is your view, so every visible node wears amber; blue is an
-  // ANNOTATION on top of it, saying "and your partner is looking at this too".
-  //
-  // The user's correction, and it is better than the model it replaces. Their
-  // node, once fetched onto your graph, IS yours — it simply arrived by
-  // computation rather than by navigation. There was never a third kind of node,
-  // only a leftover from the design where whole views were merged: with the
-  // overlap model, nothing on your screen is non-local by definition.
-  //
-  // It also dissolves a problem rather than solving one — bridge nodes on a
-  // computed path need no state of their own, because they are local like
-  // everything else that is here.
-  //
-  // Ring geometry is unchanged and deliberately so: amber occupies [0,W] beyond
-  // the body whether it is drawn as the outline (alone) or the border (with blue
-  // outside it), so gaining a blue ring does not make the amber one move.
-  //
-  // Painted INLINE in one pass rather than by classes. The class argument was
-  // that clearMarksFrom strips inline styles, which is true but only matters if
-  // membership is painted somewhere other than here. This function owns every
-  // visible node and runs on every change, so a stripped style is restored
-  // immediately — and a class scheme would have needed a rule for every
-  // local-tier x remote-tier combination.
-  // 2026-08-30 — prevId and isGreen parameters dropped: predecessors stopped
-  // being signalled, and the recorded convergence stopped painting a ring, so
-  // both were ways of skipping work that no longer exists.
+  // 2026-12-10 — letters mode: the rings show YOUR view only. Every visible
+  // node wears one thin white outline (it is in your view); your centre wears a
+  // thicker one. Painted inline in one pass over every visible node, so a style
+  // stripped by clearMarksFrom is restored on the next call. (The dyad version,
+  // with the partner's outer ring, is in the tag dyad-final.)
   function renderMembership(centralNode) {
     const centralId = (centralNode && centralNode.length) ? centralNode.id() : null;
-    // 2026-08-30 — NO PARTNER, NO BLUE. Every remote signal is derived from
-    // whether the connection is live, so a departure cancels the green snap and
-    // the fat centre wherever it came from — three separate sites clear
-    // pairingState.active and only two of them call markBuddyGone, so testing
-    // the state here covers the paths a per-site fix would miss.
-    //
-    // This supersedes the old "dim, never remove" rule (spec §2). That was right
-    // when blue was an ANCHOR you might still want to return to; it is now a LIVE
-    // POSITION, and a live position for someone who has gone is simply false.
-    const remoteLive = !!(pairingState && pairingState.active) && !bnGone;
-    const rCur  = remoteLive ? remoteCurrentId : null;
-    const rPrev = remoteLive ? remotePrevId    : null;
-    const dim = 1;
-
-    // 2026-08-31 — the tier and width helpers are gone with the colour scheme.
-    // Opacity is now chosen inline from three named constants and width from
-    // one, so there is nothing left to look up.
     cy.batch(() => {
       cy.nodes(':visible').forEach(n => {
-        const id  = n.id();
-        const isR = remoteLive &&
-                    (remoteViewIds.has(id) || mergedRemoteIds.has(id) || id === rCur);
-        const ramp = routeRamp.get(id);   // undefined unless a route is showing
-
-        // 2026-08-31 — YOUR centre thickens the INNER ring, theirs thickens the
-        // OUTER. The vocabulary is symmetric: whichever ring grows tells you
-        // whose focus the node is, and neither needs a colour to say it.
-        //
-        // This puts a marker back on your own centre, which the achromatic move
-        // had removed on the argument that you had just clicked it. That
-        // argument held for a coloured marker, which would have been loud; a
-        // half-pixel of extra width costs nothing and answers the glance the
-        // Local control otherwise has to answer in words.
-        const isSnap = (id === centralId && id === rCur);
-        const wIn = isSnap             ? HALO_THIN * SNAP_WIDTH_MUL
-                  : (id === centralId) ? HALO_THIN * SEL_MUL_IN
-                  : HALO_THIN;
-
-        // Local only, and not on a revealed route: ONE ring. Drawn as the
-        // OUTLINE so it occupies the same band the inner ring would, which means
-        // a node gaining an outer ring does not make its inner one move.
-        if (!isR && ramp === undefined) {
-          n.style({
-            'border-width': 0,
-            'outline-width': wIn,
-            'outline-color': MARK_RING,
-            'outline-opacity': RING_LOCAL,
-            'outline-offset': 0,
-          });
-          return;
-        }
-
-        const outerOp = isSnap ? RING_SNAP
-                      : (ramp !== undefined) ? ramp
-                      : RING_REMOTE;
-        // Their centre widens the OUTER ring; a snap widens both.
-        const wOut = isSnap        ? HALO_THIN * SNAP_WIDTH_MUL
-                   : (id === rCur) ? HALO_THIN * SEL_WIDTH_MUL
-                   : HALO_THIN;
-
-        // Two bands: yours inside, theirs outside.
-        //
-        // 2026-09-01 — outline-width is wOut, NOT wIn + wOut.
-        //
-        // The previous line assumed the outline runs the whole way out from the
-        // BODY with the border painted over its inner wIn, so that the padding
-        // was hidden. Measured, it is not: with border-position 'outside' the
-        // outline begins at the border's OUTER edge, so the two are laid end to
-        // end and every pixel of that padding became extra WHITE. On your own
-        // centre that made the outer ring 4.0px where the design says 0.8 — five
-        // times too wide, and wider than the 3.2px inner ring it is supposed to
-        // sit against, which inverted the whole signal.
-        //
-        // The measurement, from a node's bounding box: excess over the body came
-        // to border + outline, not max(border, outline). If that ever changes,
-        // this is the number to re-derive — do not reason about it from the
-        // property names.
         n.style({
-          'border-width': wIn, 'border-position': 'outside',
-          'border-color': MARK_RING, 'border-opacity': RING_LOCAL,
-          'outline-width': wOut, 'outline-color': MARK_RING,
-          'outline-opacity': outerOp, 'outline-offset': 0,
+          'border-width': 0,
+          'outline-width': n.id() === centralId ? HALO_THIN * SEL_MUL_IN : HALO_THIN,
+          'outline-color': MARK_RING,
+          'outline-opacity': RING_LOCAL,
+          'outline-offset': 0,
         });
       });
     });
   }
 
   function renderMarks() {
-    // Central node: white, unless the BN shares it (handled below).
     const centralNode = (lastReadNodeId && lastReadNodeCy === cy)
       ? cy.getElementById(lastReadNodeId) : null;
-    const bn = (bnNodeId && !bnViewSuppressed()) ? cy.getElementById(bnNodeId) : null;
-    const together = !!(centralNode && bn && centralNode.length && bn.length &&
-                        centralNode.id() === bn.id());
-
-    // §2 — the Snap IS the trigger for Explore, and it is already computed
-    // here as an emergent property of two independent marks. Publishing it
-    // rather than recomputing keeps one definition of "we are both here", and
-    // it decomposes by itself the moment either user navigates away.
-    const prevSnap = snapNodeId;
-    snapNodeId = together ? bn.id() : null;
-    // 2026-08-28 — snapNodeId is still PUBLISHED (it is the definition of "we
-    // are both here" and is cheap), but nothing acts on the transition any
-    // more. The offer that used to lapse here no longer exists.
-
-    // §5 — the agreed node wears ONE green ring, and it replaces whatever else
-    // would have been drawn there. Two rings mean "two independent marks that
-    // happen to coincide"; one means "a shared commitment", and the difference
-    // reads without a legend.
-    const green   = greenNodeEl();
-    const greenId = green ? green.id() : null;
-    const greenIdOf = g => (g && g.length ? g.id() : null);
-    const isGreen = n => !!(n && n.length && greenId && n.id() === greenId);
-
-    const prevN  = prevNodeEl();
-    const prevId = prevN ? prevN.id() : null;
-
-    // 2026-08-30 — THE RECORDED CONVERGENCE NO LONGER PAINTS A RING.
-    //
-    // There were TWO greens and only one of them was live. This one marked
-    // gnStack[0] — a node you once agreed on — and by design it PERSISTED, which
-    // is exactly the "green halo not clearing when you navigate off" that was
-    // reported. It was not failing to clear; it was a record doing its job under
-    // a vocabulary that has since changed out from under it.
-    //
-    // Under the four states, green on the graph means one thing: you are BOTH ON
-    // this node, NOW. That is the 8px ring inside renderMembership, and it clears
-    // by itself the moment either of you moves. The record still exists — it is
-    // the Common control in the corner, which is where a record belongs.
-    //
-    // ONE membership pass over every visible node: a node can be in both views at
-    // once, so no branch may assume it owns the node it paints.
     renderMembership(centralNode);
-
-    if (bn && bn.length) applyBlueFill(bn);
-    updateBnBtn();      // the corner controls track the same state as the halos
-    updateGnBtn();
-    // 2026-08-31 — the Local control names the current node now, so it has to be
-    // repainted whenever that changes, not only when the history does.
-    // expandToCluster marks the node AFTER calling saveState, so driving it from
-    // saveState alone left the readout one navigation behind in that view.
+    // The Local control names the current node, so it is repainted whenever
+    // that changes, not only when the history does.
     try { updateBackBtn(); } catch (_) {}
-    const clearBtn = document.getElementById('clear-merge-btn');
-    if (clearBtn) clearBtn.classList.toggle('visible', routeActive);
   }
 
   // 2026-08-28 — the EXPLORE CONTROL and its four-state label machine are gone,
@@ -7537,183 +6667,13 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
   // should be re-derived rather than restored: it was built for a negotiation
   // over WHERE to work, and the save is a negotiation over WHAT to write.
 
-  // Retained for gn_mark, which is the only partner-to-partner message this
-  // module still sends. Name kept because the server relay and both whitelists
-  // still speak of "explore" types.
-  function sendExplore(type, url) {
-    const ws = wsRef.current;
-    if (!ws || !ws.connected) return false;
-    ws.emit('msg', { type, url: url || null });
-    return true;
-  }
 
-  // Incoming explore traffic. Exposed to init(), which owns the message
-  // dispatch — the state it mutates lives in THIS scope, so it must be called
-  // rather than assigned across the boundary.
-  // 2026-08-28 — reduced to ONE message. The offer / accept / cancel / leave /
-  // denied cases went with the protocol; gn_mark is all that crosses between
-  // partners now, besides the position crumbs themselves.
-  function handleExploreMsg(msg) {
-    switch (msg.type) {
-      case 'gn_mark': {
-        // Your partner followed you here. Record it on this side too — by URL,
-        // never by their cy id, which does not mean the same node in this graph.
-        // Resolved through the shared helper, so a node newer than our graph
-        // load is FETCHED rather than silently dropped.
-        resolvePartnerNode(msg.url, null)
-          .then(n => { if (n) { pushGn(n.id()); renderMarks(); } })
-          .catch(err => console.warn('[gn_mark] resolve failed', err && err.message));
-        break;
-      }
-      // The server still answers a send with explore_denied when the partner
-      // is offline. Nothing to undo now — a gn_mark that did not arrive simply
-      // means their side has no record of it — but say so rather than going
-      // quiet, which was the failure mode all of this replaced.
-      case 'explore_denied':
-        if (msg.reason === 'partner_offline') {
-          prependSystemCard('Your partner is not connected just now, so they have no record of that.');
-        }
-        break;
-      default: return;
-    }
-  }
 
-  // Show the partner's arrival as a node on OUR graph (§1, §2, §3, §4).
-  // LATEST WINS (§2): a fast-moving partner would otherwise back up a queue of
-  // stale positions; the question this answers is "where are they NOW".
-  // 2026-08-28 — resolve a url sent by the partner to a node in OUR graph,
-  // fetching it if it post-dates our load (§7.3).
-  //
-  // EXTRACTED because showBlueNode had this fallback and the gn_mark handler did
-  // not: that one did a bare nodeByUrl and gave up in silence. So for any node
-  // newer than the receiver's graph load, the BLUE mark appeared — fetched —
-  // while the GREEN one did not, on that side only and with nothing said. That
-  // is precisely the shape of an intermittent "green on one side" fault, and one
-  // copy of the logic stops the two drifting apart again.
-  async function resolvePartnerNode(url, mainId) {
-    let node = url ? nodeByUrl(url) : null;
-    if (!node && mainId) {
-      const byId = cy.getElementById(mainId);            // pre-url crumbs
-      if (byId.length) node = byId;
-    }
-    if (!node && url) {
-      try {
-        const ws = wsRef.current;
-        if (ws && ws.connected) {
-          const rows = await fetchNodeByUrl(ws, url);
-          if (rows && rows.length) { addFetchedRows(cy, rows); node = nodeByUrl(url); }
-        }
-      } catch (err) {
-        console.warn('[partner-node] fetch failed for', url, err && err.message);
-      }
-    }
-    return (node && node.length) ? node : null;
-  }
 
-  async function showBlueNode(data) {
-    const node = await resolvePartnerNode(data && data.url, data && data.mainId);
 
-    if (!node) {
-      // §8.3 — show NOTHING rather than a provisional node that could not
-      // honestly become your central node when tapped. But SAY so: silence is
-      // the failure mode this replaces.
-      prependSystemCard('Your partner has moved to somewhere this graph does not have yet. Reload to catch up.');
-      return;
-    }
 
-    // Retire the previous BN before adopting the new one. Clearing its STYLE
-    // is not enough: a node we revealed stays on the canvas, so successive
-    // arrivals pile up on top of one another. Put it back out of sight —
-    // unless the user has since made it their own central node, in which case
-    // it is part of their view now and not ours to remove.
-    if (bnNodeId && bnNodeId !== node.id()) retireBlueNode();
 
-    bnNodeId = node.id();
-    pushBn(bnNodeId);
-    bnGone   = false;
-    // Blue arrived last. If we are already standing here, that is §1.2 case A
-    // ("they came to me") — white stays inside, blue takes the outer ring.
-    bnOuter  = 'blue';
 
-    if (bnViewSuppressed()) { hideBlueVisualsForView(); flashBnBtn(); return; }
-    placeBlueNode(node);
-    renderMarks();
-    markBlueEdges(node);
-    // No halo to tap means the button is the only route — say so. Checked AFTER
-    // renderMarks, since that is what decides whether the node is on screen.
-    if (!node.visible()) flashBnBtn();
-    else pulseBlueNode(node);
-  }
-
-  // Undo everything showBlueNode did to the previous node.
-  // True when the node the Blue Node is leaving is ALSO the agreed node. Then
-  // it is not ours to strip or hide — the green anchor owns it now.
-  function isExploreAnchor(id) {
-    return gnStack.indexOf(id) !== -1;            // a recorded convergence
-  }
-
-  function retireBlueNode() {
-    if (!bnNodeId) return;
-    const prev = cy.getElementById(bnNodeId);
-    if (prev.length) {
-      clearBlueEdges();
-      if (isExploreAnchor(bnNodeId)) {
-        // 2026-08-24 — the partner has moved off the node you both agreed on.
-        // Retiring the Blue Node used to clear that node's marks and hide it,
-        // which took the GREEN anchor with it: A navigating away made B's green
-        // mark disappear. The reveal transfers to green rather than being undone,
-        // so whoever revealed it, green is now responsible for putting it back.
-        gnWasRevealed = gnWasRevealed || bnWasRevealed;
-        // If it was PARKED, it is sitting in the Blue Node's bottom-right
-        // corner — where the partner's new position is about to be drawn.
-        // Move it to green's own corner so the two never overlap.
-        if (gnWasRevealed) prev.position(markCorner(prev, 'green'));
-      } else {
-        clearMarksFrom(prev);
-        const isLocalCentral = (lastReadNodeId === bnNodeId && lastReadNodeCy === cy);
-        prev.removeStyle('opacity');   // unconditional: it may survive on screen
-        if (bnWasRevealed && !isLocalCentral) { prev.removeStyle(BN_SIZE_KEYS); prev.hide(); }
-      }
-    }
-    bnNodeId = null; bnOuter = null; bnWasRevealed = false;
-  }
-
-  // Some views lay out their own grid and set width/height/font-size INLINE,
-  // computed from the live canvas — the snake view does, clamped [46,120]. A
-  // node WE revealed never went through that layout, so it keeps its type
-  // default (a TextNode is 120 wide) and towers over neighbours the layout has
-  // shrunk to fit. How badly depends on the canvas: a phone's narrow column
-  // lands near the top of the clamp and the mismatch does not show, while a
-  // desktop's wider grid sizes nodes down and the default looks twice too big.
-  // Copy the size the view is actually using rather than re-deriving it.
-  const BN_SIZE_KEYS = 'width height font-size';
-  // 2026-08-22 — a BN we REVEALED is drawn translucent: it is not part of the
-  // view the user built, it is news from elsewhere, and the whole node says so
-  // — body, halo and label together. Cytoscape's element-level `opacity`
-  // multiplies the lot, which is why it is one property rather than
-  // background-/outline-/text-opacity set separately.
-  //
-  // A BN that was ALREADY on screen stays fully opaque: it is a node of the
-  // user's own view and dimming it would degrade what they are reading.
-  const BN_REVEAL_OPACITY = 0.75;
-  function sizeBlueNodeToView(node) {
-    node.removeStyle(BN_SIZE_KEYS);          // back to the type default first
-    const peer = cy.nodes('.snake-section').filter(n => n.visible() && n.id() !== node.id()).first();
-    if (!peer.length) return;                // ordinary view: the default IS right
-    node.style({
-      'width':     peer.numericStyle('width'),
-      'height':    peer.numericStyle('height'),
-      'font-size': peer.style('font-size'),
-    });
-  }
-
-  // The agreed node, parked top-left when it is not part of the current view.
-  // Same treatment as the Blue Node: reveal it rather than lose the anchor,
-  // and remember that WE revealed it so it can be put back.
-  // 2026-08-27 — not parked any more, for the third and last time: a cytoscape
-  // node has ONE position. The corner is #gn-btn. The green halo still paints
-  // wherever a recorded node is genuinely in your view.
-  function placeGreenNode(_node) { /* the corner is a DOM button now */ }
 
   // Undo everything the previous-node mark did, before the id moves on. Same
   // asymmetry as the Blue Node: revealing and marking are separate effects, so
@@ -7732,146 +6692,12 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
     return n && n.length ? n : null;
   }
 
-  // 2026-08-27 — the previous node is marked IN PLACE and never parked.
-  //
-  // It was briefly parked top-right as a graph node (d8141fc), before the
-  // corner marks were redesigned as DOM controls — see editing_spec.md §v0.2
-  // and corner_controls_plan.md. A parked graph node in the corner is the thing
-  // being retired, so it goes now rather than sitting on screen as a leftover
-  // of a superseded design.
-  //
-  // The faint amber halo stays: where the node IS structurally present, that is
-  // the honest signal, and the corner control will be additional rather than a
-  // replacement for it.
-  function reassertPrevNode() { /* nothing to re-park */ }
 
-  // 2026-08-28 — the green mark is now driven by the GN STACK rather than by an
-  // "active session". The top of the stack is the most recent convergence, and
-  // that is what wears the ring; every other recorded node still counts as an
-  // anchor (isExploreAnchor) so its halo survives a view change.
-  function greenNodeEl() {
-    if (!gnStack.length) return null;
-    const n = cy.getElementById(gnStack[0]);
-    return n && n.length ? n : null;
-  }
 
-  // §10 — the green mark is an ANCHOR, not information: it is how the user
-  // gets back. Unlike the Blue Node it is NOT suppressed at the top-level
-  // views, because that would remove the way home exactly when someone is
-  // deepest in the graph.
-  function reassertGreenNode() {
-    const node = greenNodeEl();
-    if (!node) return;
-    if (lastReadNodeId === node.id() && lastReadNodeCy === cy) {
-      gnWasRevealed = false; node.removeStyle('opacity'); node.removeClass('parked-mark');
-    } else placeGreenNode(node);
-  }
 
-  // §3 — bottom-right of the current view. If the node is already on screen it
-  // is left exactly where it is: moving a node the user is looking at would be
-  // worse than not hinting at all.
-  // 2026-08-24 — ALWAYS park a mark at its own corner: blue bottom-right, green
-  // top-left. Previously a marked node was only moved when it was NOT part of
-  // the current view; when it happened to be a visible neighbour it sat
-  // wherever the layout put it, so the marks wandered and the user had to hunt
-  // for them. A fixed seat means you always know where to look.
-  //
-  // Returns true if the node had to be REVEALED (it was hidden), which is what
-  // decides whether teardown should hide it again. Moving a node that was
-  // already on screen is not something to undo.
-  function parkMark(node, which) {
-    const wasHidden = !node.visible();
-    sizeBlueNodeToView(node);          // size FIRST — the corner inset depends on it
-    node.position(markCorner(node, which));
-    node.style('opacity', BN_REVEAL_OPACITY);
-    if (wasHidden) node.show();
-    // 2026-08-25 — a PARKED node has been moved out of its structural position,
-    // so its edges no longer describe the graph: they run from a viewport
-    // corner to whatever is in the middle, and the larger the window the longer
-    // they get. That is the "long diagonals mistaken for real topology" the
-    // scaling brief warns about in §4. Hide them; the next navigation
-    // recomputes the view and shows whatever genuinely belongs.
-    node.connectedEdges().hide();
-    // 2026-08-25 — tag it so fits can EXCLUDE it. Including a parked mark in
-    // cy.fit is a feedback loop: the fit zooms out to reach the corner, which
-    // widens the extent, which pushes the next park further out, which widens
-    // the next fit. Left alone the marks end up several graph-widths away.
-    node.addClass('parked-mark');
-    return wasHidden;
-  }
 
-  // 2026-08-27 — the BN is NO LONGER PARKED, for the reason PN stopped being
-  // parked: a cytoscape node has one position, so it cannot be both in the
-  // graph and in a corner. The corner is now #bn-btn, a DOM control.
-  //
-  // The in-graph blue halo stays wherever the partner's node is genuinely in
-  // your view — that is the honest signal, and the control is additional. What
-  // goes is the pretence, and with it the edge-hiding, the size-to-view and the
-  // .parked-mark exclusion this used to need.
-  function placeBlueNode(_node) { /* the corner is a DOM button now */ }
 
-  // The partner's node as a corner control. Unlike the halo it is NEVER
-  // suppressed at the top-level views: bnViewSuppressed exists because a graph
-  // node drawn at Root or Gateways scale looked absurd, and a fixed-size button
-  // has no such problem. Suppressing the way to your partner exactly when you
-  // are furthest from them was always the wrong behaviour; it was a workaround
-  // for the representation, not a decision.
-  // 2026-08-28 — an ORPHAN BN: your partner's node is not in your view, so
-  // pressing this is the only way to get it onto your graph. Flash to say there
-  // is something new to fetch.
-  //
-  // 2026-08-29 — ~2.4s total, half the original, but the pulse RATE is 50%
-  // quicker. The overlap carries most of the signal now, so the flash is
-  // shorter; but what is left is routing the user cannot get any other way, so
-  // while it lasts it should be hard to look past. Shorter and more insistent,
-  // which are not in tension — a slow pulse is exactly what gets missed.
-  //
-  // The cue is a spreading ring, not a colour change: it reads as motion and
-  // luminance rather than hue, which is the channel to rely on here.
-  let bnFlashTimer = null;
-  function flashBnBtn() {
-    const btn = document.getElementById('bn-btn');
-    if (!btn) return;
-    btn.classList.remove('bn-alert');
-    void btn.offsetWidth;                 // reflow, so a repeat arrival restarts it
-    btn.classList.add('bn-alert');
-    clearTimeout(bnFlashTimer);
-    bnFlashTimer = setTimeout(() => btn.classList.remove('bn-alert'), 2350);
-  }
 
-  function updateBnBtn() {
-    // Looked up per call, NOT held in a closure const. renderMarks calls this
-    // and runs earlier in setupInteractions' body than any const declared here
-    // would initialise — a temporal-dead-zone throw that would kill the rest of
-    // renderMarks and take the halos with it. Same trap as the init() destructure.
-    const bnBtn = document.getElementById('bn-btn');
-    if (!bnBtn) return;
-    const targetId = bnStack.length ? bnStack[Math.min(bnCursor, bnStack.length - 1)] : bnNodeId;
-    const n = targetId ? cy.getElementById(targetId) : null;
-    const show = !!(n && n.length && pairingState && pairingState.active);
-    bnBtn.classList.toggle('visible', show);
-    if (!show) return;
-    // A number when you are browsing BACK through their trail: 1 = one position
-    // ago. Blank at the cursor's home, where the button means "where they are".
-    // The hop count, when there is one and you are not already adjacent. It
-    // turns the control into a distance readout — the thing that makes following
-    // the arrow feel like closing on someone rather than just navigating.
-    // Their position in the work when that means something, the hop count
-    // otherwise. The arrow tells you which way; this tells you how far, and the
-    // number COUNTS DOWN as they close on you — which is what waiting for
-    // someone to catch up actually looks like.
-    const suffix = (remoteSeq !== null)
-      ? (remoteAhead ? '\u2191' : '\u2193') + remoteSeq
-      : ((hopDistance && hopDistance > 1) ? String(hopDistance) : '');
-    paintNodeButton(bnBtn, n, suffix, 'Remote:');
-    // §2 — the partner left: dim, do not remove. They are still where they were.
-    // And dim when you are ALREADY on their node: clicking then jumps you to
-    // where you already stand, which is correctly a no-op but was a silent one,
-    // and a silent no-op reads as a broken button.
-    const here = (lastReadNodeId === targetId && lastReadNodeCy === cy);
-    bnBtn.style.opacity = (bnGone || here) ? '0.45' : '';
-    bnBtn.style.cursor  = here ? 'default' : 'pointer';
-  }
 
   // Following your partner. This is the act corner_controls_plan.md step 4
   // makes the ONLY way a GN is created — a deliberate choice rather than the
@@ -7926,121 +6752,9 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
     advanceOrNavigate(node);
   }
 
-  function jumpToPartner() {
-    const atHead   = (bnCursor === 0);
-    const targetId = bnStack.length ? bnStack[Math.min(bnCursor, bnStack.length - 1)] : bnNodeId;
-    if (!targetId) return;
-    const n = cy.getElementById(targetId);
-    if (!n.length) return;
 
-    // Advance BEFORE navigating, so a second press goes one further back rather
-    // than sticking on the node you have just arrived at — which is the whole
-    // complaint this stack answers. Wraps, so the tour returns to their current
-    // position rather than dead-ending.
-    if (bnStack.length > 1) bnCursor = (bnCursor + 1) % bnStack.length;
 
-    // A GN is minted ONLY from their CURRENT position. Following them to where
-    // they have already been is not a convergence — they are not there, so a
-    // green mark saying "we were both here" would be a fiction, and the
-    // gn_mark would land on their screen for a node neither of you occupies.
-    if (!atHead) { jumpToNode(n); return; }
 
-    pushGn(targetId);          // following your partner IS the record
-    // 2026-08-27 — and TELL them, so the record lands on both sides.
-    //
-    // The plan expected this to be symmetric "for free" — you arrive on the
-    // node they are standing on, so they could notice the convergence
-    // themselves. They cannot: nothing about your arrival changes their state,
-    // because your position reaches them as an ordinary crumb they were already
-    // receiving. The convergence is only an event for the side that CHOSE it,
-    // so the choice is what has to be sent. One message, no negotiation.
-    sendExplore('gn_mark', n.data('url') || null);
-    jumpToNode(n);
-  }
-
-  // Visiting a snap must not destroy it, so the top rotates to the back rather
-  // than being consumed. Repeated presses walk the record and return to where
-  // they started — the opposite of the Back button, deliberately.
-  function cycleGn() {
-    if (!gnStack.length) return;
-    const id = gnStack[0];
-    const n  = cy.getElementById(id);
-    if (!n.length) { gnStack.shift(); updateGnBtn(); return; }   // node went away
-    gnStack.push(gnStack.shift());
-    jumpToNode(n);
-    updateGnBtn();
-  }
-
-  function updateGnBtn() {
-    const btn = document.getElementById('gn-btn');   // per call — see updateBnBtn
-    if (!btn) return;
-    const n = gnStack.length ? cy.getElementById(gnStack[0]) : null;
-    const show = !!(n && n.length);
-    btn.classList.toggle('visible', show);
-    if (!show) return;
-    paintNodeButton(btn, n, gnStack.length > 1 ? String(gnStack.length) : '', 'Common:');
-  }
-  const gnBtnEl = document.getElementById('gn-btn');
-  if (gnBtnEl) gnBtnEl.addEventListener('click', cycleGn);
-  // 2026-08-29 — the Remote control MERGES rather than jumps
-  // (remote_view_spec.md §5). Jumping destroyed your context, which is why it
-  // needed Back to survive it; merging keeps your context and adds theirs, and
-  // their node is then on screen to tap if you do want to go there.
-  //
-  // jumpToPartner and the BN cursor are left in place but unbound: the retrace
-  // stack is PARKED, not deleted, because it may prove unnecessary once you can
-  // see where they have been.
-  const bnBtnEl = document.getElementById('bn-btn');
-  if (bnBtnEl) bnBtnEl.addEventListener('click', showRouteToPartner);
-  const clearBtnEl = document.getElementById('clear-merge-btn');
-  if (clearBtnEl) clearBtnEl.addEventListener('click', clearMergedView);
-
-  // ALWAYS the bottom-right corner, never a searched-for gap. A node that
-  // moves about to dodge obstacles makes the user hunt for it on every
-  // arrival; one that is always in the same place can be found without
-  // looking. Predictability beats optimality here, so collisions are accepted.
-  //
-  // In practice it collides LESS than the old 78%/80% did: the layout fits
-  // with padding, so the true corner is usually the emptiest part of the
-  // canvas, while 78%/80% sat just inside where the content actually is.
-  //
-  // Inset by the node's own half-size plus air for the halo (the outline
-  // reaches 10 beyond the body), so it sits hard in the corner without any
-  // part of it running off the canvas.
-  //
-  // Model coordinates — cy.extent(), width() and height() are all model space,
-  // unlike renderedBoundingBox(). Mixing those is a silent zoom-dependent bug;
-  // it is the trap that displaced the n_r badge.
-  // 2026-08-25 — park against the CONTENT, not the canvas.
-  //
-  // A cluster view lays its content to roughly the panel width and centres it,
-  // while the canvas is the full window. Parking at cy.extent() therefore put
-  // the mark hard against the screen edge with the graph in a narrow column in
-  // the middle — a long way from anything, which is what made the marks look
-  // detached and their edges enormous.
-  //
-  // So: the corner of what the layout actually occupies, a short gap beyond
-  // it, then CLAMPED into the viewport so it can never be pushed off-screen
-  // when the content already fills the window. Small diagram -> the mark sits
-  // just outside it; full-width diagram -> the old behaviour, at the edge.
-  function markCorner(node, which) {
-    const halfW = (node.width()  || 40) / 2 + 14;
-    const halfH = (node.height() || 30) / 2 + 14;
-    const ext   = cy.extent();
-    const body  = cy.elements(':visible').not('.parked-mark, .imported-mark');
-    const bb    = body.length ? body.boundingBox() : ext;
-    const gap   = 26;
-    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-    const left  = clamp(bb.x1 - gap - halfW, ext.x1 + halfW, ext.x2 - halfW);
-    const right = clamp(bb.x2 + gap + halfW, ext.x1 + halfW, ext.x2 - halfW);
-    const top   = clamp(bb.y1 - gap - halfH, ext.y1 + halfH, ext.y2 - halfH);
-    const bot   = clamp(bb.y2 + gap + halfH, ext.y1 + halfH, ext.y2 - halfH);
-    // Agreed top-left, partner bottom-right. ('prev' was here too until
-    // 2026-08-27 — it is marked in place now, pending its DOM control.)
-    if (which === 'green') return { x: left, y: top };
-    return { x: right, y: bot };
-  }
-  function blueNodeCorner(node) { return markCorner(node, 'blue'); }
 
   // §4 — thin blue edges to nodes ALREADY on screen. The edges already exist in
   // cy, so this is a class change, not a graph change. Edges to nodes that are
@@ -8054,7 +6768,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
   // its computed set, so re-asserting inline would be undone a few lines later.
   // A single rAF puts it after that synchronous work. The pending flag makes
   // repeated calls in one frame collapse to one.
-  let blueReassertPending = false;
+  let markRepaintPending = false;
   // Re-asserts the marks AND repaints every halo after a view change.
   //
   // 2026-08-30 — THE GUARD IS GONE. It skipped the whole pass when there was no
@@ -8069,16 +6783,11 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
   //
   // Everything inside is a no-op when there is nothing to do, so running it
   // always costs a batched style pass over the visible nodes.
-  function scheduleBlueReassert() {
-    if (blueReassertPending) return;
-    blueReassertPending = true;
+  function scheduleMarkRepaint() {
+    if (markRepaintPending) return;
+    markRepaintPending = true;
     requestAnimationFrame(() => {
-      blueReassertPending = false;
-      applyMergedView();          // re-show the route, and re-snapshot what is yours
-      updateNextStep();           // you moved: recompute the way to them
-      reassertBlueNode();
-      reassertGreenNode();
-      reassertPrevNode();
+      markRepaintPending = false;
       renderMarks();
     });
   }
@@ -8097,55 +6806,9 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
   cy.on('layoutstop', () => {
     try { placeGatewayTopPair(); } catch (err) { console.warn('[gateway] top placement failed', err); }
 
-    try {
-      reassertBlueNode();
-      reassertGreenNode();
-      reassertPrevNode();
-      renderMarks();
-    } catch (err) { console.warn('[marks] re-park after layout failed', err); }
+    try { renderMarks(); } catch (err) { console.warn('[marks] repaint after layout failed', err); }
   });
 
-  // 2026-08-25 — the Snap dialog. Shown when you and your partner first land on
-  // the same node, BEFORE any green state exists, to explain what the buttons
-  // are for. Session-only suppression: a plain variable, so it resets on reload
-  // and never becomes a setting nobody remembers turning on.
-  // 2026-08-27 — DISABLED for now, at the user's request: it explains more than
-  // is wanted, and it describes the offer/accept flow that the corner-controls
-  // redesign is in the middle of retiring (the GN is minted by a BN click now,
-  // not by agreeing to anything). Kept whole rather than deleted, because some
-  // one-time explanation of the green mark will probably still be wanted once
-  // the new model has settled — and it will need rewriting, not restoring.
-  const SNAP_DIALOG_ENABLED = false;
-  let snapDialogSuppressed = false;
-  let snapDialogOpen       = false;
-  function showSnapDialog() {
-    if (!SNAP_DIALOG_ENABLED) return;
-    if (snapDialogSuppressed || snapDialogOpen) return;
-    snapDialogOpen = true;
-    const overlay = document.createElement('div');
-    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto;';
-    const card = document.createElement('div');
-    card.style.cssText = 'background:#1a1a2e;color:#eee;border:1px solid #555;border-radius:6px;padding:16px;max-width:520px;width:100%;max-height:90vh;overflow-y:auto;font-family:sans-serif;font-size:14px;line-height:1.5;box-sizing:border-box;';
-    card.innerHTML =
-      '<p style="margin:0 0 12px;">You are now viewing the same node as your partner.</p>' +
-      '<p style="margin:0 0 12px;">You can agree, if you wish, to explore this node further \u2014 perhaps with a view to saving your thoughts. To do this press the red <b>Explore</b> button, or the amber <b>Accept</b> button if your partner has already asked.</p>' +
-      '<p style="margin:0 0 14px;">The node will then show a <b style="color:#1bbb40;">green halo</b> to bookmark itself. You can safely go off and gather text from other nodes, and find your way back.</p>' +
-      '<label style="display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size:13px;color:#bbb;cursor:pointer;">' +
-        '<input type="checkbox" id="snap-noshow" style="width:18px;height:18px;"> Don\u2019t show this again this session</label>' +
-      '<div style="display:flex;justify-content:flex-end;">' +
-        '<button id="snap-ok" type="button" style="padding:10px 18px;background:#4080ff;color:#fff;border:none;border-radius:4px;font-size:14px;font-family:sans-serif;font-weight:bold;cursor:pointer;">Got it</button>' +
-      '</div>';
-    overlay.appendChild(card);
-    document.body.appendChild(overlay);
-    const close = () => {
-      const box = document.getElementById('snap-noshow');
-      if (box && box.checked) snapDialogSuppressed = true;
-      snapDialogOpen = false;
-      overlay.remove();
-    };
-    document.getElementById('snap-ok').onclick = close;
-    overlay.onclick = (e) => { if (e.target === overlay) close(); };
-  }
 
   // The breadcrumb bar, re-synced and re-anchored. Exposed for the same
   // reason as reassertMarks: init() owns the resize handler, this lives here.
@@ -8157,74 +6820,12 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
   // Both marks, re-parked. Exposed because init() owns the resize handler and
   // the marks live here — the same boundary that silently half-broke unpair.
   function reassertMarks() {
-    try {
-      reassertBlueNode();
-      reassertGreenNode();
-      reassertPrevNode();
-      renderMarks();
-    } catch (err) { console.warn('[marks] re-assert failed', err); }
+    try { renderMarks(); } catch (err) { console.warn('[marks] re-assert failed', err); }
   }
 
-  function reassertBlueNode() {
-    if (!bnNodeId) return;
-    const node = cy.getElementById(bnNodeId);
-    if (!node.length) { bnNodeId = null; return; }
-    if (bnViewSuppressed()) { hideBlueVisualsForView(); return; }
-    // The exception to parking: if this is the node you are standing on, it
-    // belongs in the middle. You do not need a corner to find what is already
-    // in front of you.
-    if (lastReadNodeId === bnNodeId && lastReadNodeCy === cy) {
-      bnWasRevealed = false; node.removeStyle('opacity'); node.removeClass('parked-mark');
-    } else placeBlueNode(node);
-    renderMarks();
-    markBlueEdges(node);
-  }
 
-  function clearBlueEdges() {
-    if (bnShownEdges) { bnShownEdges.hide(); bnShownEdges = null; }
-    cy.edges('.bn-edge').removeClass('bn-edge');
-  }
 
-  // 2026-08-31 — RETIRED, and this is why the route view had three kinds of edge
-  // on it at once.
-  //
-  // It belongs to blue_node_spec, where the partner's position was a haloed GRAPH
-  // NODE and marking the edges around it said something. Their position is a
-  // RING now, and edges to it are not a signal we use — so this was painting a
-  // third vocabulary nobody was reading.
-  //
-  // Worse, it REVEALED HIDDEN EDGES (`hidden.show()`), which is the same "stray
-  // edges" complaint from two days ago arriving by a route I had not found: the
-  // blanket reveal in applyMergedView was only half of it.
-  //
-  // Kept as an empty function rather than deleted, because two call sites live
-  // in the Blue Node re-assert path that is itself due for retirement.
-  function markBlueEdges(_node) { clearBlueEdges(); }
 
-  function markBlueEdgesRETIRED(node) {
-    clearBlueEdges();
-    if (!node || !node.length) return;
-    // Only when the Blue Node sits where it actually belongs. Parked in a
-    // corner, these would be the long diagonals parkMark just suppressed —
-    // drawing them again here would undo that in the same frame.
-    if (bnWasRevealed) return;
-    const eligible = node.connectedEdges().filter(e =>
-      !BN_EDGE_SKIP.has(e.data('type')) &&
-      e.source().visible() && e.target().visible());
-
-    // The edges are resident but hidden. Every navigation does
-    // cy.elements().hide() and shows only what the view computed, and the BN
-    // was not in that set — placeBlueNode shows the NODE alone. A class sets
-    // line-color and opacity; it cannot undo display:none. So marking without
-    // showing drew nothing whatsoever, which is what made this look built.
-    //
-    // Split before showing, so we hide back exactly what we revealed and
-    // leave the view's own edges alone.
-    const hidden = eligible.filter(e => !e.visible());
-    hidden.show();
-    bnShownEdges = hidden.length ? hidden : null;
-    eligible.addClass('bn-edge');
-  }
 
   function clearReadMark() {
     if (lastReadNodeId && lastReadNodeCy) {
@@ -9807,21 +8408,8 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
     btn.title = full.replace(/\s+/g, ' ');   // the untruncated name, on hover
   }
 
-  // 2026-08-31 — a ROUTE VIEW is not a place to come back to.
-  //
-  // saveState records whatever is visible, and leaving a route by TAPPING a node
-  // clears the route's state while its nodes are still on screen — so the expand
-  // that followed captured the hop diagram as the view Back would restore. The
-  // user spotted it: pressing Back after touring a route brought the route back.
-  //
-  // showRouteToPartner already saved the view you were in BEFORE the route, so
-  // suppressing this one save leaves that on top of the history, which is the
-  // view you actually want returned. The route is transparent to Back rather
-  // than a stop on it.
-  let skipNextSave = false;
 
   function saveState() {
-    if (skipNextSave) { skipNextSave = false; updateBackBtn(); return; }
     const focusEl = activeNodeId ? cy.getElementById(activeNodeId) : null;
     const chipNode = (focusEl && focusEl.length) ? focusEl : lastParentNode;
     history.push({ ids: cy.elements(':visible').map(el => el.id()), parent: lastParentNode, chipNode });
@@ -9831,14 +8419,13 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
   function restoreState() {
     if (history.length === 0) return false;
     exitSnakeView();
-    exitRouteView();
     gatewayTopPair = null;
     const state = history.pop();
     const ids = new Set(state.ids);
     lastParentNode = state.parent;
     activeNodeId = null;
     cy.elements().hide();
-    scheduleBlueReassert();   // §5 — survive this view change
+    scheduleMarkRepaint();   // §5 — survive this view change
     cy.elements().filter(el => ids.has(el.id())).show();
     runLayout(cy, lastParentNode);
     updateBackBtn();
@@ -9915,7 +8502,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
     // reload for these tiers, symmetric with the Cluster-expand fix.
     lastParentNode = node;
     cy.elements().hide();
-    scheduleBlueReassert();   // §5 — survive this view change
+    scheduleMarkRepaint();   // §5 — survive this view change
 
     if (node.data('type') === 'root') {
       // Root click: show root + its real Neo4j neighbours (Family nodes + invisible edges)
@@ -9939,7 +8526,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
     lastParentNode = familyNode;
     activeNodeId = familyNode.id();
     cy.elements().hide();
-    scheduleBlueReassert();   // §5 — survive this view change
+    scheduleMarkRepaint();   // §5 — survive this view change
     familyNode.show();
 
     // Show all DESCENDS_FROM edges connected to this family (both directions)
@@ -9980,7 +8567,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
     saveState();
     activeNodeId = clusterNode.id();
     cy.elements().hide();
-    scheduleBlueReassert();   // §5 — survive this view change
+    scheduleMarkRepaint();   // §5 — survive this view change
 
     clusterNode.show();
     clusterNode.connectedEdges().forEach(edge => {
@@ -10096,7 +8683,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
       activeNodeId = node.id();
       lastParentNode = node;
       cy.elements().hide();
-      scheduleBlueReassert();
+      scheduleMarkRepaint();
       node.show();
       // 2026-08-31 — the work's sections. CONTAINS_SECTION when the graph has
       // it, source_text otherwise.
@@ -10183,7 +8770,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
     saveState();
     activeNodeId = node.id();
     cy.elements().hide();
-    scheduleBlueReassert();   // §5 — survive this view change
+    scheduleMarkRepaint();   // §5 — survive this view change
     showIds.forEach(id => { const el = cy.getElementById(id); if (el.length) el.show(); });
     // Show every edge whose both endpoints are visible. Previously excluded
     // CHILD explicitly — that created the "click gateway shows no arrow to
@@ -10483,7 +9070,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
     saveState();
     activeNodeId = titlePage.id();
     cy.elements().hide();
-    scheduleBlueReassert();   // §5 — survive this view change
+    scheduleMarkRepaint();   // §5 — survive this view change
 
     if (clusterNode && clusterNode.length) clusterNode.show();
     titlePage.show();
@@ -11029,10 +9616,6 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
     // because it is in your path rather than because you noticed the halo. It
     // costs one of three slots, and what it recorded was TRUE. A missed
     // convergence costs the record itself, so the asymmetry favours minting.
-    if (bnNodeId && node.id() === bnNodeId && !bnGone && pairingState && pairingState.active) {
-      pushGn(bnNodeId);
-      sendExplore('gn_mark', node.data('url') || null);
-    }
     // 2026-08-30 — a tap is an explicit navigation, so it LEAVES the route view.
     // Without this, routeActive and its sets survived every exit except the Back
     // button, so the partner's OLD position kept its blue ring long after they
@@ -11045,8 +9628,6 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
     // previous tap left behind. Without that, a tap that exits a route but does
     // not navigate — a same-node re-tap under Unified Focus returns early —
     // would leave the flag armed to eat the next legitimate save.
-    skipNextSave = routeActive;
-    exitRouteView();
     // Tapping a MODULE node while not in Player means "bring the player back",
     // and advanceOrNavigate would otherwise no-op because readingState still
     // names this node from before Local was pressed. Same distinction the
@@ -11628,24 +10209,8 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
     expandToNode(node);
   }
 
-  // §2 — the partner left: dim their marks, do not remove them. Exposed
-  // because bnGone and renderMarks are setupInteractions' own state and init()
-  // cannot reach them; assigning across that boundary threw a ReferenceError
-  // under module strict mode and killed the rest of the handler.
-  function markBuddyGone() {
-    bnGone = true;
-    // Forget where they were, so nothing downstream keeps acting on it: no route
-    // arrow, no hop count, and the Remote control has no node to name. The halos
-    // are handled by remoteLive in renderMembership, but the arrow and the button
-    // read this state directly.
-    remoteViewIds.clear();
-    remoteCurrentId = null;
-    remotePrevId    = null;
-    clearNextStep();
-    renderMarks();
-  }
 
-  return { refitBars, reassertMarks, handleExploreMsg, markBuddyGone, handleClusterRelMsg, handleClusterCloned, createCard, setChatText, prependSystemCard, prependPartnerCard, handleChatReady, setSendBtn, updateSendBtn, sendTopLocalCard, handleBuddyCardAck, topLocalCard, getActiveNodeId: () => activeNodeId, getLastReadNodeId: () => lastReadNodeId, enterNode, jumpToNode, addYouChip, toggleMediaBar, addSessionTrack, saveYouBreadcrumbs, restoreYouBreadcrumbs, refreshCardOpacities, devStatus, openNodeAsTap };
+  return { refitBars, reassertMarks, handleClusterRelMsg, handleClusterCloned, createCard, setChatText, prependSystemCard, prependPartnerCard, handleChatReady, setSendBtn, updateSendBtn, sendTopLocalCard, handleBuddyCardAck, topLocalCard, getActiveNodeId: () => activeNodeId, getLastReadNodeId: () => lastReadNodeId, enterNode, jumpToNode, addYouChip, toggleMediaBar, addSessionTrack, saveYouBreadcrumbs, restoreYouBreadcrumbs, refreshCardOpacities, devStatus, openNodeAsTap };
 
 }
 
@@ -11783,16 +10348,6 @@ const SYNC_LABELS = ['TextNode', 'Cluster', 'Family', 'SubFamily', 'Entry', 'Roo
 // its own conversation.
 let syncReqSeq = 0;
 
-// One node plus its immediate edges. The edges come back whole; the CALLER
-// decides which to keep, because cytoscape cannot hold an edge whose other end
-// is missing (spec §7.3).
-function fetchNodeByUrl(ws, url) {
-  return queryWS(ws, 'fetch_node_' + (++syncReqSeq),
-    'MATCH (n {url: $url}) ' +
-    'OPTIONAL MATCH (n)-[r]-(m) ' +
-    'RETURN n, r, m',
-    { url });
-}
 
 // Everything changed since `since` (ms UTC), one indexed query per label.
 async function fetchNodesSince(ws, since) {
@@ -11808,29 +10363,6 @@ async function fetchNodesSince(ws, since) {
   return out;
 }
 
-// Add fetched rows to the live graph. Returns the node ids actually added.
-//
-// Edges are added only where BOTH ends are present — deliberately, per spec §4:
-// unknown neighbours are NOT imported, so the graph stays a record of where the
-// pair has actually been rather than quietly growing.
-function addFetchedRows(cy, rows) {
-  const added = [];
-  // Nodes first: an edge cannot be added before its endpoints exist.
-  for (const rec of rows) {
-    if (!rec || !rec.n) continue;
-    const nd = buildNodeData(rec.n);
-    if (!cy.getElementById(nd.id).length) { cy.add({ group: 'nodes', data: nd }); added.push(nd.id); }
-  }
-  for (const rec of rows) {
-    if (!rec || !rec.r || !rec.m) continue;      // OPTIONAL MATCH gives null for an edgeless node
-    const ed = buildEdgeData(rec.r, rec.n, rec.m);
-    ed.id = 'r_' + ed.id;                        // same prefix rule as the graph load
-    if (cy.getElementById(ed.id).length) continue;
-    if (!cy.getElementById(ed.source).length || !cy.getElementById(ed.target).length) continue;
-    cy.add({ group: 'edges', data: ed });
-  }
-  return added;
-}
 
 // --- Boot ---
 
@@ -14635,7 +13167,7 @@ async function init() {
   })();
 
   const { addBadge }      = setupNrBadges(cy);
-  const { refitBars, reassertMarks, handleExploreMsg, markBuddyGone, handleClusterRelMsg, handleClusterCloned, createCard, setChatText, prependSystemCard, prependPartnerCard, handleChatReady, setSendBtn, updateSendBtn, sendTopLocalCard, handleBuddyCardAck, topLocalCard, getActiveNodeId, getLastReadNodeId, enterNode, jumpToNode, addYouChip, toggleMediaBar, addSessionTrack, saveYouBreadcrumbs, restoreYouBreadcrumbs, refreshCardOpacities, devStatus, openNodeAsTap } = setupInteractions(cy, wsRef, addBadge, youCy, pairingState);
+  const { refitBars, reassertMarks, handleClusterRelMsg, handleClusterCloned, createCard, setChatText, prependSystemCard, prependPartnerCard, handleChatReady, setSendBtn, updateSendBtn, sendTopLocalCard, handleBuddyCardAck, topLocalCard, getActiveNodeId, getLastReadNodeId, enterNode, jumpToNode, addYouChip, toggleMediaBar, addSessionTrack, saveYouBreadcrumbs, restoreYouBreadcrumbs, refreshCardOpacities, devStatus, openNodeAsTap } = setupInteractions(cy, wsRef, addBadge, youCy, pairingState);
 
   // 2026-08-25 — live resize. #cy had NO resize handler: only the two
   // breadcrumb bars and the media player listened, so the graph kept its old
@@ -18230,14 +16762,7 @@ async function init() {
       }
       return;
     }
-    if (msg.type === 'gn_mark' || msg.type === 'explore_denied') {
-      // A relayed message type needs THREE sites: the sender, the server relay
-      // whitelist, and THIS receive whitelist. Missing this one dropped gn_mark
-      // silently on arrival — the wire was fine, the relay logged delivery and
-      // the handler was correct, so the only symptom was the mark appearing on
-      // one side. Two of three fails without a word.
-      try { handleExploreMsg(msg); } catch (err) { console.warn('[explore] handler failed', err); }
-    } else if (msg.type === 'buddy_card') {
+    if (msg.type === 'buddy_card') {
       // communications.md §1 — one inbound path, one rendering rule.
       if (typeof msg.text !== 'string') return;
       if (msg.channel === 'system') {

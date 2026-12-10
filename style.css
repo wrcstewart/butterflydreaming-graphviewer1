@@ -17,7 +17,7 @@
      "css build (none — pre-marker)" while painting the NEW canary colour,
      which is a combination that cannot happen and so could only mean the
      property was not being read. The check caught its own installation.  */
-  --bd-css-build: "2026-12-10c";
+  --bd-css-build: "2026-12-10d";
   /* 2026-08-27 — BD's system gold, desaturated from #FFD700 (100 sat) to
      50. Designer feedback singled out the top-row buttons and the helper
      card header as the loudest thing on screen.
@@ -178,83 +178,6 @@ html, body {
   #back-btn { left: 8px; }
 }
 
-/* 2026-08-27 — the BN corner control. Same shape language as #back-btn, which
-   it deliberately mirrors: both stand for a node, both wear that node's colour,
-   and only the border tells them apart — dark for your own trail, MARK_BLUE for
-   the partner. Placement (bottom-right of the canvas) is written by
-   positionPnBtn from #cy's live rect, as for #back-btn. */
-#bn-btn {
-  display: none;
-  position: fixed;
-  bottom: 8px;
-  right: 8px;
-  z-index: 10;
-  background: var(--bd-gold);
-  border: 2px solid rgba(255,255,255,0.8);   /* REMOTE — the one with something to say */
-  border-radius: 6px;
-  color: #1a1a20;
-  font-size: 10px;
-  font-weight: 600;
-  max-width: 40vw;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  cursor: pointer;
-  padding: 5px 10px;
-  line-height: 1.15;
-  font-family: sans-serif;
-}
-
-/* The GN control — laid out by #bd-toppanel's flex row. Same shape
-   language as #back-btn and #bn-btn; only the border separates the three, which
-   is the whole mark vocabulary: dark for your own trail, blue for the partner,
-   green for a convergence you chose to record. */
-#gn-btn {
-  display: none;
-  position: fixed;
-  top: 8px;
-  left: 8px;
-  z-index: 10;
-  background: var(--bd-gold);
-  border: 3px solid rgba(255,255,255,1);     /* COMMON — thicker AND opaque, as a snap is */
-  border-radius: 6px;
-  color: #1a1a20;
-  font-size: 10px;
-  font-weight: 600;
-  max-width: 40vw;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  cursor: pointer;
-  padding: 5px 10px;
-  line-height: 1.15;
-  font-family: sans-serif;
-}
-#gn-btn:hover   { filter: brightness(1.18); }
-
-/* Clear the merged remote view. Icon-only and narrow — the other three controls
-   stand for NODES and wear their colours; this one is an action, so it stays
-   neutral and takes only the width it needs. Still 44px tall, because a thumb
-   does not care what a button means. */
-#clear-merge-btn {
-  display: none;
-  position: static;
-  flex: 0 0 auto;
-  width: 38px;
-  min-width: 38px;
-  height: 44px;
-  box-sizing: border-box;
-  background: #1a1a20;
-  border: 2px solid rgba(255,255,255,0.5);   /* an action, so it takes the quiet border */
-  border-radius: 6px;
-  color: #cfd6e0;
-  font-size: 15px;
-  line-height: 1;
-  cursor: pointer;
-  padding: 0;
-  font-family: sans-serif;
-}
-#clear-merge-btn.visible { display: block; }
 
 /* 2026-09-29 — the Jump Bar's right-hand group: View and Device (and the sync
    note that belongs beside View). margin-left:auto on the WRAPPER pushes the
@@ -319,34 +242,7 @@ body.text-node #av-sync-note { display: none; }
 }
 #jb-right button:hover     { filter: brightness(1.3); }
 #jb-right button[hidden]   { display: none; }
-#clear-merge-btn:hover   { filter: brightness(1.3); }
 
-/* 2026-08-28 — ORPHAN BN alert. Your partner's node is not in your view, so
-   there is no halo to tap and this button is the only route to them.
-
-   FOUR pulses at 0.57s. The total is about 2.4s — roughly half the original
-   five-at-1s, because the overlap now carries most of the signal by itself — but
-   the RATE is ~50% quicker, because what remains is routing the user cannot get
-   any other way and a slow pulse is easy to look past. Shorter overall, more
-   insistent while it lasts.
-
-   Then it stops and stays put: an alert that keeps moving after it has been read
-   is costing attention and battery for nothing.
-
-   A SPREADING RING, not a colour change — motion and luminance rather than hue,
-   which is the channel to rely on for this user. */
-@keyframes bn-alert-flash {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(74, 155, 255, 0); }
-  50%      { box-shadow: 0 0 0 4px rgba(74, 155, 255, 0.9); }
-}
-#bn-btn.bn-alert { animation: bn-alert-flash 0.57s ease-in-out 4; }
-
-/* Motion is the cue, so when motion is unwanted the ring simply stays on for
-   the same duration rather than the alert disappearing altogether. */
-@media (prefers-reduced-motion: reduce) {
-  #bn-btn.bn-alert { animation: none; box-shadow: 0 0 0 4px rgba(74, 155, 255, 0.9); }
-}
-#bn-btn:hover   { filter: brightness(1.18); }
 
 /* Hover must not name a colour any more — the button wears its destination's,
    which changes on every navigation, and a fixed hover yellow would contradict
@@ -460,7 +356,7 @@ body.text-node #av-sync-note { display: none; }
    Two lines inside: a 10px role prefix over the 12px node name. The name is the
    content and keeps the larger size; the role is a label and recedes. Total
    type height 11 + 14.4 = 25.4, centred in the 40px interior. */
-#back-btn, #bn-btn, #gn-btn {
+#back-btn {
   position: static;
   top: auto; left: auto; right: auto; bottom: auto;
   flex: 0 1 auto;
@@ -478,7 +374,7 @@ body.text-node #av-sync-note { display: none; }
   text-align: left;
   overflow: hidden;
 }
-#back-btn.visible, #bn-btn.visible, #gn-btn.visible { display: flex; }
+#back-btn.visible { display: flex; }
 
 /* 2026-08-31 — THE CONTROLS SPEAK THE RINGS' LANGUAGE. Their borders carry STATE
    and are achromatic, at the three strengths the graph uses:
@@ -2101,7 +1997,7 @@ body.edit-active #sr-wrap-btn    { display: inline-block; }
   z-index: 10;
   background: rgba(0, 0, 0, 0.75);
   color: #fff;
-  border: 2px solid #2980b9;             /* CANARY — blue (was green) */
+  border: 2px solid #c0392b;             /* CANARY — red (was blue) */
   border-radius: 0;
   font-family: sans-serif;
   font-size: 11px;
@@ -3451,7 +3347,7 @@ body.view-active > #copy-link-fallback { z-index: 70; }
      button carries the same colour, to be checked without leaving View. It
      rotates WITH the #copy-link-btn border, same commit, same hex. 1px, not
      2px: the view bar is measured to the pixel (see the note below). */
-  border: 1px solid #2980b9;             /* CANARY — blue (was green) */
+  border: 1px solid #c0392b;             /* CANARY — red (was blue) */
   color: #d8d8d0;
   /* TWO LINES AND SMALLER TYPE, so the full name costs LESS width than the
      one-word version did: "Copy" at 10px is ~24px of glyphs against ~32px at
