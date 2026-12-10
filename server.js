@@ -1562,12 +1562,6 @@ const relayLog = (line) => console.log('[BD] ' + line);
 
 
 
-function broadcastUserCount() {
-  const payload = { type: 'user_count', count: sessions.size };
-  for (const s of sessions.values()) {
-    if (s.connected) s.emit('msg', payload);
-  }
-}
 
 function broadcastCorpusUpdate(msg) {
   for (const s of sessions.values()) {
@@ -1658,7 +1652,6 @@ io.on('connection', async (socket) => {
     const userId = socket.data.userId;
     if (userId) {
       sessions.set(userId, socket);
-      broadcastUserCount();
       console.log(`[BD] Recovered: ${userId}`);
     }
   } else {
@@ -1676,7 +1669,6 @@ io.on('connection', async (socket) => {
     const viewer_id = 'N_' + crypto.randomUUID().split('-')[0];
     socket.data.userId = viewer_id;
     sessions.set(viewer_id, socket);
-    broadcastUserCount();
     console.log(`[BD] User created: ${viewer_id}`);
   }
 
@@ -1696,11 +1688,9 @@ io.on('connection', async (socket) => {
     }
     const userId = socket.data.userId;
     if (!userId) return;
-    // Remove from sessions immediately so user_count reflects the true
-    // active-connection state. (2026-12-10 — the grace period that held a
+    // Remove from sessions immediately. (2026-12-10 — the grace period that held a
     // PAIR open across a reconnect went with pairing.)
     if (sessions.get(userId) === socket) sessions.delete(userId);
-    broadcastUserCount();
     console.log(`[BD] Disconnected: ${userId} (reason: ${reason})`);
   });
 
@@ -1754,10 +1744,6 @@ io.on('connection', async (socket) => {
         const lvl = (msg.level || 'log').toUpperCase();
         const t   = new Date().toTimeString().slice(0, 8);
         console.log(`[${t}][client:${uid}][${lvl}] ${msg.line}`);
-        return;
-      }
-      if (msg.type === 'get_user_count') {
-        socket.emit('msg', { type: 'user_count', count: sessions.size });
         return;
       }
       if (msg.type === 'get_media_files') {

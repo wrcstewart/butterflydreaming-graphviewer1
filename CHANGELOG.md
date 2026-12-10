@@ -6,6 +6,23 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-10 — letters mode, step 5: no presence signal
+
+**The "N connected" count is gone.** That covers `broadcastUserCount`, the
+`get_user_count` request and the client's `user_count` handler. The letters
+mode has no presence signals: nothing tells a reader that anyone else is
+there.
+
+The status line (`#user-count-panel`) stays. It still carries module status
+messages (`BD_STATUS`).
+
+Checked on the test copy with two raw clients side by side. The second
+client now receives **nothing at all** from the first: no message from one
+browser reaches another. The status line is empty at boot and shows a module
+message when one arrives. The browse is unchanged.
+
+---
+
 ## 2026-12-10 — letters mode, step 4: the server's pairing, and the handshake renamed
 
 What went from `server.js`:

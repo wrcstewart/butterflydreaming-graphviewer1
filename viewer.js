@@ -2489,7 +2489,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-10f' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-10g' };
 
 let bdViewTitleText = '';
 
@@ -16637,11 +16637,11 @@ async function init() {
   // (module errors / progress). Modules post {type:'BD_STATUS', text} up
   // through the iframe-chain wrapper — retiring the unreadable in-module
   // corner text. Empty text clears the extra slot (connection stays).
-  let bdConnStatus  = '';
+  // 2026-12-10 — letters mode: the "N connected" count is gone (no presence
+  // signals), so the panel carries module status only.
   let bdExtraStatus = '';
   const renderBdStatus = () => {
     const parts = [];
-    if (bdConnStatus)  parts.push(bdConnStatus);
     if (bdExtraStatus) parts.push(bdExtraStatus);
     userCountPanel.textContent = parts.join('    ·    ');
     userCountPanel.classList.toggle('active', parts.length > 0);
@@ -16662,12 +16662,6 @@ async function init() {
   // used to be lost the same way.
   ws.on('msg', msg => {
     if (!msg || typeof msg !== 'object') return;
-    if (msg.type === 'user_count') {
-      bdConnStatus = `${msg.count} connected`;
-      renderBdStatus();
-      console.log('[pair-debug] user_count =', msg.count);
-      return;
-    }
     if (msg.type === 'media_files') {
       mediaFilesList = msg.files;
       // Media bar is now persistently open (not gated on Settling
@@ -16785,7 +16779,6 @@ async function init() {
   // Initial requests fire AFTER the 'msg' handler is attached above, so
   // the responses can be received. Under Socket.IO (unlike the ws layer)
   // events sent before a listener is attached are dropped by the client.
-  ws.emit('msg', { type: 'get_user_count' });
   ws.emit('msg', { type: 'get_media_files' });
 
   // 2026-07-15 — the card panel is always on from boot. (2026-12-10 —
