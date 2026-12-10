@@ -6,6 +6,14 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-10 — Sv reads text typed after a full delete
+
+- Select-all + delete in Safari removes the card's `.chunk-text` block, so
+  text typed or pasted afterwards sat outside it and `readChunkBody` read
+  nothing: Sv refused the save as EMPTY. It now also reads text outside the
+  block (line divs become newlines). Seen on Methods and, earlier today, on
+  Conversations.
+
 ## 2026-12-10 — helper messages deleted
 
 - The last two helpers (`helper-how-to`, `helper-nav-hint`) and their

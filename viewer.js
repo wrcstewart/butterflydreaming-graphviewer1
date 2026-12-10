@@ -2488,7 +2488,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-10i' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-10j' };
 
 let bdViewTitleText = '';
 
@@ -2684,6 +2684,29 @@ function readChunkBody(bodyEl) {
     if (!s) return;
     pieces.push(p.classList.contains('chunk-text--center') ? '%%bd_center\n' + s : s);
   });
+  // 2026-12-10 — TEXT OUTSIDE ANY .chunk-text IS STILL THE AUTHOR'S TEXT.
+  // Select-all + delete in Safari removes the .chunk-text div itself (Chrome
+  // leaves an empty one), so whatever is typed or pasted next lands directly
+  // in the body. Reading only .chunk-text then returned '' and Sv refused the
+  // save as EMPTY: the author saw their new text "not take". Read the stray
+  // top-level nodes too, in document order after the chunks.
+  const stray = document.createElement('div');
+  bodyEl.childNodes.forEach(n => {
+    if (n.nodeType === 1 && (n.classList.contains('chunk-text') ||
+                             n.classList.contains('chunk-hint') ||
+                             n.querySelector('.chunk-text'))) return;
+    if (n.nodeType === 1 && n.tagName === 'BR') { stray.appendChild(document.createTextNode('\n')); return; }
+    if (n.nodeType === 1 && /^(DIV|P)$/.test(n.tagName)) {
+      // a typed line in a contenteditable arrives as its own <div>/<p>
+      stray.appendChild(document.createTextNode('\n'));
+    }
+    stray.appendChild(n.cloneNode(true));
+  });
+  const strayText = serialiseHighlights(stray).trim();
+  if (strayText) {
+    pieces.push(strayText);
+    console.log('[Sv] read ' + strayText.length + ' chars typed outside the text block');
+  }
   return pieces.join('\n\n');
 }
 
