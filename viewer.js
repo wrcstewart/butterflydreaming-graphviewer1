@@ -2582,7 +2582,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-03a' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-10a' };
 
 let bdViewTitleText = '';
 
@@ -12086,6 +12086,9 @@ function connectWS() {
   });
 }
 
+// 2026-12-10 — the server runs ONLY queries on its READ_QUERY_ALLOW list
+// (server.js). A new query here must be added there too, or it is refused
+// with error 'query_not_allowed' (and logged as REFUSED in the server log).
 function queryWS(ws, type, query, params = {}) {
   return new Promise((resolve, reject) => {
     function handler(msg) {
@@ -12110,7 +12113,7 @@ function queryWS(ws, type, query, params = {}) {
 // ScanAll + Filter, versus ScanAllByLabelProperties when a label is given).
 // Eight indexed lookups cost nothing; the tempting one-liner silently does not
 // scale — see spec §7.5.
-const SYNC_LABELS = ['TextNode', 'Cluster', 'Family', 'SubFamily', 'Entry', 'Root'];
+const SYNC_LABELS = ['TextNode', 'Cluster', 'Family', 'SubFamily', 'Entry', 'Root'];  // also READ_SINCE_LABELS in server.js — change both
 
 // queryWS resolves on the FIRST reply whose `type` matches, so two fetches in
 // flight with the same type would resolve each other's promise — the second

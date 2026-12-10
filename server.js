@@ -380,6 +380,39 @@ const driver = neo4j.driver(
   neo4j.auth.basic('memgraph', 'memgraph')
 );
 
+// ── The socket query route runs these and NOTHING else (2026-12-10) ─────────
+//
+// The viewer loads the graph by sending Cypher text over the socket
+// (queryWS in viewer.js). Until today the server ran whatever text arrived,
+// so anyone with a browser console could write to or wipe the database.
+// Now the text must match one of the viewer's own READ queries exactly
+// (whitespace collapsed). Values travel as $params, never in the text, so an
+// exact match leaves nothing to inject.
+//
+// ADDING A QUERY TO viewer.js MEANS ADDING IT HERE. If you forget, the server
+// log says "REFUSED query" with the text, and the viewer gets
+// error 'query_not_allowed'. Curation writes do not come this way: they have
+// their own handlers, gated by curationCodeOk.
+const READ_QUERY_ALLOW = new Set([
+  'MATCH (n) RETURN n',
+  'MATCH (n)-[r]->(m) RETURN r, n.url AS sUrl, n.name AS sName, toString(id(n)) AS sEid, ' +
+    'm.url AS tUrl, m.name AS tName, toString(id(m)) AS tEid',
+  'MATCH (c:Cluster)-[r]-(f:Family) RETURN c, r, f',
+  'MATCH (sf:Family)-[r:DESCENDS_FROM]->(f:Family) RETURN sf, r, f',
+  'MATCH (n {url: $url}) OPTIONAL MATCH (n)-[r]-(m) RETURN n, r, m',
+  'MATCH (n:TextNode {source_text: $work, gateway: false})-[r]->(c:Cluster {name: $clusterName}) RETURN n, r',
+]);
+// fetchNodesSince sends one query per label; the label is spliced into the
+// text, so it is checked against the viewer's SYNC_LABELS list.
+const READ_SINCE_LABELS = ['TextNode', 'Cluster', 'Family', 'SubFamily', 'Entry', 'Root'];
+for (const label of READ_SINCE_LABELS) {
+  READ_QUERY_ALLOW.add(`MATCH (n:${label}) WHERE n.updated_at > $since OPTIONAL MATCH (n)-[r]-(m) RETURN n, r, m`);
+}
+function readQueryAllowed(q) {
+  if (typeof q !== 'string') return false;
+  return READ_QUERY_ALLOW.has(q.replace(/\s+/g, ' ').trim());
+}
+
 // MM2 (2026-07-11) — HTTP endpoints for the External Viewer's default-node
 // and prev/next sibling navigation. Uses the `hasModuleScript` property
 // (set by migrate_mm2.js) plus a min/max-seq boundary check. All numeric
@@ -2497,6 +2530,16 @@ io.on('connection', async (socket) => {
         return;
       }
       if (!msg.query) return;  // ignore keepalive pings and other non-query messages
+      // 2026-12-10 — ONLY the viewer's own read queries are run. Before this,
+      // any browser could send any Cypher here, writes and deletes included,
+      // with no code. See READ_QUERY_ALLOW above. A refusal is logged loudly,
+      // so a new viewer query that was not added there shows up at once.
+      if (!readQueryAllowed(msg.query)) {
+        console.warn(`[BD] REFUSED query (not on the read allowlist) type=${type} ` +
+          `from ${socket.data.userId}: ${String(msg.query).slice(0, 200)}`);
+        socket.emit('msg', { type, error: 'query_not_allowed' });
+        return;
+      }
       const session = driver.session({ database: 'memgraph' });
       try {
         const result = await session.run(msg.query, msg.params || {});
