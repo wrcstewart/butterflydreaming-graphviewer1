@@ -1,5 +1,13 @@
 # Continuation note — 2026-09-08, updated 09-12, 09-15, 09-17, 09-18, 09-28, 09-29 and **11-08**
 
+> **2026-12-10 — LETTERS MODE. Pairing is gone.** Because of the UK Online
+> Safety Act, readers are never put in contact. Pairing, the Remote/Blue Node,
+> Common, Send, received cards and the connected count were removed from
+> client and server; the Entry **Conversations is now Paths**. The paired
+> system is preserved at git tag **`dyad-final`** (61e0a13). Anything below
+> that describes pairing describes that tag, not the running site. The plan
+> and survey: `LettersMode_Survey_and_Plan.md`.
+
 **Read this first if context has been lost.** It says where the work is, what
 state it is in, and which document answers which question.
 

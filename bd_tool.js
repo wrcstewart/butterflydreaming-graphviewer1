@@ -804,7 +804,7 @@ async function cmdBackfillUrls(labels, opts) {
 // ─────────────────────────────────────────────────────────────────────
 // dump-nav-nodes — emit a multi-block .md file containing the graph's
 // navigation spine, one block per node, in structural top-down order:
-//   Root → Entry (Settling, Conversations) → Family (top-level, alpha)
+//   Root → Entry (Settling, Paths) → Family (top-level, alpha)
 //        → SubFamily (alpha) → Cluster (alpha)
 //
 // Each block shows the node's incoming parents with per-edge weight,
@@ -887,7 +887,7 @@ async function cmdDumpNavNodes(outPath) {
     // Label + group derivation: SubFamily checked BEFORE Family in every
     // CASE so multi-labelled (:Family :SubFamily) nodes land in the
     // SubFamily bucket. Group rank drives ordering:
-    //   0 Root, 1 Entry(Settling), 2 Entry(Conversations),
+    //   0 Root, 1 Entry(Settling), 2 Entry(Paths),
     //   3 Family (top-level), 4 SubFamily, 5 Cluster
     // Parents collected via pattern comprehension in one shot: incoming
     // CONTAINS edges (Root→Entry tier, no weight) plus incoming
@@ -896,7 +896,7 @@ async function cmdDumpNavNodes(outPath) {
     const r = await s.run(
       `MATCH (n)
        WHERE n:Root
-          OR (n:Entry AND (n.name = 'Settling' OR n.name = 'Conversations'))
+          OR (n:Entry AND (n.name STARTS WITH 'Settling' OR n.name = 'Paths'))
           OR n:Family
           OR n:Cluster
        WITH n,

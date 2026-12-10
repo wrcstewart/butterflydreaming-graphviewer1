@@ -1,5 +1,13 @@
 # ButterflyDreaming — system overview
 
+> **2026-12-10 — LETTERS MODE. Pairing is gone.** Because of the UK Online
+> Safety Act, readers are never put in contact. Pairing, the Remote/Blue Node,
+> Common, Send, received cards and the connected count were removed from
+> client and server; the Entry **Conversations is now Paths**. The paired
+> system is preserved at git tag **`dyad-final`** (61e0a13). Anything below
+> that describes pairing describes that tag, not the running site. The plan
+> and survey: `LettersMode_Survey_and_Plan.md`.
+
 **2026-09-07.** A self-contained description of the system as it actually stands,
 written to be read without access to the repository. Its purpose is to support a
 design conversation about **what data should be written when a user saves a node

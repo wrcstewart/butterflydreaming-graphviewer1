@@ -2488,7 +2488,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-10h' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-10i' };
 
 let bdViewTitleText = '';
 
@@ -5003,7 +5003,7 @@ function buildStyle() {
       }
     },
     {
-      selector: 'node[type="Entry"][name="Conversations"]',
+      selector: 'node[type="Entry"][name="Paths"]',   // was "Conversations" (renamed 2026-12-10, letters mode)
       style: {
         'width': 88,
         'height': 76,
@@ -5649,9 +5649,10 @@ function retraceHintFor(centralNode) {
   if (id === retraceHintCentre) return;
   retraceHintCentre = id;
   retraceHintHide();
-  const isConversations = !!id && centralNode.data('type') === 'Entry' &&
-                          centralNode.data('name') === 'Conversations';
-  if (!isConversations || retraceHintUsed) return;
+  // 2026-12-10 — the Entry formerly named Conversations is now Paths.
+  const isPaths = !!id && centralNode.data('type') === 'Entry' &&
+                  centralNode.data('name') === 'Paths';
+  if (!isPaths || retraceHintUsed) return;
   retraceHintTimer = setTimeout(() => {
     retraceHintTimer = null;
     const el = document.getElementById('retrace-hint');
@@ -5662,7 +5663,7 @@ function retraceHintFor(centralNode) {
       return;
     }
     el.hidden = false;
-    console.log('[retrace-hint] shown at Conversations');
+    console.log('[retrace-hint] shown at Paths');
   }, RETRACE_HINT_DELAY_MS);
 }
 
@@ -5682,7 +5683,7 @@ function retraceHintFor(centralNode) {
 // Neighbour names are the nodes' `name`, not their display_name (which can
 // carry line breaks).
 const JOURNEY_ARROWS = {
-  Conversations: { away: '*' },
+  Paths:         { away: '*' },   // the Entry formerly named Conversations
   Music:         { away: ['Drone', 'Fractal', 'Scores'], toward: '*' },
 };
 

@@ -1,5 +1,13 @@
 # Docs index — what each .md in this repo is for
 
+> **2026-12-10 — LETTERS MODE. Pairing is gone.** Because of the UK Online
+> Safety Act, readers are never put in contact. Pairing, the Remote/Blue Node,
+> Common, Send, received cards and the connected count were removed from
+> client and server; the Entry **Conversations is now Paths**. The paired
+> system is preserved at git tag **`dyad-final`** (61e0a13). Anything below
+> that describes pairing describes that tag, not the running site. The plan
+> and survey: `LettersMode_Survey_and_Plan.md`.
+
 **Created 2026-08-23. Rewritten 2026-09-12**, when the count had grown from 38
 to 74 and 19 documents were missing from it.
 
@@ -24,6 +32,7 @@ Keep this current when adding a doc. One line is enough.
 | **CONTINUATION.md** | **Read first after any break.** Where the work is, what state it is in, and which document answers which question. Written to assume nothing is remembered. |
 | **HowToRestore.md** | **Read first if memory is missing.** The out-of-git memory directory, how it is mirrored here, and what else to read. |
 | **BD_SYSTEM_OVERVIEW.md** | **The master description of the system as built** — data model with live counts, views, the ring ladder, pairing, every write path, speech. Written to be read without the repo. |
+| **LettersMode_Survey_and_Plan.md** | The 2026-12-10 survey and step plan that removed pairing (letters mode). |
 | **DOCS_INDEX.md** | This file — what every document *is*. |
 | **PLANNING_REGISTER.md** | What every *design* proposes and **how far it is built**, evidence-based. Read when deciding what to work on. |
 | **MEMORY_SNAPSHOT.md** | Mirror of the live memory directory, written by `sync_memory_snapshot.sh` via a Stop hook. **Auto-generated — never hand-edit.** |

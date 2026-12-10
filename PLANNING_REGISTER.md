@@ -1,5 +1,13 @@
 # Planning register — design docs and how far each is built
 
+> **2026-12-10 — LETTERS MODE. Pairing is gone.** Because of the UK Online
+> Safety Act, readers are never put in contact. Pairing, the Remote/Blue Node,
+> Common, Send, received cards and the connected count were removed from
+> client and server; the Entry **Conversations is now Paths**. The paired
+> system is preserved at git tag **`dyad-final`** (61e0a13). Anything below
+> that describes pairing describes that tag, not the running site. The plan
+> and survey: `LettersMode_Survey_and_Plan.md`.
+
 **Created 2026-08-23. Updated 2026-09-12** — eight designs added, two statuses
 corrected against the code, one open item closed.
 

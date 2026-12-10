@@ -6,6 +6,23 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-10 — letters mode, switchover: database and rename (steps 6, 8, 9)
+
+- **Backup first**, then the three pairing helpers (`helper-no-partner-waiting`,
+  `helper-paired-success`, `helper-partner-disconnected`) are deleted from the
+  database and from `helper_messages.md`; `helper-how-to` loses "— or your
+  Remote once paired" (synced with `sync-helpers`).
+- **Conversations → Paths**: the Entry's `name` (id and `/n/7a3400f0-…` URL
+  unchanged), the octagon style, the retrace hint, the `JOURNEY_ARROWS` key,
+  the `dump-nav-nodes` query, and "Click 'Paths' to start browsing" in
+  Settling Meditation. The dump query now also matches "Settling Meditation"
+  (it was looking for "Settling" and missing it).
+- **`nav_nodes_text.md` regenerated** from the database; the July copy full of
+  pairing text is gone.
+- **Docs:** a letters-mode note heads DOCS_INDEX, CONTINUATION,
+  PLANNING_REGISTER and BD_SYSTEM_OVERVIEW, pointing at tag `dyad-final`.
+- `main` now carries letters mode; the live folder runs it.
+
 ## 2026-12-10 — letters mode, step 7: leftover text
 
 - **Copy Link's scope notice** loses "Planned: readers working in a pair will
