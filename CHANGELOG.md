@@ -6,6 +6,18 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-10 — Safari blank card pane after a big edit (measure + mitigation)
+
+- The author, in Safari: select-all + delete on Methods left the card pane
+  black with no caret for ~30 s; a long paste stayed invisible until a
+  scroll. No script ran meanwhile. Suspect: the pane left scrolled past its
+  new end after the card shrank, and Safari not repainting.
+- On each edit in `#current-stack`: log `[pane]` (scroll position, pane and
+  card heights, whether the text block survived, caret position) BEFORE
+  correcting, then clamp the scroll, bring the caret into view, and nudge a
+  repaint. Not reproducible in Chrome; the log from Safari will say whether
+  the theory held.
+
 ## 2026-12-10 — Sv reads text typed after a full delete
 
 - Select-all + delete in Safari removes the card's `.chunk-text` block, so

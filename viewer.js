@@ -2488,7 +2488,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-10j' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-10k' };
 
 let bdViewTitleText = '';
 
@@ -12561,6 +12561,53 @@ async function init() {
   if (currentStackEl) {
     currentStackEl.addEventListener('focusin',  () => captureCaretIfInCurrent());
     currentStackEl.addEventListener('input',    () => captureCaretIfInCurrent());
+    // 2026-12-10 — SAFARI BLANK PANE after a big edit. The author, in Safari:
+    // select-all + delete on Methods turned the pane black with no caret for
+    // ~30 s; a long paste showed nothing until a scroll briefly painted it.
+    // No script ran in that time (the forwarded log is silent), so the
+    // suspect is the scroll container: the card shrinks from ~400px to one
+    // line, the pane is left scrolled past its new end, and Safari does not
+    // repaint until something forces it. Chrome clamps at once, so this
+    // cannot be reproduced headless. MEASURED first (logged before any
+    // correction, so the log says whether the theory held), then: clamp the
+    // scroll, bring the caret into view, and nudge a repaint.
+    let paneDiagN = 0, paneDiagT = 0;
+    currentStackEl.addEventListener('input', (e) => {
+      const st = currentStackEl;
+      requestAnimationFrame(() => {
+        const max = Math.max(0, st.scrollHeight - st.clientHeight);
+        const before = st.scrollTop;
+        const sel = window.getSelection();
+        let caret = null;
+        try {
+          if (sel && sel.rangeCount) {
+            const rr = sel.getRangeAt(0).getClientRects();
+            const r = rr.length ? rr[rr.length - 1]
+                                : (sel.anchorNode && sel.anchorNode.nodeType === 1
+                                     ? sel.anchorNode.getBoundingClientRect() : null);
+            if (r) caret = Math.round(r.top - st.getBoundingClientRect().top);
+          }
+        } catch (_) {}
+        const now = Date.now();
+        if (now - paneDiagT > 10000) paneDiagN = 0;
+        if (paneDiagN < 4) {
+          paneDiagN++; paneDiagT = now;
+          const body = e.target && e.target.closest ? e.target.closest('.card-body') : null;
+          console.log('[pane] input: scrollTop ' + Math.round(before) + ' of max ' + max +
+                      ', pane ' + st.clientHeight + 'px, card body ' +
+                      (body ? body.offsetHeight + 'px, text block ' +
+                              (body.querySelector('.chunk-text') ? 'present' : 'GONE') : '?') +
+                      ', caret at ' + caret + 'px in pane');
+        }
+        if (before > max) st.scrollTop = max;
+        if (caret !== null && (caret < 0 || caret > st.clientHeight - 10)) {
+          st.scrollTop = Math.max(0, st.scrollTop + caret - st.clientHeight / 2);
+        }
+        // force Safari to repaint the pane
+        st.style.transform = 'translateZ(0)';
+        requestAnimationFrame(() => { st.style.transform = ''; });
+      });
+    });
     currentStackEl.addEventListener('keyup',    () => captureCaretIfInCurrent());
     currentStackEl.addEventListener('mouseup',  () => captureCaretIfInCurrent());
     currentStackEl.addEventListener('focusout', (e) => captureCaretIfInCurrent(e.target));
