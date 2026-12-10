@@ -6,6 +6,18 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-10 — paste is plain text in reading cards (the Safari black card)
+
+- The `[pane]` log from the author's Safari disproved the scroll theory:
+  after the paste the card was 616px, scrolled correctly, caret in view.
+  The text was there but invisible: Safari pastes FORMATTED text, so black
+  prose from a document landed black-on-black (seen only when selected,
+  blue), and typing after it inherited the black, caret included.
+- Pastes into a contenteditable card now insert plain text (multi-line as
+  one text node, so a single newline does not save as a paragraph break).
+- CSS: inside an editable card body, any element's inline colour or
+  background is overridden (the `.hi-*` highlights excepted); caret white.
+
 ## 2026-12-10 — Safari blank card pane after a big edit (measure + mitigation)
 
 - The author, in Safari: select-all + delete on Methods left the card pane

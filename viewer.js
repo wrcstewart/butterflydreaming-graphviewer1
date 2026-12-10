@@ -2488,7 +2488,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-10k' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-10l' };
 
 let bdViewTitleText = '';
 
@@ -15957,7 +15957,41 @@ async function init() {
         }
         // Cheap test on what is ARRIVING, so an ordinary paste of prose costs
         // nothing at all.
-        if (!/^%%bd_module[ \t]+\S+/m.test(incoming)) return;
+        if (!/^%%bd_module[ \t]+\S+/m.test(incoming)) {
+          // 2026-12-10 — PLAIN TEXT ONLY into an editable card. Safari pastes
+          // FORMATTED text, colour included: prose copied from a document
+          // arrived as black-on-black, visible only when selected, and every
+          // keystroke after it inherited the black too (caret and all), so
+          // the card looked dead. The author's [pane] log proved the text was
+          // laid out (body 616px, caret in view) while nothing showed.
+          // A <textarea> is plain already; this is for the contenteditable
+          // reading cards. insertText keeps the browser's undo stack.
+          if (body.tagName !== 'TEXTAREA' && body.isContentEditable && incoming) {
+            e.preventDefault();
+            let ok = false;
+            // Multi-line text goes in as ONE text node: insertText splits lines
+            // into sibling .chunk-text divs, which Sv joins with a BLANK line,
+            // so every single newline would save as a paragraph break. The
+            // block is white-space:pre-wrap, so the \n shows as it should.
+            if (!/\n/.test(incoming)) {
+              try { ok = document.execCommand('insertText', false, incoming); } catch (_) {}
+            }
+            if (!ok) {
+              const sel = window.getSelection();
+              if (sel && sel.rangeCount) {
+                const r = sel.getRangeAt(0);
+                r.deleteContents();
+                const t = document.createTextNode(incoming);
+                r.insertNode(t);
+                r.setStartAfter(t); r.collapse(true);
+                sel.removeAllRanges(); sel.addRange(r);
+              }
+            }
+            console.log('[paste] ' + incoming.length + ' chars pasted as plain text' +
+                        (ok ? '' : ' (direct insert)'));
+          }
+          return;
+        }
         const editable = body.tagName === 'TEXTAREA';
         console.log('[paste] module script, ' + incoming.length + ' chars, into ' +
                     (editable ? 'an editable card'
