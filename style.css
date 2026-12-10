@@ -17,7 +17,7 @@
      "css build (none — pre-marker)" while painting the NEW canary colour,
      which is a combination that cannot happen and so could only mean the
      property was not being read. The check caught its own installation.  */
-  --bd-css-build: "2026-12-10a";
+  --bd-css-build: "2026-12-10b";
   /* 2026-08-27 — BD's system gold, desaturated from #FFD700 (100 sat) to
      50. Designer feedback singled out the top-row buttons and the helper
      card header as the loudest thing on screen.
@@ -88,7 +88,7 @@ html, body {
   z-index: 5;                            /* above the cy canvas, below fixed top controls */
 }
 
-#pair-control {
+#status-corner {
   position: fixed;
   /* 2026-08-27 — now a flex child of #bd-toppanel above the canvas. The
      position/top/left below are overridden by the #back-btn,#bn-btn,#gn-btn
@@ -107,29 +107,9 @@ html, body {
   font-family: sans-serif;
 }
 @media (max-width: 767px) {
-  #pair-control { right: 8px; }
+  #status-corner { right: 8px; }
 }
 
-/* 2026-08-14 — Pair button promoted to BD's system yellow (#FFD700),
-   matching #back-btn and #view-mode-toggle. All three top-row primary
-   controls now share the same visual language. Canary role moved OFF
-   this button and onto #copy-link-btn (below). */
-#chat-btn {
-  background: var(--bd-gold);
-  border: 1px solid #a07820;
-  border-radius: 4px;
-  color: #1a1a20;
-  font-size: 10px;
-  font-weight: 600;
-  cursor: pointer;
-  padding: 3px 10px;                    /* slight bump so Pair reads at parity with Back's 4px 12px */
-  line-height: 1.4;
-}
-
-#chat-btn:hover:not(:disabled) {
-  background: #ffe555;
-  border-color: #d4a52e;
-}
 
 /* Fallback for plain-HTTP LAN access where navigator.clipboard.writeText is
    blocked (secure-context requirement). Floats near #pair-control; user
@@ -166,14 +146,6 @@ html, body {
 }
 #copy-link-fallback .fb-hint { opacity: 0.75; }
 
-/* 2026-08-14 — .active no longer swaps the palette; label already
-   communicates the state (Pair ↔ Unpair). Kept as a no-op selector
-   in case other code toggles .active for state tracking. */
-#chat-btn.active {
-  background: var(--bd-gold);
-  border-color: #a07820;
-  color: #1a1a20;
-}
 
 /* 2026-09-29 — the top row's labels dropped to 10px, from 11-14px, to make room
    as this row takes on more: the View button, and eventually the Local:Browse /
@@ -401,12 +373,8 @@ body.text-node #av-sync-note { display: none; }
   filter: brightness(1.18);
 }
 
-#chat-btn:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
 
-#pair-status {
+#speech-status {
   /* 2026-08-15 — lifted OUT of the #pair-control flex flow. When pair-
      status had text like "Waiting…" or "Another BD tab on this device
      is already waiting to chat…", the shrink-wrapping flex container
@@ -2151,7 +2119,7 @@ body.edit-active #sr-wrap-btn    { display: inline-block; }
   z-index: 10;
   background: rgba(0, 0, 0, 0.75);
   color: #fff;
-  border: 2px solid #c0392b;             /* CANARY — red (was blue) */
+  border: 2px solid #27ae60;             /* CANARY — green (was red) */
   border-radius: 0;
   font-family: sans-serif;
   font-size: 11px;
@@ -3273,31 +3241,9 @@ body.collage-bar #collage-playbar {
   background: #2a2a32; color: #e8e8ea; border: 1px solid #4a4a56;
 }
 #speech-intro button.si-yes, #dev-notice button.si-yes { background: var(--bd-gold); color: #1a1a20; border-color: #a07820; }
-/* The address is the point of the notice, so it must be selectable and must not
-   be truncated on a narrow screen if the mail client never opens. */
-#dev-notice .dn-code {
-  display: flex; align-items: center; gap: 10px;
-  margin: 14px 0 12px; color: #c9c9d0;
-}
-#dev-notice .dn-code span { flex: 1 1 auto; }
-#dev-notice .dn-code input {
-  flex: 0 0 5.5em; box-sizing: border-box;
-  font: 600 16px/1 inherit;            /* 16px or iOS zooms the page on focus */
-  text-align: center; letter-spacing: 0.25em;
-  padding: 9px 6px; border-radius: 6px;
-  background: #101016; color: #e8e8ea; border: 1px solid #4a4a56;
-}
-#dev-notice .dn-code input:focus {
-  outline: none; border-color: var(--bd-gold);
-}
-#dev-notice .dn-mail {
-  display: block; margin: 2px 0 0;
-  color: var(--bd-gold); font-weight: 600;
-  word-break: break-all; user-select: text; -webkit-user-select: text;
-}
-/* The download note lives where the Pair button will later sit: the message
-   itself must stay readable, so progress cannot go in the reading panel. */
-#pair-status { font-size: 10px; color: #9a9aa4; }
+/* The download note sits in the top-right corner: the message itself must
+   stay readable, so progress cannot go in the reading panel. */
+#speech-status { font-size: 10px; color: #9a9aa4; }
 
 
 
@@ -3523,7 +3469,7 @@ body.view-active > #copy-link-fallback { z-index: 70; }
      button carries the same colour, to be checked without leaving View. It
      rotates WITH the #copy-link-btn border, same commit, same hex. 1px, not
      2px: the view bar is measured to the pixel (see the note below). */
-  border: 1px solid #c0392b;             /* CANARY — red (was blue) */
+  border: 1px solid #27ae60;             /* CANARY — green (was red) */
   color: #d8d8d0;
   /* TWO LINES AND SMALLER TYPE, so the full name costs LESS width than the
      one-word version did: "Copy" at 10px is ~24px of glyphs against ~32px at

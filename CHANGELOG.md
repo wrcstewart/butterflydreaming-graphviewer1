@@ -6,6 +6,34 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-10 — letters mode, step 1: no way to start pairing
+
+BD is moving to the letters mode: readers browse alone, and nothing one reader
+does reaches another (brief `Recoding BD to a letters mode.md`; survey and plan
+`LettersMode_Survey_and_Plan.md`). The complete paired version is the tag
+`dyad-final`.
+
+Step 1 removes the way in:
+- **The Pair button** (`#chat-btn`), `togglePair` and its label logic.
+- **The pair code:** its store, its field in the development notice, and the
+  email link asking for it.
+- **The `pairUnlocked` latch.**
+- **The client's handlers** for `wait_state`, `paired`, `pair_denied` and
+  `buddy_disconnected`.
+
+The development notice now says only that this is a development version and
+that the reading works. The speech download note keeps its place in the top
+row: `#pair-control` becomes `#status-corner`, and `#pair-status` becomes
+`#speech-status`.
+
+`pairingState` stays for now, always false. Its remaining readers are partner
+code that steps 2 and 3 remove.
+
+Same day, on the live branch, before this step: the socket query route now
+runs only the viewer's own read queries (commit 441ccdf).
+
+---
+
 ## 2026-11-02 — a deep link could not load a local voice, and had not since 23 October
 
 *"thats fine but i am hearing her on my mac here but not on my phone"*. His

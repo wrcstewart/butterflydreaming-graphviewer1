@@ -1579,19 +1579,6 @@ function splitNodeChunks(text) {
 // honest fix is to reconsider the BN stack, not to restore the strip.
 const BREADCRUMB_BARS = false;
 
-// 2026-09-01 — the Pair button waits for the Local button.
-//
-// Both live in the top row, and Pair was there from boot: the user could be
-// offered a REMOTE before they had any LOCAL position of their own to share,
-// which is the wrong way round and reads as such. It now unlocks on the first
-// node tap, the same moment Local appears.
-//
-// A LATCH, not a mirror. updateBackBtn's `show` can fall back to false — a
-// route view, or a swapped cy instance — and a Pair button that vanished
-// mid-session, possibly mid-pair, would be a worse fault than one that arrived
-// too early. Once up, it stays up.
-let pairUnlocked = false;
-
 // The control panel's depth, and the canvas's distance from the bottom of the
 // window. 46 is what the two retired strips occupied (23 + 23); 37 is where the
 // local strip's bottom edge was, which is as far down as the canvas can go
@@ -2442,17 +2429,14 @@ function playNextSpeech() {
 // 2026-09-08 — the development notice, shown on the first click on Root and
 // BEFORE the speech offer.
 //
-// It exists to explain an absence. Pairing now sits behind the curation code
-// (there is no content screening yet), so a visitor finds a button missing and
-// no account of why. An explained restriction reads as care; an unexplained one
-// reads as a broken site.
+// 2026-12-10 — letters mode: pairing is gone, so the notice no longer explains
+// a closed feature, asks for a code or offers an email for one. It says only
+// that this is a development version, and that the reading works.
 //
 // Shown every visit, like the speech dialog and for the same reason: no state,
 // nothing to get out of step, and while BD is in development the notice is
 // worth repeating. It should be deleted outright when it stops being true —
 // not quietly left to rot behind a flag.
-const DEV_CONTACT_EMAIL = 'wrcstewart@yahoo.co.uk';
-
 function showDevNotice() {
   return new Promise(resolve => {
     const wrap = document.createElement('div');
@@ -2467,37 +2451,6 @@ function showDevNotice() {
     p1.textContent = 'You are very welcome to explore. All of the writing is here to be read, '
                    + 'and everything you need for that works normally.';
 
-    const p2 = document.createElement('p');
-    p2.textContent = 'What is not open yet is pairing — browsing together with another reader. '
-                     + 'It sits behind a short code while the content checks that will accompany '
-                     + 'it are still being built.';
-
-    // The code field lives HERE rather than on the main screen: the notice is
-    // already explaining why pairing is closed, so the place to open it is the
-    // same breath — and it costs no permanent screen space on a phone.
-    const codeRow = document.createElement('label');
-    codeRow.className = 'dn-code';
-    const codeLab = document.createElement('span');
-    codeLab.textContent = 'Have a code? Enter it here:';
-    const codeIn = document.createElement('input');
-    codeIn.type = 'text';
-    codeIn.maxLength = PAIR_CODE_LEN;
-    codeIn.inputMode = 'numeric';
-    codeIn.autocomplete = 'off';
-    codeIn.placeholder = '••••';
-    codeIn.value = storedPairCode();          // so a returning reader sees it is already held
-    codeRow.append(codeLab, codeIn);
-
-    const p3 = document.createElement('p');
-    p3.className = 'si-fine';
-    p3.textContent = 'If you do not have one, you are welcome to ask for it by email:';
-
-    const a = document.createElement('a');
-    a.className = 'dn-mail';
-    a.href = 'mailto:' + DEV_CONTACT_EMAIL + '?subject=' +
-             encodeURIComponent('ButterflyDreaming — request for the pairing code');
-    a.textContent = DEV_CONTACT_EMAIL;
-
     const row = document.createElement('div');
     row.className = 'si-row';
     const ok = document.createElement('button');
@@ -2505,22 +2458,10 @@ function showDevNotice() {
     ok.textContent = 'Continue';
     row.append(ok);
 
-    box.append(h, p1, p2, codeRow, p3, a, row);
+    box.append(h, p1, row);
     wrap.append(box);
     document.body.appendChild(wrap);
-
-    const done = () => {
-      const typed = codeIn.value.trim();
-      // A complete code is stored; an emptied field REVOKES the stored one, so
-      // clearing it is how a reader hands the code back.
-      if (typed.length >= PAIR_CODE_LEN) rememberPairCode(typed);
-      else if (!typed) forgetPairCode();
-      wrap.remove();
-      resolve();
-    };
-    ok.addEventListener('click', done);
-    // Enter submits, since the field is the only thing to fill in.
-    codeIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); done(); } });
+    ok.addEventListener('click', () => { wrap.remove(); resolve(); });
   });
 }
 
@@ -2582,15 +2523,15 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-10a' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-10b' };
 
 let bdViewTitleText = '';
 
 function speechProgress(msg) {
-  const el = document.getElementById('pair-status');
+  const el = document.getElementById('speech-status');
   if (el) el.textContent = msg || '';
   // ── AND IN VIEW (2026-10-09) ──────────────────────────────────────────
-  // #pair-status is one of the things View's blanket hide conceals, so a
+  // #speech-status is one of the things View's blanket hide conceals, so a
   // first-use download — about 31 MB — would otherwise run with NO feedback:
   // press Speak, and nothing happens for several seconds with nothing saying
   // why. The view bar is the only thing on screen, so it says it there too,
@@ -9079,8 +9020,6 @@ function setupInteractions(cy, wsRef, addBadge, youCy, buddyCy, pairingState) {
         // and a second would be a crumb for a step nobody took.
         if (!textOnly) addYouChip(node);
       }
-      // Reaching Conversations is what unlocks Pair — see updateBackBtn.
-      if (type === 'Entry' && node.data('name') === 'Conversations') pairUnlocked = true;
       // 2026-09-29 — Browse shows the PROSE, Create shows the whole script.
       // Every node, not just module ones: it is what makes "BD is pure text in
       // Browse" true by construction. A node that is nothing BUT directives —
@@ -9178,12 +9117,8 @@ function setupInteractions(cy, wsRef, addBadge, youCy, buddyCy, pairingState) {
           // still on screen would otherwise pass the test again and stack a
           // second pair of dialogs behind the first.
           introShownThisSession = true;
-          // The development notice first: it explains why a control is missing,
-          // and that belongs before a question about a different subject.
+          // The development notice first, then the speech offer.
           showDevNotice().then(() => {
-            // A code entered in the dialog has to reach the button immediately;
-            // updateBackBtn is what paints it.
-            updateBackBtn();
             return showSpeechIntro();
           }).then(async accepted => {
             if (accepted) {
@@ -10056,32 +9991,6 @@ function setupInteractions(cy, wsRef, addBadge, youCy, buddyCy, pairingState) {
       ? cy.getElementById(lastReadNodeId) : null;
     const show = !!(here && here.length);
     backBtn.classList.toggle('visible', show);
-
-    // 2026-09-05 — Pair waits for CONVERSATIONS, not merely for a first tap.
-    // It used to unlock the moment the Local button appeared. Two reasons to
-    // move it: the space belongs to the download note until then, and a Remote
-    // offered on the opening screen is one the user has no position to share
-    // into. pairUnlocked is now set where Conversations is entered.
-    //
-    // Still a LATCH — once up it stays, since a Pair button vanishing
-    // mid-session, possibly mid-pair, is worse than one that arrived early.
-    // This sits ABOVE the early return so it runs even when Local has nothing
-    // to show.
-    // 2026-09-08 — pairing now ALSO requires the curation code.
-    //
-    // BD is publicly reachable and there is no content screening yet, so it is
-    // not fit for public pairing. Restoring the dev-code gate that was dropped
-    // when Pair folded into Chat closes that off until screening exists.
-    //
-    // The pair state itself keeps the button alive: clearing the field while
-    // paired must not strand someone mid-session with no way to leave.
-    const pairBtn = document.getElementById('chat-btn');
-    if (pairBtn) {
-      const pairAllowed = pairUnlocked &&
-        (pairCodePresent() || pairingState.active || pairingState.waiting);
-      pairBtn.style.display = pairAllowed ? '' : 'none';
-      pairBtn.disabled      = !pairAllowed;
-    }
 
     if (!show) return;
 
@@ -11422,10 +11331,6 @@ function setupInteractions(cy, wsRef, addBadge, youCy, buddyCy, pairingState) {
   const devStatusEl = document.getElementById('dev-status');
   devCodeEl.addEventListener('input', () => {
     rememberCurationCode(devCodeEl.value.trim());
-    // The Pair button's visibility depends on the code, and updateBackBtn is
-    // what paints it — without this the button would not appear until the next
-    // navigation, which reads as the gate being broken.
-    updateBackBtn();
   });
 
   function devStatus(msg) {
@@ -12185,42 +12090,6 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 // so every public visitor reaches the server from 127.0.0.1 and a loopback
 // check would have handed the code to the internet.
 const CURATION_STORE_KEY = 'bd_curation_code';
-// 2026-09-08 — the PAIRING code is a separate secret with a separate store.
-//
-// It is handed to visitors who ask; the curation code carries write access to
-// the corpus and is not. Keeping one key per secret means revoking one cannot
-// disturb the other, and a visitor's browser never holds a curation code it was
-// never given.
-const PAIR_STORE_KEY = 'bd_pair_code';
-const PAIR_CODE_LEN  = 4;
-
-function storedPairCode() {
-  try { return localStorage.getItem(PAIR_STORE_KEY) || ''; } catch (_) { return ''; }
-}
-function rememberPairCode(code) {
-  try {
-    if (code && code.length >= PAIR_CODE_LEN) localStorage.setItem(PAIR_STORE_KEY, code);
-    else if (!code) localStorage.removeItem(PAIR_STORE_KEY);
-  } catch (_) {}
-}
-function forgetPairCode() {
-  try { localStorage.removeItem(PAIR_STORE_KEY); } catch (_) {}
-}
-// The code actually sent when Join is pressed. A curator holds strictly more
-// authority than a paired reader, so their code is accepted for pairing too and
-// they need carry only one.
-function pairCodeToSend() {
-  const stored = storedPairCode();
-  if (stored) return stored;
-  try {
-    const el = document.getElementById('dev-code');
-    return el ? el.value.trim() : '';
-  } catch (_) { return ''; }
-}
-function pairCodePresent() {
-  return storedPairCode().length >= PAIR_CODE_LEN || curationCodePresent();
-}
-
 // Storage throws in Safari Private mode and when cookies are blocked. Every
 // path here degrades to "type it in", which is exactly the status quo, so
 // failures are swallowed rather than surfaced.
@@ -12733,7 +12602,6 @@ async function init() {
 
   const pairingState = { active: false, waiting: false };
 
-  const chatBtn   = document.getElementById('chat-btn');
   const chatPanel = document.getElementById('chat-panel');
   const cyEl      = document.getElementById('cy');
 
@@ -14370,76 +14238,12 @@ async function init() {
     panel.style.top       = topPx + 'px';
   }
 
-  // 2026-07-15 — Chat is now always active from boot (no toggle). The
-  // chat button is now the Join / Leave button: press Join to enter the
-  // pair queue (curation-code-gated for the arriver), press Leave to
-  // unpair or to walk out of the wait queue. Label reflects state.
-  function updateJoinButtonLabel() {
-    // 2026-08-14 — labels shortened to Pair / Unpair as part of the
-    // button-rationalisation pass. Tightens visual footprint in the
-    // top row and is more direct about what the button does (previously
-    // "Join Remote" / "Say: Bye"). Server-side NO_PARTNER_WAITING_TEXT
-    // helper copy still references the older "Join" verb; update there
-    // if drift becomes confusing.
-    chatBtn.textContent = (pairingState.active || pairingState.waiting) ? 'Unpair' : 'Pair';
-  }
-
-  function togglePair() {
-    const wsNow = wsRef.current;
-    if (!wsNow || !wsNow.connected) return;
-
-    if (pairingState.active || pairingState.waiting) {
-      // Leave — either walking out of the wait queue or unpairing from a
-      // live partner. Server's unpair handler notifies the buddy via
-      // buddy_disconnected (if paired) and drops "Partner disconnected."
-      // in their chat log. This user does NOT auto re-queue.
-      // 2026-08-15 — Unpair does NOT deactivate Edit mode. User's spec:
-      // once Edit is engaged, only a radio press exits Edit. Unpair only
-      // undoes the pair state, not the compose mode. So we deliberately
-      // do not touch #view-mode-toggle or body.edit-active here.
-      console.log('[pair-debug] Leave press → unpair (active=', pairingState.active, ', waiting=', pairingState.waiting, ')');
-      wsNow.emit('msg', { type: 'unpair' });
-      pairingState.active = false;
-      pairingState.waiting = false;
-      // Leaving must dim the partner's marks exactly as buddy_disconnected
-      // does on the other side. This used to reset only the pair flags, so
-      // the person who LEFT went on showing their ex-partner's trail and Blue
-      // Node at full strength, as though the pair were still live — the two
-      // screens disagreed about whether it existed.
-      buddyCy.nodes().addClass('buddy-gone');
-      try { markBuddyGone(); } catch (err) { console.warn('[BN] markBuddyGone failed', err); }
-      const pairStatusEl = document.getElementById('pair-status');
-      if (pairStatusEl) pairStatusEl.textContent = '';
-      updateJoinButtonLabel();
-      updateSendBtn();
-      return;
-    }
-
-    // Join — enter the pair queue. Curation code from #dev-code is always
-    // sent when present; server ignores it if no CURATION_CODE is
-    // configured, gates on it (arriver only) if one is. Server responds
-    // with wait_state, paired, or pair_denied; those flow through the
-    // message dispatch below to update pairingState + label.
-    const code = pairCodeToSend();
-    console.log('[pair-debug] Join press → ready_to_pair (code:', code ? 'present' : 'empty', ')');
-    wsNow.emit('msg', { type: 'ready_to_pair', code });
-    pairingState.waiting = true;
-    updateJoinButtonLabel();
-    // 2026-08-15 — pressing Pair also engages Edit mode (compose posture).
-    // User's spec: Pair-and-Edit are entered together; Edit stays on after
-    // Unpair; only the radios exit Edit. Idempotent if Edit is already
-    // selected.
-    setViewMode('create');
-  }
-
   // A42 §42.3 — Nodes/Player radio change handler.
   document.querySelectorAll('#view-mode-toggle input[type="radio"]').forEach(radio => {
     radio.addEventListener('change', () => {
       if (radio.checked) setViewMode(radio.value);
     });
   });
-
-  chatBtn.addEventListener('click', togglePair);
 
   chatStackEl    = document.getElementById('chat-stack');
   currentStackEl = document.getElementById('current-stack');   // 2026-08-14 split
@@ -15054,12 +14858,6 @@ async function init() {
       }
     });
   }
-
-  // Pair button was removed 2026-07-04 — its function is now the first step
-  // of the Chat toggle-on (see toggleChatMode). pairStatus span kept for
-  // the Waiting.../Paired status messages routed through the message
-  // handler below.
-  const pairStatus = document.getElementById('pair-status');
 
   // 2026-07-25 — Edit checkbox retired. editModeActive is now derived
   // from "curation code field non-empty". Server-side code check still
@@ -18687,82 +18485,13 @@ async function init() {
       }
       return;
     }
-    if (msg.type === 'wait_state') {
-      console.log('[pair-debug] ← wait_state received');
-      pairStatus.textContent = 'Waiting...';
-      pairingState.waiting = true;
-      updateJoinButtonLabel();
-    } else if (msg.type === 'paired') {
-      console.log('[pair-debug] ← paired received, buddyId=', msg.buddyId);
-      resetBuddyBar();
-      pairStatus.textContent = 'Paired';
-      pairingState.active = true;
-      pairingState.waiting = false;
-      updateJoinButtonLabel();
-      updateSendBtn();
-      // Tell them where we already are. Without this neither side speaks until
-      // it navigates, so the remote rings appear on one screen and not the
-      // other until both have moved.
-      try { publishCurrentPosition(); } catch (err) { console.warn('[pair] publish failed', err); }
-    } else if (msg.type === 'gn_mark' || msg.type === 'explore_denied') {
+    if (msg.type === 'gn_mark' || msg.type === 'explore_denied') {
       // A relayed message type needs THREE sites: the sender, the server relay
       // whitelist, and THIS receive whitelist. Missing this one dropped gn_mark
       // silently on arrival — the wire was fine, the relay logged delivery and
       // the handler was correct, so the only symptom was the mark appearing on
       // one side. Two of three fails without a word.
       try { handleExploreMsg(msg); } catch (err) { console.warn('[explore] handler failed', err); }
-    } else if (msg.type === 'buddy_disconnected') {
-      console.log('[pair-debug] ← buddy_disconnected received');
-      // Partner left (either their WS closed or they pressed Leave). Under
-      // the opt-in pairing model (2026-07-15) we do NOT auto re-queue —
-      // user returns to solo state and must press Join again to look for
-      // a new partner.
-      pairingState.active = false;
-      pairingState.waiting = false;
-      // 2026-08-28 — nothing to stand down. There is no session to end: the GN
-      // stack is a RECORD of convergences that happened, and those still
-      // happened whether or not the partner is still connected. It survives the
-      // pair ending, which is the point of a record.
-      buddyCy.nodes().addClass('buddy-gone');
-      // 2026-08-20 — the enlarged copy dims with the trail it mirrors rather
-      // than vanishing; where they got to still matters after they leave.
-      // §2 — the Blue Node dims with the trail rather than vanishing: where
-      // they got to is still worth seeing, and still tappable.
-      // bnGone and renderMarks belong to setupInteractions, NOT to init().
-      // Assigning to them here threw a ReferenceError under module strict
-      // mode, so everything below this line silently never ran — the Join
-      // button stayed on "Leave" and the pair only half-dissolved on the
-      // side that did not initiate it.
-      try { markBuddyGone(); } catch (err) { console.warn('[BN] markBuddyGone failed', err); }
-      pairStatus.textContent = '';
-      updateJoinButtonLabel();
-      updateSendBtn();
-    } else if (msg.type === 'pair_denied') {
-      // Server rejected pairing. Two known reasons today:
-      //   code_required — arriver needs curation code entered in #dev-code.
-      //                   User adjusts the code and presses Join again.
-      //   same_device   — MM3 revised: another BD tab on this browser is
-      //                   already in the wait queue. Server refuses to
-      //                   pair two ws with the same bd_device_id cookie
-      //                   (prevents same-device self-pair). User closes
-      //                   the other tab / uses it instead, then presses
-      //                   Join to retry.
-      // Under the always-on chat model (2026-07-15) neither reason closes
-      // chat — the panel stays active for solo composition / bot dialogue
-      // / system status; only the pair state resets.
-      // Drop the rejected code so the dialog offers the field again next time.
-      // Leaving a bad code in storage looks exactly like the gate being broken:
-      // the button appears, the press fails, and nothing says why.
-      if (msg.reason === 'code_required') { forgetPairCode(); forgetCurationCode(); }
-      const reasonMessage =
-          msg.reason === 'code_required' ? 'That pairing code was not accepted — reload to enter another'
-        : msg.reason === 'same_device'   ? 'Another BD tab on this device is already waiting to chat — close that tab or use it instead'
-        :                                  `Pair denied: ${msg.reason || 'unknown'}`;
-      pairStatus.textContent = reasonMessage;
-      pairingState.active = false;
-      pairingState.waiting = false;
-      updateJoinButtonLabel();
-      updateSendBtn();
     } else if (msg.type === 'buddy_breadcrumb') {
       appendBuddyChip(msg.data);
     } else if (msg.type === 'buddy_card') {
@@ -18882,10 +18611,9 @@ async function init() {
   ws.emit('msg', { type: 'get_user_count' });
   ws.emit('msg', { type: 'get_media_files' });
 
-  // 2026-07-15 — Chat panel is always on from boot; user no longer has to
-  // press Chat to enter chat mode. Human pairing is a separate opt-in via
-  // the Join / Leave button (togglePair). This means:
-  //   - chatPanel + chatBtn get the .active class immediately
+  // 2026-07-15 — the card panel is always on from boot. (2026-12-10 —
+  // letters mode: the Pair button and togglePair are gone.) This means:
+  //   - chatPanel gets the .active class immediately
   //   - enter_chat fires now (was previously on Chat press) → server
   //     sends how-to + status system cards + chat_ready; chat_ready
   //     handler creates the visible N=1 local card above them
@@ -18894,12 +18622,7 @@ async function init() {
   //     the user picks Player, no pair needed
   //   - Copy Down is enabled from the start (Copy Up still waits for a
   //     Copy Down press — that gate is independent)
-  //   - Pair-toggle button starts labelled "Pair"; togglePair + the
-  //     pair-state message handlers below keep the label in sync
-  //     (Pair ↔ Unpair, per updateJoinButtonLabel)
   chatPanel.classList.add('active');
-  chatBtn.classList.add('active');
-  chatBtn.textContent = 'Pair';
   // Enable the Nodes radio unconditionally; Player is gated by
   // updateSendBtn on top-card content (2026-07-17) — starts hidden
   // + disabled in the HTML, becomes visible only when a %%bd_module

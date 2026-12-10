@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ButterflyDreaming — Graph Viewer</title>
-  <link rel="stylesheet" href="/style.css?v=2026-12-10a">
+  <link rel="stylesheet" href="/style.css?v=2026-12-10b">
 </head>
 <body>
   <!-- Small-viewport landscape overlay. Displayed via CSS media query on
@@ -326,14 +326,10 @@
       <button id="copy-link-to-ext-btn" type="button" hidden title="Copy an external-player link (with current script + node context) to the clipboard">Copy external url</button>
     </div>
   </div>
-  <div id="pair-control">
-    <!-- 2026-09-01 — starts hidden AND disabled, like the Player radio above.
-         updateBackBtn reveals it the moment the Local button appears, so a
-         REMOTE is never offered before the user has a LOCAL position to share.
-         Hidden in the MARKUP rather than at boot: anything that runs at boot
-         leaves a frame where the button is on screen. -->
-    <button id="chat-btn" style="display:none" disabled>Pair</button>
-    <span id="pair-status"></span>
+  <!-- 2026-12-10 — letters mode: the Pair button is gone. This corner kept
+       its place in the top row and now holds only the speech download note. -->
+  <div id="status-corner">
+    <span id="speech-status"></span>
   </div>
   <!-- 2026-07-25 — dev-panel simplified. Edit checkbox retired: editModeActive
        is now derived from "code field non-empty" — entering the curation code
@@ -487,6 +483,6 @@
   <!-- JSP wire table — authored here, copied to the standalones by
        sync_module_tables.sh. Must load before viewer.js. -->
   <script src="/module_wire_tables.js"></script>
-  <script type="module" src="/viewer.js?v=2026-12-10a"></script>
+  <script type="module" src="/viewer.js?v=2026-12-10b"></script>
 </body>
 </html>
