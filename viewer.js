@@ -1292,10 +1292,10 @@ const EDGE_COLOURS = {
 // Edit radio was the only one.
 //
 // AT MODULE SCOPE, DELIBERATELY. The state and these two setters are read by
-// updateSendBtn, which is NOT inside init() — the existing comment on the
+// refreshModuleState, which is NOT inside init() — the existing comment on the
 // bd:force-nodes-mode listener says so in as many words, and that listener
 // exists only to bridge the two scopes. Declaring them in init() would have
-// been a ReferenceError from updateSendBtn and a TDZ error from anything in
+// been a ReferenceError from refreshModuleState and a TDZ error from anything in
 // init() running before the declaration. applyView stays in init(), because it
 // touches cyEl / visualIframe / positionCyEl / loadModuleForNode, and is
 // reached through one event.
@@ -1315,7 +1315,7 @@ function requestViewApply() {
 
 function setModuleLayout(on) {
   const next = !!on;
-  if (next === bdModuleLayout) return;     // updateSendBtn calls this often
+  if (next === bdModuleLayout) return;     // refreshModuleState calls this often
   bdModuleLayout = next;
   requestViewApply();
 }
@@ -2489,7 +2489,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-10d' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-10e' };
 
 let bdViewTitleText = '';
 
@@ -7693,8 +7693,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
     headLabel.textContent = label !== undefined
       ? label
       : kind === 'local'  ? ('Local (' + serial + ')')
-      : kind === 'system' ? 'Helper'
-      :                     'Remote';
+      :                     'Helper';     // 'system', the only other kind since 2026-12-10
     head.appendChild(headLabel);
 
     const body = kind === 'local'
@@ -7741,9 +7740,9 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
 
     // Local cards drive the Send button's enable state (communications.md §6.1).
     if (kind === 'local') {
-      body.addEventListener('input', updateSendBtn);
+      body.addEventListener('input', refreshModuleState);
     }
-    updateSendBtn();
+    refreshModuleState();
     refreshCardOpacities();
 
     return card;
@@ -7783,7 +7782,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
     }
     card.text = content;
     // Programmatic value assignment doesn't fire 'input' — re-evaluate Send.
-    updateSendBtn();
+    refreshModuleState();
   }
 
   function scrollTextareaToInsertPoint(textarea, insertAt) {
@@ -7847,7 +7846,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
       card.text = card.body.textContent;
     }
     // Programmatic value assignment doesn't fire 'input' — re-evaluate Send.
-    updateSendBtn();
+    refreshModuleState();
   }
 
   function setChatText(content) {
@@ -7928,48 +7927,9 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
     }
   }
 
-  // Per-local-card counter for inbound partner messages
-  // (communications.md §4.1). Frozen at receipt: numbering reflects the
-  // top local at the moment the message arrived, not whatever the top
-  // local is now.
-  const receivedCountByN = new Map();
 
-  // Inbound partner card (server-relayed). Teal, non-editable. Head label
-  // "Remote (N.M)" — N is the top-local serial at the moment of receipt,
-  // M is the per-N counter, so e.g. Remote (2.1) reads as "1st remote
-  // message that arrived while Local (2) was on top". Preserves the
-  // compose-card association that plain linear numbering lost.
-  // Newest on top — createCard's prepend puts it at the absolute top.
-  // Partner label: 'Remote (N.M)' when a Local exists (N=top local serial,
-  // M=count of Remotes arrived during Local N's compose window); plain
-  // 'Remote' before any Local exists. Under the new no-auto-Local model,
-  // a paired user who never composes will just see 'Remote' cards.
-  function prependPartnerCard(text) {
-    speak(text);
-    const top = topLocalCard();
-    let label;
-    if (top) {
-      const parentN = top.serial;
-      const m = (receivedCountByN.get(parentN) || 0) + 1;
-      receivedCountByN.set(parentN, m);
-      label = 'Remote (' + parentN + '.' + m + ')';
-    } else {
-      label = 'Remote';
-    }
-    const rcv = createCard({ kind: 'received', label });
-    if (!rcv) return;
-    if (rcv.body) {
-      rcv.body.textContent = text;
-      rcv.text = text;
-    }
-  }
 
-  // ── Send / ack plumbing (communications.md §6) ────────────────────────────
-  const pendingSends = new Map(); // sendId → card object
-  let nextSendId = 1;
-  let sendBtnEl = null;
 
-  function setSendBtn(el) { sendBtnEl = el; updateSendBtn(); }
 
   // Make a re-arrival at a node BD is ALREADY on behave like a first arrival.
   //
@@ -7984,13 +7944,13 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
   //                        left the user on a graph with no player.
   //
   // Both are correct for what they guard — a finger tapping the same node
-  // twice, and repeated updateSendBtn calls dragging someone back into Player
+  // twice, and repeated refreshModuleState calls dragging someone back into Player
   // after they chose Nodes. Both are wrong for an EXPLICIT request to show a
   // node: the way-back button, or a tap on a module node while out of Player.
   //
   // Cleared HERE, at the moment of the request, and NOT when Player is left.
   // Clearing on exit was the first thing I tried and it is a trap: with
-  // readingState still naming the node, the very next updateSendBtn would see
+  // readingState still naming the node, the very next refreshModuleState would see
   // a fresh landing and auto-engage Player again, dragging the user straight
   // back in — the exact thing the guard exists to prevent.
   function armFreshOpen(node) {
@@ -8007,10 +7967,12 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
   // Key off the module NODE instead, and track the top-card path separately.
   let lastAutoPlayerNodeId = null;   // node we last auto-switched for
   let prevCardHasModule    = false;  // top-card path only (pasted script)
-  function updateSendBtn() {
+  // 2026-12-10 — was updateSendBtn. The Send button went with pairing; what
+  // remains keeps the Player radio, View and the module/text body classes in
+  // step with the top card and the node being read.
+  function refreshModuleState() {
     const top = topLocalCard();
     const text = top && top.body ? top.body.value : '';
-    if (sendBtnEl) sendBtnEl.disabled = !pairingState.active || !text.trim();
 
     // Player radio visibility. Two paths:
     //  1. Legacy: user pasted / typed a module script into the top local
@@ -8083,7 +8045,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
       //     play — the original false→true edge, kept for that path only.
       // Manual Nodes selection is still respected: while the reading node is
       // unchanged its id already equals lastAutoPlayerNodeId, so the repeated
-      // updateSendBtn calls can't drag the user back into Player.
+      // refreshModuleState calls can't drag the user back into Player.
       const landedOnModuleNode = nodeHasModule && moduleNodeId !== lastAutoPlayerNodeId;
       // ── A COLLAGE IN THE CARD DOES NOT RAISE THE MODULE LAYOUT ────────
       // (2026-10-11, plan §8.3.) A collage has no page preview in v2 — it is
@@ -8194,44 +8156,8 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
     }
   }
 
-  // Click-time send: read the *current* textarea value (card.text isn't synced
-  // on direct user typing). Returns true if the WS frame went out.
-  function sendTopLocalCard() {
-    const top = topLocalCard();
-    if (!top || !top.body) return false;
-    const text = top.body.value;
-    if (!text.trim()) return false;
-    const wsNow = wsRef.current;
-    if (!wsNow || !wsNow.connected) return false;
-    const sendId = 'send_' + (nextSendId++);
-    pendingSends.set(sendId, top);
-    wsNow.emit('msg', { type: 'buddy_card', sendId, text });
-    return true;
-  }
 
-  function fmtDeliveredAt(iso) {
-    const d = new Date(iso);
-    const pad = n => String(n).padStart(2, '0');
-    return 'delivered ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
-  }
 
-  // Stamp the matching card on `buddy_card_ack`. Overwrites any prior stamp
-  // so a re-sent card shows only the most recent delivery time (§6.5).
-  function handleBuddyCardAck(msg) {
-    const card = pendingSends.get(msg.sendId);
-    if (!card) return;
-    pendingSends.delete(msg.sendId);
-    if (!card.el) return;
-    const head = card.el.querySelector('.card-head');
-    if (!head) return;
-    let stamp = head.querySelector('.card-delivered');
-    if (!stamp) {
-      stamp = document.createElement('span');
-      stamp.className = 'card-delivered';
-      head.appendChild(stamp);
-    }
-    stamp.textContent = fmtDeliveredAt(msg.deliveredAt);
-  }
 
   function positionTooltip(x, y) {
     const pad = 14;
@@ -10210,7 +10136,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
   }
 
 
-  return { refitBars, reassertMarks, handleClusterRelMsg, handleClusterCloned, createCard, setChatText, prependSystemCard, prependPartnerCard, handleChatReady, setSendBtn, updateSendBtn, sendTopLocalCard, handleBuddyCardAck, topLocalCard, getActiveNodeId: () => activeNodeId, getLastReadNodeId: () => lastReadNodeId, enterNode, jumpToNode, addYouChip, toggleMediaBar, addSessionTrack, saveYouBreadcrumbs, restoreYouBreadcrumbs, refreshCardOpacities, devStatus, openNodeAsTap };
+  return { refitBars, reassertMarks, handleClusterRelMsg, handleClusterCloned, createCard, setChatText, prependSystemCard, handleChatReady, refreshModuleState, topLocalCard, getActiveNodeId: () => activeNodeId, getLastReadNodeId: () => lastReadNodeId, enterNode, jumpToNode, addYouChip, toggleMediaBar, addSessionTrack, saveYouBreadcrumbs, restoreYouBreadcrumbs, refreshCardOpacities, devStatus, openNodeAsTap };
 
 }
 
@@ -11891,7 +11817,7 @@ async function init() {
   // The card is now rewritten from the NODE whenever the mode changes.
   let refreshingCards = false;
   function refreshCardsForViewMode() {
-    // setCardText calls updateSendBtn, which can reach setModuleLayout and come
+    // setCardText calls refreshModuleState, which can reach setModuleLayout and come
     // back here. It settles after one pass, but a guard is cheaper than relying
     // on that.
     if (refreshingCards) return;
@@ -13167,7 +13093,7 @@ async function init() {
   })();
 
   const { addBadge }      = setupNrBadges(cy);
-  const { refitBars, reassertMarks, handleClusterRelMsg, handleClusterCloned, createCard, setChatText, prependSystemCard, prependPartnerCard, handleChatReady, setSendBtn, updateSendBtn, sendTopLocalCard, handleBuddyCardAck, topLocalCard, getActiveNodeId, getLastReadNodeId, enterNode, jumpToNode, addYouChip, toggleMediaBar, addSessionTrack, saveYouBreadcrumbs, restoreYouBreadcrumbs, refreshCardOpacities, devStatus, openNodeAsTap } = setupInteractions(cy, wsRef, addBadge, youCy, pairingState);
+  const { refitBars, reassertMarks, handleClusterRelMsg, handleClusterCloned, createCard, setChatText, prependSystemCard, handleChatReady, refreshModuleState, topLocalCard, getActiveNodeId, getLastReadNodeId, enterNode, jumpToNode, addYouChip, toggleMediaBar, addSessionTrack, saveYouBreadcrumbs, restoreYouBreadcrumbs, refreshCardOpacities, devStatus, openNodeAsTap } = setupInteractions(cy, wsRef, addBadge, youCy, pairingState);
 
   // 2026-08-25 — live resize. #cy had NO resize handler: only the two
   // breadcrumb bars and the media player listened, so the graph kept its old
@@ -13345,15 +13271,9 @@ async function init() {
   window.addEventListener('pagehide',      () => { try { saveYouBreadcrumbs(); } catch (_) {} });
   window.addEventListener('beforeunload',  () => { try { saveYouBreadcrumbs(); } catch (_) {} });
 
-  // Bind Send button — must run AFTER setupInteractions destructure because
-  // setSendBtn is an immediate call (not deferred into a closure like newCard's
-  // createCard reference). Hoisting only saves function declarations, not
-  // const bindings from object destructuring.
-  const sendBtn = document.getElementById('chat-send-btn');
-  if (sendBtn) {
-    setSendBtn(sendBtn);
-    sendBtn.addEventListener('click', () => { sendTopLocalCard(); });
-  }
+  // First module-state pass at boot (this used to happen when the Send button
+  // was bound; the button went with pairing on 2026-12-10).
+  refreshModuleState();
 
   // 2026-07-15 — supplementary listeners: any graph-navigation action
   // (Back button, or tap on the Root breadcrumb chip) should also drop the
@@ -16762,17 +16682,7 @@ async function init() {
       }
       return;
     }
-    if (msg.type === 'buddy_card') {
-      // communications.md §1 — one inbound path, one rendering rule.
-      if (typeof msg.text !== 'string') return;
-      if (msg.channel === 'system') {
-        prependSystemCard(msg.text);
-      } else if (msg.channel === 'partner') {
-        prependPartnerCard(msg.text);
-      }
-    } else if (msg.type === 'buddy_card_ack') {
-      handleBuddyCardAck(msg);
-    } else if (msg.type === 'chat_ready') {
+    if (msg.type === 'chat_ready') {
       handleChatReady();
     } else if (msg.type === 'av_return') {
       // The viewer's way-back button. BD decides the destination — the node it
@@ -16892,14 +16802,14 @@ async function init() {
   //     Copy Down press — that gate is independent)
   chatPanel.classList.add('active');
   // Enable the Nodes radio unconditionally; Player is gated by
-  // updateSendBtn on top-card content (2026-07-17) — starts hidden
+  // refreshModuleState on top-card content (2026-07-17) — starts hidden
   // + disabled in the HTML, becomes visible only when a %%bd_module
   // directive appears in the top card.
   const browseRadioBoot = document.querySelector('#view-mode-toggle input[value="browse"]');
   if (browseRadioBoot) browseRadioBoot.disabled = false;
-  // Listen for the bd:force-nodes-mode event that updateSendBtn
+  // Listen for the bd:force-nodes-mode event that refreshModuleState
   // dispatches when the top card loses its module while Player is
-  // active — setViewMode is in this scope, updateSendBtn isn't.
+  // active — setViewMode is in this scope, refreshModuleState isn't.
   // 2026-09-29 — clears the LAYOUT and keeps the mode. It used to force the
   // whole way back to Nodes, which now would also throw away Create.
   document.addEventListener('bd:force-nodes-mode', () => setModuleLayout(false));

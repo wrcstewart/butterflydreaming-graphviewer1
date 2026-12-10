@@ -6,6 +6,35 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-10 — letters mode, step 3: cards between partners
+
+What went:
+- **Sending a card to a partner:** the Send button `#chat-send-btn`,
+  `sendTopLocalCard`, and the delivery acknowledgements with their "delivered"
+  stamp.
+- **Receiving one:** the `buddy_card` handler, `prependPartnerCard`, and the
+  `'received'` card kind with its "Remote (N.M)" labels.
+
+Every card the server sent through `buddy_card` was a pairing message, so the
+whole inbound path went. `prependSystemCard` stays, because the client's own
+notices use it.
+
+**The card stack itself is unchanged:** reading, New, ↓ and ↑, Copy Link, Sv,
+collage and module scripts.
+
+`updateSendBtn` is now `refreshModuleState`. Only its Send line was pairing;
+the rest keeps Player, View and the module and text classes in step. Its boot
+call, which used to happen when Send was bound, stays.
+
+Checked headless against the live site:
+- the same browse, with the same cards (11);
+- New adds Local (1) on top;
+- a module node (bd_V_Kolam_001) sets the module state.
+
+All identical, with no errors.
+
+---
+
 ## 2026-12-10 — letters mode, step 2b: where the partner is (Blue Node, Common, route view)
 
 What went:
