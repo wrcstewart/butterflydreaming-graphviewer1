@@ -1548,13 +1548,9 @@ const relayLog = (line) => console.log('[BD] ' + line);
 
 // --- A43 chat-channel helpers ---
 
-// Helper text constants (HOW_TO_TEXT, NAV_HINT_TEXT, NO_PARTNER_WAITING_TEXT,
-// PAIRED_TEXT) retired 2026-07-16. Helper message text now lives in
-// Memgraph as :HelperMessage nodes, loaded by loadHelpers() at boot
-// into `helpersByName`. Send sites use sendHelperByName(userId, key)
-// where key is the helper's stable `name` property. Source of truth:
-// helper_messages.md at repo root; edit wording there, run
-// `node bd_tool.js sync-helpers helper_messages.md`, restart server.
+// Helper messages (:HelperMessage nodes, helper_messages.md, sendHelperByName)
+// are all gone: none was shown after 2026-07-25, and the last two were
+// deleted 2026-12-10 (letters mode). See tag dyad-final for the old code.
 
 
 

@@ -6,6 +6,14 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-10 — helper messages deleted
+
+- The last two helpers (`helper-how-to`, `helper-nav-hint`) and their
+  `HelperHub` are deleted from the database (backup first). Nothing had
+  shown them since the start-up sequence was retired on 2026-07-25.
+- `helper_messages.md` is deleted; DOCS_INDEX, BD_SYSTEM_OVERVIEW and the
+  server comment say so. `bd_tool.js sync-helpers` is left in place, unused.
+
 ## 2026-12-10 — letters mode, switchover: database and rename (steps 6, 8, 9)
 
 - **Backup first**, then the three pairing helpers (`helper-no-partner-waiting`,

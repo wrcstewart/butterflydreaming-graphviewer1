@@ -55,7 +55,7 @@ Three constraints shape everything:
 | `Family` | 46 | a grouping of clusters |
 | `SubFamily` | 40 | a grouping within a family |
 | `Entry` | 3 | an entry point to a work or module |
-| `HelperMessage` | 5 | UI guidance stored as data, not code |
+| `HelperMessage` | 0 (deleted 2026-12-10) | UI guidance stored as data, not code |
 | `HelperHub` | 1 | parent of the helper messages |
 | `Root` | 1 | the single origin node |
 | *(unlabelled)* | **84** | **debris — see §2.5** |
@@ -74,7 +74,7 @@ of the forthcoming discussion.
 | `PART_OF` | 188 | TextNode → TextNode | none |
 | `CONTAINS_SECTION` | 10 | TextNode → TextNode | none |
 | `GATEWAY_LINK` | 9 | TextNode → Entry | layout hints |
-| `CONTAINS_HELPER` | 5 | HelperHub → HelperMessage | none |
+| `CONTAINS_HELPER` | 0 (deleted 2026-12-10) | HelperHub → HelperMessage | none |
 | `CONTAINS` | 2 | — | none |
 
 Two distinctions matter:
