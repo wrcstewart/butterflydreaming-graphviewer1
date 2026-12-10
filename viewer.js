@@ -1140,8 +1140,7 @@ function showCopyScopeNotice(opts) {
       ? 'Your stepper settings live only in this browser. '
       : 'Your edits live only in this browser. ') +
       (inView ? 'To keep them, press Back and copy the script from the card.'
-              : 'To keep them, copy the script from the card itself.') +
-      ' Planned: readers working in a pair will be able to save new work as a node of its own.';
+              : 'To keep them, copy the script from the card itself.');
 
     const ok = document.createElement('button');
     ok.type = 'button';
@@ -2489,7 +2488,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-10g' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-10h' };
 
 let bdViewTitleText = '';
 

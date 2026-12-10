@@ -6,6 +6,26 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-10 — letters mode, step 7: leftover text
+
+- **Copy Link's scope notice** loses "Planned: readers working in a pair will
+  be able to save new work as a node of its own."
+- **Stale comments in `index.html`** that described the paired `{?}` use and
+  the retired Explore button are corrected.
+
+A sweep of strings a reader can see (`textContent`, titles, placeholders,
+system cards) found no other pairing, partner or chat wording in the code.
+The pairing CSS went in steps 1–3.
+
+Still to come, at switchover, because they change the shared database:
+- **step 6:** delete the three pairing helper messages and trim
+  `helper-how-to`, in `helper_messages.md` and the database together;
+- **step 8:** rename Conversations to Paths;
+- **regenerate `nav_nodes_text.md`** after both, and after the author's Sv
+  edits.
+
+---
+
 ## 2026-12-10 — letters mode, step 5: no presence signal
 
 **The "N connected" count is gone.** That covers `broadcastUserCount`, the

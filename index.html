@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ButterflyDreaming — Graph Viewer</title>
-  <link rel="stylesheet" href="/style.css?v=2026-12-10g">
+  <link rel="stylesheet" href="/style.css?v=2026-12-10h">
 </head>
 <body>
   <!-- Small-viewport landscape overlay. Displayed via CSS media query on
@@ -50,21 +50,10 @@
          the top Local card. Em-dashes inside ins-wraps survive as
          permanent literary asides. Edit-mode-gated same as Mic. -->
     <!-- 2026-08-16 — {?} wrap button. Select text in the top Local card,
-         press to wrap the selection in {?…} tentative markers. Sent
-         verbatim to the paired remote via Send; receiver hits {?✓} to
-         accept. Also usable as a self-marker for "still reviewing this". -->
+         press to wrap the selection in {?…} tentative markers, a marker for
+         "still reviewing this"; {?✓} strips them. -->
     <button id="sr-wrap-btn"   type="button" disabled title="Wrap the selected text in {?…} to mark it tentative — works in any editable card, Current or History">{?}</button>
     <button id="sr-accept-btn" type="button" title="Strip {?…} tentative markers from the top card (em-dashes inside insertions survive as asides)">{?✓}</button>
-    <!-- 2026-08-24 — Explore sessions (editing_spec.md). Enabled only in the
-         Snap: both users on the same node. Label states are Explore ->
-         Cancel (offer out) -> Leave (session live); the label always says
-         what a press DOES, never the state, matching the pairing button's
-         Join/Leave. Colour is a second channel, never the only one. -->
-    <!-- 2026-08-28 — the Explore button is RETIRED with its offer/accept protocol.
-         A GN is minted by a deliberate arrival at your partner's position, so there
-         is nothing left for a negotiation to settle. A consent step is still wanted
-         for SAVING later: see editing_spec.md §7, which keeps the exploratory and
-         the write vocabularies deliberately apart. -->
     <!-- 2026-07-25: sole entry point to create a Local card (no auto-Local
          at boot). Label reads "New / Edit" — press creates a Local at top
          and focuses it for editing. -->
@@ -466,6 +455,6 @@
   <!-- JSP wire table — authored here, copied to the standalones by
        sync_module_tables.sh. Must load before viewer.js. -->
   <script src="/module_wire_tables.js"></script>
-  <script type="module" src="/viewer.js?v=2026-12-10g"></script>
+  <script type="module" src="/viewer.js?v=2026-12-10h"></script>
 </body>
 </html>
