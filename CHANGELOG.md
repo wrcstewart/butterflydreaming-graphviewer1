@@ -6,6 +6,38 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-10 — letters mode, step 4: the server's pairing, and the handshake renamed
+
+What went from `server.js`:
+- **Pairing state and matching:** `waitingUser`, `pairedWith` and `inChat`;
+  the `ready_to_pair`, `unpair`, `leave_chat`, `breadcrumb`, `gn_mark` and
+  `buddy_card` handlers.
+- **The pair code:** `PAIR_CODE` and `pairCodeOk`. If `config.js` still holds
+  one, it is no longer read.
+- **The disconnect grace period** that held a pair open across a reconnect:
+  `GRACE_MS` and the purge timers.
+- **The helper and system-card senders** (`sendHelperByName`, `loadHelpers`,
+  `sendSystemCard`). Every message they sent was a pairing message. The helper
+  messages stay in the database and in `bd_tool.js`.
+- **`purgeStaleUsers`.** No `:User` node has existed since July.
+- **The `bd_device_id` cookie and its parser.** They existed only to stop
+  self-pairing on one device. **BD now sets no cookie at all.**
+
+**The start-up handshake** is renamed on both sides: `enter_chat` /
+`chat_ready` becomes `reader_ready` / `reading_ready`, and the client's
+`handleChatReady` becomes `handleReadingReady`. It still opens Root's
+reading. The client's always-false `pairingState` is gone too.
+
+Checked on the test copy (port 8081):
+- **Two raw clients side by side:** the old pairing messages now do nothing.
+  The second client received only the "connected" count, which step 5
+  removes. A module token is still issued, so the device relay works.
+- **Headless browser against the live site:** Root's reading at boot, the
+  browse, rings, cards, New and a module node are all identical, with no
+  errors.
+
+---
+
 ## 2026-12-10 — letters mode, step 3: cards between partners
 
 What went:

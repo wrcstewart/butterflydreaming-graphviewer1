@@ -2489,7 +2489,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-10e' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-10f' };
 
 let bdViewTitleText = '';
 
@@ -2529,7 +2529,7 @@ async function enableSpeechFromIntro() {
 
 // 2026-09-05 — has the user actually interacted yet?
 //
-// Root's card is primed at BOOT by handleChatReady, long before any gesture. It
+// Root's card is primed at BOOT by handleReadingReady, long before any gesture. It
 // used to be spoken too, and every play() was rejected with NotAllowedError —
 // whereupon the catch moved to the next utterance and burned through the whole
 // queue failing. Two visible consequences: nothing spoke when Root was then
@@ -6361,7 +6361,7 @@ function showSessionExpired(message) {
   overlay.classList.add('active');
 }
 
-function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
+function setupInteractions(cy, wsRef, addBadge, youCy) {
   // --- Module Session Token (MST) — 2026-09-14 ------------------------------
   //
   // A module may be hosted anywhere, so it cannot read BD's localStorage and
@@ -7907,7 +7907,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
   // creates a Local themselves via New/Edit when they want to compose. Still
   // kick off Root's chunk-0 as the pre-tap onboarding card so the first
   // tap gesture is teachable without any Local present.
-  function handleChatReady() {
+  function handleReadingReady() {
     if (!readingState) primeRootReading();
   }
 
@@ -10136,7 +10136,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy, pairingState) {
   }
 
 
-  return { refitBars, reassertMarks, handleClusterRelMsg, handleClusterCloned, createCard, setChatText, prependSystemCard, handleChatReady, refreshModuleState, topLocalCard, getActiveNodeId: () => activeNodeId, getLastReadNodeId: () => lastReadNodeId, enterNode, jumpToNode, addYouChip, toggleMediaBar, addSessionTrack, saveYouBreadcrumbs, restoreYouBreadcrumbs, refreshCardOpacities, devStatus, openNodeAsTap };
+  return { refitBars, reassertMarks, handleClusterRelMsg, handleClusterCloned, createCard, setChatText, prependSystemCard, handleReadingReady, refreshModuleState, topLocalCard, getActiveNodeId: () => activeNodeId, getLastReadNodeId: () => lastReadNodeId, enterNode, jumpToNode, addYouChip, toggleMediaBar, addSessionTrack, saveYouBreadcrumbs, restoreYouBreadcrumbs, refreshCardOpacities, devStatus, openNodeAsTap };
 
 }
 
@@ -10803,7 +10803,6 @@ async function init() {
   // but harmless and gives a clean reset point if the bars are ever rebuilt.
   youCy.resize();   youCy.fit();
 
-  const pairingState = { active: false, waiting: false };
 
   const chatPanel = document.getElementById('chat-panel');
   const cyEl      = document.getElementById('cy');
@@ -13093,7 +13092,7 @@ async function init() {
   })();
 
   const { addBadge }      = setupNrBadges(cy);
-  const { refitBars, reassertMarks, handleClusterRelMsg, handleClusterCloned, createCard, setChatText, prependSystemCard, handleChatReady, refreshModuleState, topLocalCard, getActiveNodeId, getLastReadNodeId, enterNode, jumpToNode, addYouChip, toggleMediaBar, addSessionTrack, saveYouBreadcrumbs, restoreYouBreadcrumbs, refreshCardOpacities, devStatus, openNodeAsTap } = setupInteractions(cy, wsRef, addBadge, youCy, pairingState);
+  const { refitBars, reassertMarks, handleClusterRelMsg, handleClusterCloned, createCard, setChatText, prependSystemCard, handleReadingReady, refreshModuleState, topLocalCard, getActiveNodeId, getLastReadNodeId, enterNode, jumpToNode, addYouChip, toggleMediaBar, addSessionTrack, saveYouBreadcrumbs, restoreYouBreadcrumbs, refreshCardOpacities, devStatus, openNodeAsTap } = setupInteractions(cy, wsRef, addBadge, youCy);
 
   // 2026-08-25 — live resize. #cy had NO resize handler: only the two
   // breadcrumb bars and the media player listened, so the graph kept its old
@@ -16682,8 +16681,8 @@ async function init() {
       }
       return;
     }
-    if (msg.type === 'chat_ready') {
-      handleChatReady();
+    if (msg.type === 'reading_ready') {
+      handleReadingReady();
     } else if (msg.type === 'av_return') {
       // The viewer's way-back button. BD decides the destination — the node it
       // believes the viewer is on — so the viewer cannot steer navigation.
@@ -16831,7 +16830,7 @@ async function init() {
     console.log('[auto] the retired tick box came back unchecked from a ' +
                 'restored form state — forced on');
   }
-  ws.emit('msg', { type: 'enter_chat' });
+  ws.emit('msg', { type: 'reader_ready' });
   requestAnimationFrame(() => {
     positionCyEl();
     // 2026-08-14 v3 — authoritative post-boot re-fit for the initial-root
@@ -17259,12 +17258,12 @@ async function init() {
     //    Join button after arriving.
 
     // 5. Force the visible N=1 local card into existence NOW — normally
-    //    handleChatReady is deferred until the server's chat_ready message,
+    //    handleReadingReady is deferred until the server's chat_ready message,
     //    but that's async and setChatText below would otherwise have no
     //    visible card to land in. Calling it here is idempotent — when
     //    the server's chat_ready later arrives, the same handler no-ops
     //    because top is already visible.
-    if (typeof handleChatReady === 'function') handleChatReady();
+    if (typeof handleReadingReady === 'function') handleReadingReady();
 
     // 5a. (module-only) Preserve the original DB script on N=1 and
     //     create a fresh N=2 above it for the incoming payload script.

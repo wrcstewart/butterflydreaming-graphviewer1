@@ -16,37 +16,15 @@ console.log('[BD] Media files:', mediaFiles);
 
 // Load curation code from gitignored config — absent = curation disabled, app still works.
 let CURATION_CODE = null;
-// 2026-09-08 — pairing has its OWN code, separate from curation.
-//
-// They protect different things and are handed out to different people: the
-// curation code carries write access to the corpus, the pairing code only lets
-// two readers browse together. Giving a visitor the pairing code must not hand
-// them the ability to edit, so it cannot be the same string.
-//
-// The curation code is accepted for pairing as well, since a curator already
-// holds strictly more authority and should not have to carry two codes.
-let PAIR_CODE = null;
+// (2026-12-10 — the separate PAIR_CODE went with pairing; config.js may still
+// hold one, and it is simply not read.)
 try {
   const cfg = require('./config');
   CURATION_CODE = cfg.CURATION_CODE || null;
-  PAIR_CODE     = cfg.PAIR_CODE     || null;
-} catch { /* no config — curation and pair gating both disabled */ }
+} catch { /* no config — curation disabled */ }
 
-// Constant-time against EITHER code. Length is compared first because
-// timingSafeEqual throws on a mismatch rather than returning false.
-function pairCodeOk(code) {
-  if (!PAIR_CODE && !CURATION_CODE) return true;      // nothing configured: no gate
-  if (typeof code !== 'string' || !code) return false;
-  const buf = Buffer.from(code);
-  for (const want of [PAIR_CODE, CURATION_CODE]) {
-    if (!want || want.length !== code.length) continue;
-    if (crypto.timingSafeEqual(buf, Buffer.from(want))) return true;
-  }
-  return false;
-}
 
-// The CURATION code specifically — write access to the corpus. Separate from
-// pairCodeOk, which accepts EITHER code and only grants browsing together.
+// The CURATION code — write access to the corpus.
 //
 // 2026-09-15 — made a function because it was not one. The check lived inline
 // at each call site, and so did the decision to perform it at all: write_hints
@@ -78,25 +56,6 @@ const nowMs = () => Date.now();
 
 const app = express();
 app.use(express.json());
-
-// MM3 (2026-07-12) — per-browser cookie for the cross-tab kick.
-// Only issued on top-level HTML entry requests ( / and /index.html ) to
-// avoid race-condition duplicate Set-Cookies from parallel asset requests.
-// Value is a random UUID; lifetime 7 days (long enough to survive a
-// weekend browser restart, short enough not to feel like tracking).
-app.use((req, res, next) => {
-  if (req.path === '/' || req.path === '/index.html') {
-    const cookie = req.headers.cookie || '';
-    if (!/(?:^|;\s*)bd_device_id=/.test(cookie)) {
-      const id = crypto.randomUUID();
-      res.setHeader(
-        'Set-Cookie',
-        `bd_device_id=${id}; Path=/; SameSite=Lax; Max-Age=${60 * 60 * 24 * 7}`
-      );
-    }
-  }
-  next();
-});
 
 // HTML must never be cached — otherwise the browser keeps requesting old
 // ?v= numbers and never picks up new CSS/JS. CSS/JS themselves are cache-
@@ -1454,9 +1413,7 @@ async function pingMemgraph() {
   }
 }
 pingMemgraph()
-  .then(() => console.log('[BD] Memgraph connection warmed up'))
-  .then(() => purgeStaleUsers())
-  .then(() => loadHelpers());
+  .then(() => console.log('[BD] Memgraph connection warmed up'));
 setInterval(pingMemgraph, 5 * 60 * 1000);
 
 
@@ -1501,7 +1458,8 @@ const io = new SocketIOServer(server, {
   }
 });
 
-// --- Pairing state ---
+// --- Sessions: one entry per connected browser (the relay, the idle reaper and
+// the corpus broadcasts use it) ---
 
 const sessions    = new Map();  // userId → socket (Socket.IO Socket)
 
@@ -1534,33 +1492,13 @@ setInterval(() => {
     }
   }
 }, IDLE_REAP_EVERY);
-let   waitingUser = null;        // { userId, socket } | null
-const pairedWith  = new Map();  // userId → buddyUserId
-const inChat      = new Map();  // userId → boolean (true ⇒ chat panel open)
 // 2026-07-23 boot-helper sequencing → RETIRED 2026-07-25 as part of the
 // chunked-UX consolidation. Root's own text (%%bd_chunk directives) now
 // handles onboarding directly. Helpers are still loaded from Memgraph
 // and sendable via sendHelperByName (used for pairing status messages
 // etc.); only the "sequential onboarding queue" layer is gone.
 
-// 2026-07-16 — helper messages loaded from Memgraph at boot instead
-// of the retired HOW_TO_TEXT / NAV_HINT_TEXT / NO_PARTNER_WAITING_TEXT /
-// PAIRED_TEXT string constants. Populated by loadHelpers() below and
-// consulted by sendHelperByName(). Wording changes now flow through
-// helper_messages.md → `node bd_tool.js sync-helpers` → DB, then a
-// server restart re-loads the cache. Add a runtime reload hook if
-// wording iteration ever gets tight enough to need it.
-const helpersByName = new Map();  // name → { name, title, trigger, text }
 
-// Post-Socket.IO migration (2026-07-13). Grace-period purge timers:
-// on disconnect we remove the user from `sessions` immediately (so
-// user_count is accurate) BUT we defer pair/state teardown by 65 s.
-// If the client reconnects within that window (Socket.IO's
-// connectionStateRecovery), the new connection handler cancels the
-// pending purge and refreshes the sessions entry — buddy never sees a
-// buddy_disconnected. If no reconnect, the timer fires and we tear
-// down the pair, notify the buddy, and clean up.
-const pendingPurges = new Map();  // userId → timer handle
 
 // --- Module Session Tokens (MST) — 2026-09-14 -----------------------------
 //
@@ -1607,12 +1545,6 @@ const relayLog = (line) => console.log('[BD] ' + line);
 // pair-time check preserves the paired session and only refuses at the
 // specific gaming moment (same-device self-pair).
 
-function sendToBuddy(userId, msg) {
-  const buddyId = pairedWith.get(userId);
-  if (!buddyId) return;
-  const buddy = sessions.get(buddyId);
-  if (buddy && buddy.connected) buddy.emit('msg', msg);
-}
 
 // --- A43 chat-channel helpers ---
 
@@ -1624,95 +1556,11 @@ function sendToBuddy(userId, msg) {
 // helper_messages.md at repo root; edit wording there, run
 // `node bd_tool.js sync-helpers helper_messages.md`, restart server.
 
-// Channel "open" requires both users paired AND both currently in chat mode.
-function channelOpen(userId) {
-  const buddyId = pairedWith.get(userId);
-  if (!buddyId) return false;
-  return inChat.get(userId) === true && inChat.get(buddyId) === true;
-}
 
-function sendSystemCard(userId, text) {
-  const socket = sessions.get(userId);
-  if (socket && socket.connected) {
-    socket.emit('msg', { type: 'buddy_card', channel: 'system', text });
-  }
-}
 
-// 2026-07-16 — read helper text from Memgraph rather than a hard-
-// coded constant. helpersByName is populated by loadHelpers() at boot;
-// if the requested helper is missing (e.g. name mistyped in a swap, or
-// helper_messages.md not yet synced) we log a loud warning and skip
-// the send so the flow still progresses. In practice this should be
-// caught in dev on server startup by the "[BD] Loaded N helper
-// messages" log line — sanity-check that N matches what the .md
-// declares.
-function sendHelperByName(userId, name) {
-  const h = helpersByName.get(name);
-  if (!h) {
-    console.error(`[BD] sendHelperByName: no such helper "${name}" in helpersByName (loaded ${helpersByName.size})`);
-    return;
-  }
-  sendSystemCard(userId, h.text);
-}
 
-// Load all HelperMessage nodes into the in-memory cache. Called at
-// boot after Memgraph is warmed up. Idempotent — replaces the whole
-// cache each call, so a future reload endpoint (if we add one) can
-// just re-invoke this without any teardown.
-// 2026-07-16 — one-off startup cleanup for any :User nodes lingering
-// in Memgraph. These predate today's retirement of DB-backed User
-// tracking (~42 had accumulated over server restarts + purge timers
-// that died with their process). Post-retirement no :User node is
-// ever created, so this runs each boot as a no-op maintenance step —
-// cheap and defensive. Uses label + DETACH DELETE only; no reliance
-// on the Memgraph id() function which has caused node/edge id
-// confusion in the past.
-async function purgeStaleUsers() {
-  const s = driver.session({ database: 'memgraph' });
-  try {
-    const r = await s.run('MATCH (u:User) DETACH DELETE u RETURN count(u) AS deleted');
-    const deleted = r.records[0]?.get('deleted') ?? 0;
-    const n = typeof deleted === 'number' ? deleted : Number(deleted);
-    if (n > 0) console.log(`[BD] Purged ${n} stale :User node(s) from Memgraph`);
-  } catch (err) {
-    console.error('[BD] purgeStaleUsers failed:', err.message);
-  } finally {
-    await s.close();
-  }
-}
 
-async function loadHelpers() {
-  const s = driver.session({ database: 'memgraph' });
-  try {
-    const r = await s.run(
-      `MATCH (:HelperHub {name: 'Helper Messages'})-[:CONTAINS_HELPER]->(h:HelperMessage)
-       RETURN h.name AS name, h.title AS title, h.trigger AS trigger, h.text AS text`
-    );
-    helpersByName.clear();
-    for (const rec of r.records) {
-      const name = rec.get('name');
-      helpersByName.set(name, {
-        name,
-        title:   rec.get('title'),
-        trigger: rec.get('trigger'),
-        text:    rec.get('text'),
-      });
-    }
-    console.log(`[BD] Loaded ${helpersByName.size} helper messages from DB`);
-  } catch (err) {
-    console.error('[BD] loadHelpers failed:', err.message);
-    // Don't rethrow — server should still start; sendHelperByName will
-    // warn per missing lookup rather than crashing.
-  } finally {
-    await s.close();
-  }
-}
 
-// Current connection-status text for `userId`.
-function statusTextFor(userId) {
-  if (channelOpen(userId)) return "You're chatting — try putting a message above.";
-  return 'Partner not available — please wait.';
-}
 
 function broadcastUserCount() {
   const payload = { type: 'user_count', count: sessions.size };
@@ -1727,76 +1575,8 @@ function broadcastCorpusUpdate(msg) {
   }
 }
 
-// Grace-period purge helpers (Socket.IO migration 2026-07-13).
-//
-// 2026-08-25 — SHORTENED TO 5s FOR DEVELOPMENT. Waiting 65 seconds to see a
-// teardown makes pair and Explore behaviour painful to test.
-//
-// **RESTORE TO 65 BEFORE ANY REAL USE.** The production value is not arbitrary:
-// Socket.IO's connectionStateRecovery window is 60s, and the extra 5 is the
-// margin that lets a reconnect land inside it. At 5s a phone locking its screen
-// or a tab backgrounding for a moment tears the pair down — which is exactly
-// the behaviour the 65 was chosen to prevent.
-//
-// Override without editing code: BD_GRACE_MS=65000 node server.js
-//
-// 10s is the user's chosen development compromise (2026-09-12): long enough
-// that a brief blur does not tear a pair down, short enough that a dev restart
-// does not leave a ghost user occupying the pair slot. It lives here, not in
-// the launch command, so a plain `node server.js` gives the agreed value —
-// previously the 10 existed only as an env var on one running process and
-// silently reverted to 5 on every restart.
-const GRACE_MS = Number(process.env.BD_GRACE_MS) || 10 * 1000;
-if (GRACE_MS < 60 * 1000) {
-  console.log(`[BD] *** GRACE PERIOD ${GRACE_MS / 1000}s — DEVELOPMENT VALUE, restore to 65000 for real use ***`);
-}
-function schedulePurge(userId) {
-  if (!userId) return;
-  cancelPurge(userId);
-  const timer = setTimeout(() => {
-    pendingPurges.delete(userId);
-    executePurge(userId);
-  }, GRACE_MS);
-  pendingPurges.set(userId, timer);
-}
 
-function cancelPurge(userId) {
-  const timer = pendingPurges.get(userId);
-  if (timer) {
-    clearTimeout(timer);
-    pendingPurges.delete(userId);
-  }
-}
 
-async function executePurge(userId) {
-  if (!userId) return;
-  // Recovery race: if a socket is now live under this userId, skip purge.
-  const currentSocket = sessions.get(userId);
-  if (currentSocket && currentSocket.connected) {
-    console.log(`[BD] Purge skipped: ${userId} has a live socket`);
-    return;
-  }
-  console.log(`[BD] Purging user (no recovery): ${userId}`);
-  if (waitingUser?.userId === userId) waitingUser = null;
-  const buddyId = pairedWith.get(userId);
-  if (buddyId) {
-    if (inChat.get(userId) && inChat.get(buddyId)) {
-      sendHelperByName(buddyId, 'helper-partner-disconnected');
-    }
-    pairedWith.delete(userId);
-    pairedWith.delete(buddyId);
-    const buddySocket = sessions.get(buddyId);
-    if (buddySocket && buddySocket.connected) {
-      buddySocket.emit('msg', { type: 'buddy_disconnected' });
-    }
-  }
-  inChat.delete(userId);
-  // 2026-07-16 — no longer any :User node to DETACH DELETE. viewer_id
-  // is now generated in-memory via crypto.randomUUID; the connect
-  // handler doesn't touch the DB. All ephemeral state above (sessions,
-  // pairedWith, inChat) is Maps in this process.
-  console.log(`[BD] User purged: ${userId}`);
-}
 
 // --- Serialisation ---
 // neo4j-driver returns typed objects (Integer, DateTime, Node, Relationship).
@@ -1870,15 +1650,6 @@ io.use((socket, next) => {
 
 io.on('connection', async (socket) => {
   socket.data.lastActiveAt = Date.now();   // activity clock for the idle reaper
-  // Parse the bd_device_id cookie into socket.data.deviceId. Used by the
-  // ready_to_pair handler to refuse same-device self-pair (MM3). Cookie
-  // survives across recovery on socket.data — no need to re-parse.
-  {
-    const cookieHeader = (socket.handshake && socket.handshake.headers && socket.handshake.headers.cookie) || '';
-    const m = cookieHeader.match(/(?:^|;\s*)bd_device_id=([\w-]+)/);
-    if (m) socket.data.deviceId = m[1];
-  }
-
   if (socket.recovered) {
     // Reconnection within the 60 s recovery window. socket.data.userId is
     // preserved across recovery, so we can re-register the socket without
@@ -1887,8 +1658,6 @@ io.on('connection', async (socket) => {
     const userId = socket.data.userId;
     if (userId) {
       sessions.set(userId, socket);
-      if (waitingUser?.userId === userId) waitingUser.socket = socket;
-      cancelPurge(userId);
       broadcastUserCount();
       console.log(`[BD] Recovered: ${userId}`);
     }
@@ -1927,15 +1696,12 @@ io.on('connection', async (socket) => {
     }
     const userId = socket.data.userId;
     if (!userId) return;
-    // Remove from sessions immediately so user_count broadcasts reflect the
-    // true active-connection state right away. Pair teardown is deferred by
-    // schedulePurge — if the client reconnects within 65 s (Socket.IO's
-    // connectionStateRecovery window + safety margin), we cancel the purge
-    // and the pair survives.
+    // Remove from sessions immediately so user_count reflects the true
+    // active-connection state. (2026-12-10 — the grace period that held a
+    // PAIR open across a reconnect went with pairing.)
     if (sessions.get(userId) === socket) sessions.delete(userId);
     broadcastUserCount();
-    schedulePurge(userId);
-    console.log(`[BD] Disconnected: ${userId} (reason: ${reason}) — grace period ${GRACE_MS / 1000} s`);
+    console.log(`[BD] Disconnected: ${userId} (reason: ${reason})`);
   });
 
   socket.on('msg', async (msg) => {
@@ -1990,88 +1756,6 @@ io.on('connection', async (socket) => {
         console.log(`[${t}][client:${uid}][${lvl}] ${msg.line}`);
         return;
       }
-      if (msg.type === 'ready_to_pair') {
-        if (!socket.data.userId) return;
-        console.log(`[BD] ready_to_pair from ${socket.data.userId}  waitingUser=${waitingUser?.userId ?? 'null'}  sessions=${sessions.size}`);
-        // Self-pair guard: if this same user is already sitting in the wait
-        // slot, treat the second ready_to_pair as re-affirming their wait,
-        // not as a pair-up. Prevents "paired with self" when a client
-        // re-sends ready_to_pair after a Chat toggle-off+on cycle that the
-        // server didn't tear down (e.g., because it predates the unpair
-        // handler, or because two ready_to_pair calls raced past a single
-        // unpair).
-        if (waitingUser && waitingUser.userId === socket.data.userId) {
-          socket.emit('msg', { type: 'wait_state' });
-          console.log(`[BD]   → self-pair guard: re-affirm Waiting`);
-          return;
-        }
-        if (waitingUser === null) {
-          // 2026-09-08 — the waiter is gated TOO.
-          //
-          // It used to be exempt, on the reasoning that sitting alone in the
-          // queue is harmless. That held while the arriver gate was the whole
-          // control, but it let an uncoded member of the public occupy the slot
-          // and be paired the moment a code-holder arrived. With no content
-          // screening yet, nobody should reach a pair without the code.
-          //
-          // The dev convenience it protected is gone anyway: the code is
-          // remembered per browser, so the developer already has it entered.
-          if (!pairCodeOk(msg.code)) {
-            socket.emit('msg', { type: 'pair_denied', reason: 'code_required' });
-            console.log(`[BD] Wait denied (no/bad code): ${socket.data.userId}`);
-            return;
-          }
-          waitingUser = { userId: socket.data.userId, socket };
-          socket.emit('msg', { type: 'wait_state' });
-          // 2026-07-16 — helper card explaining the situation. Fires
-          // once each time a user presses Join with nobody else waiting.
-          // Replaces the boot-time Helper (0.2) status card that used to
-          // fire on every arrival regardless of pair intent.
-          sendHelperByName(socket.data.userId, 'helper-no-partner-waiting');
-          console.log(`[BD] Waiting: ${socket.data.userId}`);
-        } else {
-          // MM3 revised (2026-07-12) — same-device pair refusal. Two ws
-          // from the same browser instance (identical bd_device_id cookie)
-          // must never pair with each other — that would let one user
-          // self-pair by opening two tabs. Refuse this arriver; the
-          // waitingUser slot keeps its current occupant.
-          if (
-            socket.data.deviceId &&
-            waitingUser.socket && waitingUser.socket.data.deviceId &&
-            waitingUser.socket.data.deviceId === socket.data.deviceId
-          ) {
-            socket.emit('msg', { type: 'pair_denied', reason: 'same_device' });
-            console.log(`[BD] Pair denied (same_device): ${socket.data.userId} ↔ ${waitingUser.userId}`);
-            return;
-          }
-          // Would pair up. If a curation code is configured on this
-          // server, gate the ARRIVER (the one who completes the pair).
-          // Rationale: the developer can sit as waitingUser during dev
-          // testing without needing to enter their own code; but a random
-          // arriving to complete the pair must present a valid code, so
-          // the system can't be used for unmonitored anonymous chatting.
-          if (!pairCodeOk(msg.code)) {
-            socket.emit('msg', { type: 'pair_denied', reason: 'code_required' });
-            console.log(`[BD] Pair denied (no/bad code): ${socket.data.userId}`);
-            return;
-          }
-          const buddy = waitingUser;
-          waitingUser = null;
-          pairedWith.set(socket.data.userId, buddy.userId);
-          pairedWith.set(buddy.userId, socket.data.userId);
-          socket.emit('msg', { type: 'paired', buddyId: buddy.userId });
-          buddy.socket.emit('msg', { type: 'paired', buddyId: socket.data.userId });
-          // 2026-07-16 — Helper card to BOTH sides confirming the pair
-          // and prompting the first move. Fires once per pair-completion
-          // event. Replaces the enter_chat "Partner joined chat…" branch
-          // which is dead under always-on-chat (enter_chat only fires at
-          // boot, before any pairing).
-          sendHelperByName(socket.data.userId, 'helper-paired-success');
-          sendHelperByName(buddy.userId,       'helper-paired-success');
-          console.log(`[BD] Paired: ${socket.data.userId} ↔ ${buddy.userId}`);
-        }
-        return;
-      }
       if (msg.type === 'get_user_count') {
         socket.emit('msg', { type: 'user_count', count: sessions.size });
         return;
@@ -2080,144 +1764,11 @@ io.on('connection', async (socket) => {
         socket.emit('msg', { type: 'media_files', files: mediaFiles });
         return;
       }
-      if (msg.type === 'breadcrumb') {
-        if (socket.data.userId) sendToBuddy(socket.data.userId, { type: 'buddy_breadcrumb', data: msg.data });
-        return;
-      }
-      if (msg.type === 'enter_chat') {
-        if (!socket.data.userId) return;
-        inChat.set(socket.data.userId, true);
-        // 2026-07-25 — boot-helper machinery fully retired. Root's own
-        // %%bd_chunk text is the pre-tap onboarding surface, primed on
-        // the client via handleChatReady → primeRootReading. The old
-        // per-user boot helper queue (startBootHelperSequence /
-        // sendNextBootHelper / next_boot_helper handler) is gone —
-        // sendHelperByName still exists for one-off cards like
-        // helper-no-partner-waiting / helper-paired-success.
-        // 2026-07-16 — status-card at enter_chat removed. Was sending
-        // "Partner not available — please wait." unconditionally at
-        // boot to every user (Helper (0.2)). Under always-on-chat that
-        // fires on every arrival, which is noisy and premature — the
-        // user hasn't asked to pair yet. Replaced with a more useful
-        // helper message that fires from ready_to_pair when there's
-        // genuinely nobody to pair with (helper-no-partner-waiting).
-        // Client uses chat_ready to drop in Local (1) above the initial
-        // helper batch. Sent every enter_chat; client handles
-        // idempotently. A/B layout consistency is enforced on the client
-        // by the system-card pinning rule in prependSystemCard (see
-        // [[system-card-placement]]), not by the order of these emits.
-        socket.emit('msg', { type: 'chat_ready' });
-        const buddyId = pairedWith.get(socket.data.userId);
-        if (buddyId && inChat.get(buddyId)) {
-          // Partner is also in chat — one combined card instead of two
-          // ("Partner joined" + status), since the status at this moment
-          // is unambiguously "You're chatting".
-          sendSystemCard(buddyId, 'Partner joined chat — try putting a message above.');
-        }
-        return;
-      }
-      if (msg.type === 'leave_chat') {
-        if (!socket.data.userId) return;
-        inChat.set(socket.data.userId, false);
-        const buddyId = pairedWith.get(socket.data.userId);
-        if (buddyId && inChat.get(buddyId)) {
-          sendSystemCard(buddyId, 'Partner left chat.');
-        }
-        return;
-      }
-      // Voluntary unpair (Chat toggle-off) — the local user is walking away
-      // from this pairing but their WS stays open. Mirrors the on('close')
-      // teardown: clear pairedWith, notify buddy so they re-queue via
-      // buddy_disconnected. Also drop the "Partner disconnected" system card
-      // in the buddy's chat log if both were in chat (same courtesy as
-      // ws.on('close')). Does NOT re-queue the initiator — they must press
-      // Chat again to look for a new partner.
-      if (msg.type === 'unpair') {
-        if (!socket.data.userId) return;
-        const wasWaiting = waitingUser?.userId === socket.data.userId;
-        if (wasWaiting) waitingUser = null;
-        const buddyId = pairedWith.get(socket.data.userId);
-        if (buddyId) {
-          if (inChat.get(socket.data.userId) && inChat.get(buddyId)) {
-            sendHelperByName(buddyId, 'helper-partner-disconnected');
-          }
-          pairedWith.delete(socket.data.userId);
-          pairedWith.delete(buddyId);
-          const buddy = sessions.get(buddyId);
-          if (buddy && buddy.connected) {
-            buddy.emit('msg', { type: 'buddy_disconnected' });
-          }
-          console.log(`[BD] Unpair: ${socket.data.userId} left ${buddyId}`);
-        } else if (wasWaiting) {
-          console.log(`[BD] Unpair: ${socket.data.userId} left the wait queue`);
-        } else {
-          console.log(`[BD] Unpair: ${socket.data.userId} was neither waiting nor paired`);
-        }
-        return;
-      }
-      // ── Explore sessions (2026-08-24, editing_spec.md) ─────────────────
-      // Pure relay between paired users; the clients hold the state. The
-      // server's job here is the two things only it can know: that the pair
-      // exists, and that the partner is actually THERE. iOS discards
-      // backgrounded tabs routinely, so an offer must be refusable up front
-      // rather than flashed at nobody (spec §10).
-      //
-      // Only the node url is forwarded — never the sender's payload — so this
-      // cannot become an arbitrary message channel.
-      // gn_mark (2026-08-27): one side clicked the other's Blue Node and
-      // followed them. Both sides record the convergence, so the choice has to
-      // cross — the arrival alone is invisible to the partner, who was already
-      // receiving that position as an ordinary crumb.
-      // 2026-08-28 — reduced to gn_mark alone. The offer / accept / cancel /
-      // leave types went with the Explore protocol they served: a GN is now
-      // minted by a deliberate arrival at the partner's position, so there is
-      // no negotiation left to relay.
-      //
-      // The GUARDS are the part worth keeping, and are the shape any future
-      // save-consent relay should copy: paired check, partner-online check, and
-      // only the node url forwarded — never the sender's payload, so this
-      // cannot become an arbitrary message channel.
-      if (msg.type === 'gn_mark') {
-        if (!socket.data.userId) return;
-        const buddyId = pairedWith.get(socket.data.userId);
-        if (!buddyId) {
-          socket.emit('msg', { type: 'explore_denied', reason: 'not_paired' });
-          return;
-        }
-        const buddy = sessions.get(buddyId);
-        if (!buddy || !buddy.connected) {
-          socket.emit('msg', { type: 'explore_denied', reason: 'partner_offline' });
-          return;
-        }
-        buddy.emit('msg', {
-          type: msg.type,
-          url: typeof msg.url === 'string' ? msg.url : null,
-        });
-        console.log(`[BD] ${msg.type}: ${socket.data.userId} -> ${buddyId}`);
-        return;
-      }
-      if (msg.type === 'buddy_card') {
-        // Outbound from client (Send button). communications.md §6.2/§6.4.
-        // No persistence — pure pass-through with a delivery ack on success.
-        if (!socket.data.userId) return;
-        const text = typeof msg.text === 'string' ? msg.text : '';
-        const sendId = msg.sendId;
-        if (!channelOpen(socket.data.userId)) {
-          sendSystemCard(socket.data.userId, 'Partner not available — please wait.');
-          return;
-        }
-        const buddyId = pairedWith.get(socket.data.userId);
-        const buddy = sessions.get(buddyId);
-        if (buddy && buddy.connected) {
-          buddy.emit('msg', { type: 'buddy_card', channel: 'partner', text });
-          socket.emit('msg', {
-            type: 'buddy_card_ack',
-            sendId,
-            deliveredAt: new Date().toISOString(),
-          });
-        } else {
-          sendSystemCard(socket.data.userId, 'Partner not available — please wait.');
-        }
+      // The reader's page is ready: answer, and the client opens Root's reading
+      // (handleReadingReady -> primeRootReading). 2026-12-10 — was enter_chat /
+      // chat_ready, which also put the reader in the chat-pairing bookkeeping.
+      if (msg.type === 'reader_ready') {
+        socket.emit('msg', { type: 'reading_ready' });
         return;
       }
       if (msg.type === 'write_hints') {
