@@ -6,6 +6,17 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-16 — the Back button names where it goes: "Back To: <node>"
+
+- Destination = top of `history`, read as restoreState reads it
+  (chipNode || parent). The old "names where you are" rule belonged to the
+  paired layout (Local beside Remote); the card head names where you are.
+- Nothing to go back to: "Back To:" with no name, neutral grey, opacity 0.2.
+- paintNodeButton no longer cuts names at 13 characters; the wider button's
+  CSS ellipsis does it at the real width ("ButterflyDreaming" fits whole).
+- Tested: Root → Methods → Ethics and Law → Back → Back, label right at every
+  step. Canaries RED, build 2026-12-16f.
+
 ## 2026-12-16 — the Back button is bigger, centred, and says "Go Back From:"
 
 - Role line "Local:" → "Go Back From:" (author's wording). With pairing gone

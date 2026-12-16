@@ -2506,7 +2506,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-16d' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-16f' };
 
 let bdViewTitleText = '';
 
@@ -8330,6 +8330,13 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
   }
 
   function updateBackBtn() {
+    // 2026-12-16 — NOW IT NAMES WHERE BACK TAKES YOU ("Back To: <node>").
+    // The 2026-08-31 reasoning below was for the paired layout, where Local and
+    // Remote each showed a reader's POSITION; pairing is gone and the card head
+    // already says where you are. The destination is the top of `history`, read
+    // exactly as restoreState reads it (chipNode || parent). With nothing to go
+    // back to it says "Back To:" with no name, very dim.
+    //
     // 2026-08-31 — this names WHERE YOU ARE, not where Back would take you.
     //
     // The graph stopped marking your own centre when the rings went achromatic,
@@ -8352,15 +8359,19 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     // 2026-08-31 — the border is left to the stylesheet now. It carries STATE,
     // achromatically, exactly as the rings do; only the background still takes a
     // colour, because that is the node's CONTENT.
-    // 2026-12-16 — 'Go Back From:' (was 'Local:'). With pairing gone there is
-    // no Remote to tell it apart from, and the author wanted the button to say
-    // what it does.
-    paintNodeButton(backBtn, here, '', 'Go Back From:');
-    // Dimmed when there is nowhere to go back TO, so the readout survives while
-    // the action's availability stays honest — the same treatment the Remote
-    // control gets when you are already standing on its node.
-    const canGoBack = history.length > 0;
-    backBtn.style.opacity = canGoBack ? '' : '0.45';
+    const top  = history.length ? history[history.length - 1] : null;
+    const dest = top ? (top.chipNode || top.parent) : null;
+    const canGoBack = !!(dest && dest.length);
+    if (canGoBack) {
+      paintNodeButton(backBtn, dest, '', 'Back To:');
+    } else {
+      paintNodeButton(backBtn, here, '', 'Back To:');
+      backBtn.querySelector('.btn-name').textContent = '\u00a0';   // keep the two-line height
+      backBtn.style.background = '#2a2a32';
+      backBtn.style.color      = '#ffffff';
+      backBtn.title = 'Nowhere to go back to yet';
+    }
+    backBtn.style.opacity = canGoBack ? '' : '0.2';
     backBtn.style.cursor  = canGoBack ? 'pointer' : 'default';
   }
 
@@ -8384,7 +8395,10 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     // truncateChipLabel FLATTENS whitespace before measuring — load-bearing,
     // since Cluster display_name carries real newlines ("Loss\nLonging") and a
     // length test on the raw string passes while the render is wrong.
-    const label  = truncateChipLabel(full);
+    // 2026-12-16 — no 13-character cut here any more: the Back button is wide
+    // now and .btn-name ellipsises at its REAL width, so "ButterflyDreaming"
+    // fits whole. Whitespace still flattened (Cluster names carry newlines).
+    const label  = full.replace(/\s+/g, ' ').trim();
 
     // Two lines: a quiet role prefix over the node's name. Built as DOM nodes,
     // not innerHTML — display_name comes from the database and is not ours to
