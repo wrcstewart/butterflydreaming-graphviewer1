@@ -1576,7 +1576,13 @@ function hasNavDescendants(node) {
 // rule. Unknown names are left as literal text so a typo is visible, not
 // silently stripped.
 const HIGHLIGHT_ALLOWED = new Set(['yellow', 'bread']);
-const HIGHLIGHT_RE = /<<([a-z]+)>>([\s\S]*?)<<\/>>/g;
+// 2026-12-16 — NODE LINKS. `<<n:<uuid>>>Methods<</>>` renders as a link that
+// opens the node with that uuid, exactly as tapping it would. By ID, never by
+// name: names get edited (Conversations became Paths) and a renamed target must
+// not silently break the link. The uuid is the one at the end of the node's
+// permanent url. A link whose uuid no node carries says so in a system card.
+const NODE_LINK_NAME = 'n';
+const HIGHLIGHT_RE = /<<([a-z]+)(?::([0-9a-fA-F-]{36}))?>>([\s\S]*?)<<\/>>/g;
 function renderTextWithHighlights(container, text) {
   if (!text) return;
   HIGHLIGHT_RE.lastIndex = 0;
@@ -1587,8 +1593,16 @@ function renderTextWithHighlights(container, text) {
       container.appendChild(document.createTextNode(text.slice(cursor, m.index)));
     }
     const name = m[1];
-    const inner = m[2];
-    if (HIGHLIGHT_ALLOWED.has(name)) {
+    const linkId = m[2];
+    const inner = m[3];
+    if (name === NODE_LINK_NAME && linkId) {
+      const a = document.createElement('a');
+      a.className = 'node-link';
+      a.dataset.nodeUuid = linkId.toLowerCase();
+      a.href = '/n/' + linkId.toLowerCase();
+      a.textContent = inner;
+      container.appendChild(a);
+    } else if (HIGHLIGHT_ALLOWED.has(name) && !linkId) {
       const span = document.createElement('span');
       span.className = 'hi-' + name;
       span.textContent = inner;
@@ -1619,6 +1633,10 @@ function serialiseHighlights(el) {
   let out = '';
   el.childNodes.forEach(n => {
     if (n.nodeType === 3) { out += n.nodeValue; return; }   // 3 = TEXT_NODE
+    if (n.classList && n.classList.contains('node-link') && n.dataset.nodeUuid) {
+      out += `<<${NODE_LINK_NAME}:${n.dataset.nodeUuid}>>${n.textContent}<</>>`;
+      return;
+    }
     const cls = n.classList && Array.from(n.classList).find(c => c.indexOf('hi-') === 0);
     out += cls ? `<<${cls.slice(3)}>>${n.textContent}<</>>` : n.textContent;
   });
@@ -1673,7 +1691,7 @@ function speechTextFrom(raw) {
   // still needs the `%%bd_` lines intact to find them. "001" is left as the
   // voice reads it — the author's choice.
   t = t.replace(/([A-Za-z0-9])_(?=[A-Za-z0-9])/g, '$1 ');
-  t = t.replace(/<<([a-z]+)>>([\s\S]*?)<<\/>>/g, '$2');
+  t = t.replace(/<<([a-z]+)(?::[0-9a-fA-F-]{36})?>>([\s\S]*?)<<\/>>/g, '$2');
   // 2026-09-04 — a SPACED dash is a pause; a word-internal hyphen is not.
   //
   // Measured against the phonemiser: " — " already becomes a semicolon, which is
@@ -2488,7 +2506,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-10l' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-16b' };
 
 let bdViewTitleText = '';
 
@@ -6774,6 +6792,32 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     if (opts && opts.fresh) armFreshOpen(node);
     advanceOrNavigate(node);
   }
+
+  // 2026-12-16 — A NODE LINK IN CARD TEXT (`<<n:<uuid>>>…<</>>`, see
+  // renderTextWithHighlights) opens its node as a tap would, so Back returns.
+  // Capture phase, so no card handler sees the click first. The href stays a
+  // real /n/<uuid> for open-in-new-tab; a plain click never follows it.
+  // In CREATE mode the click only places the caret: the author is editing the
+  // sentence, not reading it. (Not "is the card editable": every card body is
+  // contenteditable, Browse included, so that test blocked every link.)
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a.node-link');
+    if (!a) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;   // new tab/window: let the browser have it
+    e.preventDefault();
+    if (bdViewMode === 'create') return;
+    e.stopPropagation();
+    const uuid = a.dataset.nodeUuid;
+    const target = cy.nodes().filter(n => nodeUuid(n) === uuid).first();
+    if (!target || !target.length) {
+      console.warn('[node-link] no node carries uuid ' + uuid);
+      try { prependSystemCard('That link points to a node this ButterflyDreaming does not hold.'); }
+      catch (err) { console.warn('[node-link] could not post the not-found card', err); }
+      return;
+    }
+    console.log('[node-link] opening ' + (target.data('name') || target.id()));
+    openNodeAsTap(target, { fresh: true });
+  }, true);
 
 
 

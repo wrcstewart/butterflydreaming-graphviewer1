@@ -6,6 +6,19 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-16 — links to other nodes inside node text
+
+- New inline markup `<<n:<uuid>>>Methods<</>>` (uuid = the end of the target
+  node's permanent url). Renders as an underlined gold link; a tap opens that
+  node exactly as a canvas tap would, so Back returns. Linked BY ID, not name,
+  so renaming the target does not break it. A uuid no node carries posts a
+  system card. Cmd/Ctrl-click opens `/n/<uuid>` in a new tab.
+- In Create mode a click only places the caret. (Every card body is
+  contenteditable, Browse included, so "is it editable" could not be the test.)
+- Sv round-trips the markup (serialiseHighlights); speech reads only the text.
+- Root's text now links Methods and Ethics and Law (DB, backup first).
+- Canaries RED, build 2026-12-16b.
+
 ## 2026-12-10 — paste is plain text in reading cards (the Safari black card)
 
 - The `[pane]` log from the author's Safari disproved the scroll theory:
