@@ -6,6 +6,14 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-16 — Sv refused Root after a second tap on Root
+
+- Re-tapping Root re-centres the graph through the "past the last chunk"
+  branch of advanceOrNavigate, which set readingState = null. The card stayed
+  on screen, so the author edited it and Sv said "tap a node first".
+  readingState is now kept there; a further tap just re-centres again.
+- Canaries GREEN, build 2026-12-16c.
+
 ## 2026-12-16 — links to other nodes inside node text
 
 - New inline markup `<<n:<uuid>>>Methods<</>>` (uuid = the end of the target

@@ -2506,7 +2506,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-16b' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-16c' };
 
 let bdViewTitleText = '';
 
@@ -7576,9 +7576,13 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     const nextIdx = readingState.chunkIndex + 1;
     if (nextIdx >= readingState.chunks.length) {
       if (readingState.hasDescendants) {
-        const target = node; // preserve variable for clarity
-        readingState = null;
-        navigateInto(target);
+        // 2026-12-16 — readingState is KEPT. This branch is reached by
+        // re-tapping Root (UNIFIED_FOCUS returns earlier for everything
+        // else): the graph re-centres but the card stays on screen, and
+        // clearing the state left Sv refusing that card with "tap a node
+        // first" while the author was editing it. A further tap lands here
+        // again and simply re-centres again.
+        navigateInto(node);
       }
       // else: silent no-op — user reads the last chunk again or moves on
       return;
