@@ -6,6 +6,18 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-16 — the Back button is bigger, centred, and says "Go Back From:"
+
+- Role line "Local:" → "Go Back From:" (author's wording). With pairing gone
+  there is no Remote to distinguish it from.
+- Centred in the control bar by flex spacers (::before balancing #jb-right,
+  or ::after when #jb-right is hidden): true centre on desktop and on a 390px
+  phone; pushed left, never overlapped, if the right group outgrows its half.
+  min-width 150px, name 15px, role 11px.
+- ROOT_ARRIVAL_MESSAGE and the Paths node text say "Back button" now
+  (DB, backup first).
+- Canaries BLUE, build 2026-12-16d.
+
 ## 2026-12-16 — Sv refused Root after a second tap on Root
 
 - Re-tapping Root re-centres the graph through the "past the last chunk"

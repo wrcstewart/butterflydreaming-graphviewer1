@@ -272,7 +272,7 @@ const ROOT_BOOT_MESSAGE =
 // "click or tap the node below" — is correct again, and they begin exactly as
 // a visitor arriving on the landing page does. So nothing else needs changing.
 const ROOT_ARRIVAL_MESSAGE =
-  'Press the Local button to step back to Root, where ButterflyDreaming begins.';
+  'Press the Back button to step back to Root, where ButterflyDreaming begins.';
 
 // Read at load, because the boot card is built before the arrival handler runs:
 // by the time that handler knows this is an arrival, the card already exists.
@@ -2506,7 +2506,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-16c' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-16d' };
 
 let bdViewTitleText = '';
 
@@ -8352,7 +8352,10 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     // 2026-08-31 — the border is left to the stylesheet now. It carries STATE,
     // achromatically, exactly as the rings do; only the background still takes a
     // colour, because that is the node's CONTENT.
-    paintNodeButton(backBtn, here, '', 'Local:');
+    // 2026-12-16 — 'Go Back From:' (was 'Local:'). With pairing gone there is
+    // no Remote to tell it apart from, and the author wanted the button to say
+    // what it does.
+    paintNodeButton(backBtn, here, '', 'Go Back From:');
     // Dimmed when there is nowhere to go back TO, so the readout survives while
     // the action's availability stays honest — the same treatment the Remote
     // control gets when you are already standing on its node.
