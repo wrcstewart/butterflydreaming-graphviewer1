@@ -40,5 +40,47 @@
       "peak": -6.5,
       "window_spread_db": 15.5
     }
+  },
+  {
+    "out": "pd_59905",
+    "src": "drone-take-59905.wav",
+    "win": [
+      48.5,
+      2.5
+    ],
+    "smooth": 1.0,
+    "transpose": 0,
+    "voices": [
+      0,
+      6,
+      -6
+    ],
+    "target": -28.0,
+    "variant": "x3",
+    "measured": {
+      "rms": -19.7,
+      "peak": -6.1,
+      "window_spread_db": 2.8
+    }
+  },
+  {
+    "out": "pd_59905_raw",
+    "src": "drone-take-59905.wav",
+    "win": [
+      27.75,
+      36
+    ],
+    "smooth": 0,
+    "transpose": 0,
+    "voices": [
+      0
+    ],
+    "target": -23.3,
+    "variant": "raw",
+    "measured": {
+      "rms": -19.7,
+      "peak": -6.8,
+      "window_spread_db": 8.3
+    }
   }
 ]

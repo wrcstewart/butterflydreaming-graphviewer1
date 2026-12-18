@@ -30,6 +30,8 @@ record, and a file that cannot be stated here should not be in the directory.
 | `plugdata_drone_raw.mp3` | **CC0** | the same take, minimally processed — see below | **yes** |
 | `pd_42026.mp3` | **CC0** | lush-pad-v8 workbench take 42026 (x3) — see below | **yes** |
 | `pd_42026_raw.mp3` | **CC0** | lush-pad-v8 workbench take 42026 (raw) — see below | **yes** |
+| `pd_59905.mp3` | **CC0** | lush-pad-v8 workbench take 59905 (x3) — see below | **yes** |
+| `pd_59905_raw.mp3` | **CC0** | lush-pad-v8 workbench take 59905 (raw) — see below | **yes** |
 
 ## The two organ pads
 
@@ -635,6 +637,8 @@ the raw takes are archived in `~/DroneWorkbench/takes/` with JSON sidecars.
 |---|---|---|---|---|---|
 | `pd_42026` | 42026 | 2026-12-03 | 2.50 s at 62.50 s | -19.7 / -4.9 dB |  |
 | `pd_42026_raw` | 42026 | 2026-12-03 | 36.00 s at 16.00 s | -19.7 / -6.5 dB |  |
+| `pd_59905` | 59905 | 2026-12-18 | 2.50 s at 48.50 s | -19.7 / -6.1 dB |  |
+| `pd_59905_raw` | 59905 | 2026-12-18 | 36.00 s at 27.75 s | -19.7 / -6.8 dB |  |
 
 ## Loop length is a musical choice, not a technical one
 
