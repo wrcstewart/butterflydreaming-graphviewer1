@@ -121,6 +121,10 @@ test('node_info: no box on the title node at the head of a work', () => {
   assert.strictEqual(buildNodeInfo(s, false, { isText: true, gateway: false, sectionTitle: false }, ID).box, true);
 });
 
+test('the guidance no longer says to keep it short', () => {
+  assert.ok(!/keep it short/i.test(MSG.GUIDANCE));
+});
+
 test('the window says safety and public domain', () => {
   assert.ok(/safety/.test(MSG.GUIDANCE_TERMS));
   assert.ok(/public domain/.test(MSG.GUIDANCE_TERMS));

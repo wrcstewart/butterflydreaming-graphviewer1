@@ -6,6 +6,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-19 — "Keep it short." removed from the guidance
+
+- With the limit at 5,000 characters the sentence no longer fitted (author
+  agreed). The rest of the brief's guidance is unchanged. Tests pass (20).
+  Canaries BLUE, build 2026-12-19k.
+
 ## 2026-12-19 — the response window says safety and public domain
 
 - A second line under the guidance, in bold (author's request): "Every

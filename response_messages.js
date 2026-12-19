@@ -20,12 +20,14 @@
     MIN_CHARS: 20,
     MAX_CHARS: 5000,     // the author, 2026-12-19: 600 was too short
 
-    // The brief's wording, unchanged.
+    // The brief's wording, less one sentence: "Keep it short." was taken out
+    // on 2026-12-19 with the author's agreement, when the limit went from 600
+    // characters to 5,000.
     GUIDANCE:
       'A response is your comment on the text in front of you: what it stirs, ' +
       'questions or brings to mind. Respond to the text, not to another person. ' +
-      'Keep it short. Leave out names, places and anything that could identify ' +
-      'you or anyone else.',
+      'Leave out names, places and anything that could identify you or anyone ' +
+      'else.',
 
     // Added at the author's request (2026-12-19): the window itself should
     // say that responses are checked for safety and become public domain. The
