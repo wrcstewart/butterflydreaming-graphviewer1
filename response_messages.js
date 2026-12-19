@@ -40,13 +40,22 @@
       draft_saved:    'Draft saved on this device.',
       draft_empty:    'Nothing leaves this device until you press Send.',
       draft_unsaved:  'This window cannot save drafts. Copy your words if you want to keep them.',
+      // The tools above the box.
+      bring:          'Bring in from card',
+      bring_title:    'Put the words you have selected in a card into your response, or the whole card if nothing is selected',
+      bring_done:     'Brought in. Draft saved on this device.',
+      bring_nothing:  'There is nothing in the card to bring in.',
+      mic_allow:      '🎤 Allow microphone',
+      mic_ready:      '🎤 Hold to speak',
+      mic_recording:  '🎤 Listening… release to finish',
+      mic_processing: '🎤 Turning speech into words…',
+      mic_error:      '🎤 Microphone not available. Press to try again',
     },
 
     // Fixed messages, by code.
     MESSAGES: {
       too_short:        'A response needs at least 20 characters.',
       too_long:         'A response can be up to 600 characters. This one is longer.',
-      wrong_node_draft: 'This draft was written for another text.',
       not_open:         'Sending is not open yet. Your draft is saved on this device.',
       could_not_send:   'This could not be sent. Your draft is saved on this device. Please try again later.',
     },

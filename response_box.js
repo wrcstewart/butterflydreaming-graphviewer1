@@ -12,6 +12,17 @@
 //                  ask viewer.js to open a node, for the drafts list.
 //   window.BD_READER_SOCKET()   the live connection, or null.
 //   window.BD_RESPONSE_MESSAGES every word shown (response_messages.js).
+//   window.BD_SR                the cards' speech recognition engine, for the
+//                               window's own microphone; bd:sr-state reports
+//                               its state. The audio is transcribed in the
+//                               browser and never leaves the device.
+//   window.BD_TOP_CARD_TEXT()   the text of the card being looked at, for
+//                               "Bring in from card".
+//
+// THE EXISTING EDITING TOOLS STAY WHERE THEY ARE (the author, 2026-12-19). A
+// reader may compose in a card with New, the copy arrows and the microphone,
+// or carry a passage over from another node, and then bring it in here. This
+// window is only ever the place a response is sent FROM.
 //
 // WHERE THE BOX IS. A "Respond" button sits at the left of the Back row. It
 // opens a sheet directly under the text pane, over the Back row and the top
@@ -133,6 +144,13 @@ function build() {
     'aria-label': MSG.LABELS.placeholder,
   });
 
+  // The tools: speak into the box, or bring words in from a card.
+  const tools = el('div', { class: 'rs-tools' });
+  const mic = el('button', { type: 'button', class: 'rs-mic' });
+  const bring = el('button', { type: 'button', class: 'rs-bring',
+    title: MSG.LABELS.bring_title }, MSG.LABELS.bring);
+  tools.append(mic, bring);
+
   const row = el('div', { class: 'rs-row' });
   const send = el('button', { type: 'button', class: 'rs-send' }, MSG.LABELS.send);
   const count = el('span', { class: 'rs-count' });
@@ -145,10 +163,11 @@ function build() {
   const draftsList = el('ul');
   drafts.append(draftsSum, draftsList);
 
-  sheet.append(head, guidance, box, row, status, drafts);
+  sheet.append(head, guidance, tools, box, row, status, drafts);
   document.body.appendChild(sheet);
 
-  els = { btn, sheet, title, close, box, send, count, status, drafts, draftsSum, draftsList };
+  els = { btn, sheet, title, close, box, send, count, status, drafts, draftsSum, draftsList,
+          mic, bring };
   return true;
 }
 
@@ -246,6 +265,7 @@ function openSheet() {
   loadDraftIntoBox();
   paintDrafts();
   els.sheet.hidden = false;
+  paintMic();
   document.body.classList.add('response-open');
   place();
 }
@@ -337,34 +357,108 @@ function tellServerSoon() {
   tellTimer = setTimeout(tellServer, 300);
 }
 
-// ── Pasting ────────────────────────────────────────────────────────────────
+// ── Putting words into the box ─────────────────────────────────────────────
+
+// Words that arrive from a card or the clipboard may carry BD's own markup.
+// A response is plain prose, so it is taken down to the words:
+//   lines beginning %%bd_      directives and the node's header lines: dropped
+//   {?words}                   a tentative mark from dictation: the words kept
+//   <<name>>words<</>>         a highlight or a link to a node: the words kept
+function plainWords(text) {
+  return String(text || '')
+    .split('\n').filter((l) => !/^\s*%%bd_/.test(l)).join('\n')
+    .replace(/\{\?([^{}]*)\}/g, '$1')
+    .replace(/<<[a-z]+(?::[0-9a-fA-F-]{36})?>>([\s\S]*?)<<\/>>/g, '$1')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+// Put `words` in at the cursor (or over the selection), with a space on
+// either side where it would otherwise run into its neighbours.
+function insertAtCursor(words) {
+  if (!words) return;
+  const b = els.box;
+  const start = b.selectionStart, end = b.selectionEnd;
+  const before = b.value.slice(0, start), after = b.value.slice(end);
+  const lead  = before && !/\s$/.test(before) ? ' ' : '';
+  const trail = after  && !/^\s/.test(after)  ? ' ' : '';
+  b.value = before + lead + words + trail + after;
+  b.selectionStart = b.selectionEnd = (before + lead + words).length;
+  paintCount();
+  saveSoon();
+}
+
+// PASTING. A textarea pastes plain text by nature. The one thing done here is
+// to drop BD's own header and directive lines when a copied node is pasted,
+// so what goes in is the passage and not its machinery.
 //
-// A copied node carries a header line naming its node (`%%bd_node_url …`). A
-// draft pasted here that names a DIFFERENT node was written for another text:
-// say so and paste nothing. One that names this node has its `%%bd_` header
-// lines dropped and the rest goes in. Anything else is an ordinary paste.
+// (Until 2026-12-19 a paste headed for a DIFFERENT node was refused, "this
+// draft was written for another text". The author wants a passage from one
+// node carried into a response on another, so that rule is gone.)
 function onPaste(e) {
   let text = '';
   try { text = (e.clipboardData || window.clipboardData).getData('text/plain') || ''; }
   catch (_) { return; }
-  const first = text.split('\n').find((l) => l.trim()) || '';
-  const m = /^%%bd_node_url\s+(\S+)/.exec(first.trim());
-  if (!m) return;
+  if (!/^\s*%%bd_/m.test(text)) return;          // an ordinary paste
   e.preventDefault();
-  const id = (m[1].match(UUID_AT_END) || [])[1];
-  if (!id || !state.node || id.toLowerCase() !== state.node.uuid) {
-    setStatus(MSG.message('wrong_node_draft'), true);
-    return;
+  insertAtCursor(plainWords(text));
+}
+
+// BRING IN FROM CARD. The words the reader has selected in a card, when there
+// is a selection in one; otherwise the whole of the card they are looking at.
+// The selection is read on pointerdown, before the press can move the focus
+// and lose it.
+let pickedFromCard = '';
+function readCardSelection() {
+  pickedFromCard = '';
+  try {
+    const a = document.activeElement;
+    if (a && a.tagName === 'TEXTAREA' && a !== els.box && a.closest('.card') &&
+        a.selectionEnd > a.selectionStart) {
+      pickedFromCard = a.value.slice(a.selectionStart, a.selectionEnd);
+      return;
+    }
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed && sel.anchorNode) {
+      const host = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
+      if (host && host.closest && host.closest('.card')) pickedFromCard = sel.toString();
+    }
+  } catch (_) { /* no selection: the whole card is used */ }
+}
+function onBring() {
+  let words = plainWords(pickedFromCard);
+  pickedFromCard = '';
+  if (!words) {
+    try { words = plainWords(window.BD_TOP_CARD_TEXT ? window.BD_TOP_CARD_TEXT() : ''); }
+    catch (_) { words = ''; }
   }
-  const lines = text.split('\n');
-  while (lines.length && (!lines[0].trim() || lines[0].startsWith('%%bd_'))) lines.shift();
-  const body = lines.join('\n');
-  const b = els.box;
-  const start = b.selectionStart, end = b.selectionEnd;
-  b.value = b.value.slice(0, start) + body + b.value.slice(end);
-  b.selectionStart = b.selectionEnd = start + body.length;
-  paintCount();
-  saveSoon();
+  if (!words) { setStatus(MSG.LABELS.bring_nothing, true); return; }
+  els.box.focus({ preventScroll: true });
+  insertAtCursor(words);
+  setStatus(MSG.LABELS.bring_done);
+}
+
+// THE MICROPHONE. Press and hold, as in the cards; the same engine. What is
+// heard is turned into words in this browser and put in at the cursor. The
+// button's own words say what state it is in.
+function paintMic(st) {
+  const L = MSG.LABELS;
+  const sr = window.BD_SR;
+  if (!sr) { els.mic.hidden = true; return; }
+  const s = st || sr.state();
+  els.mic.disabled = (s === 'processing');
+  els.mic.classList.toggle('on', s === 'recording');
+  els.mic.textContent =
+    s === 'recording'  ? L.mic_recording  :
+    s === 'processing' ? L.mic_processing :
+    s === 'ready'      ? L.mic_ready      :
+    s === 'error'      ? L.mic_error      : L.mic_allow;
+}
+function heard(text) {
+  const words = String(text || '').trim();
+  if (!words) return;
+  els.box.focus({ preventScroll: true });
+  insertAtCursor(words);
 }
 
 // ── Send (not built yet) ───────────────────────────────────────────────────
@@ -387,6 +481,18 @@ function start() {
   els.send.addEventListener('click', onSend);
   els.box.addEventListener('input', () => { paintCount(); saveSoon(); });
   els.box.addEventListener('paste', onPaste);
+
+  els.bring.addEventListener('pointerdown', readCardSelection);
+  els.bring.addEventListener('mousedown', (e) => e.preventDefault());   // keep the card's selection
+  els.bring.addEventListener('click', onBring);
+
+  // The cards' microphone works by press-and-hold; so does this one.
+  els.mic.addEventListener('pointerdown', (e) => {
+    if (window.BD_SR) window.BD_SR.press(e, heard);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) =>
+    els.mic.addEventListener(t, () => { if (window.BD_SR) window.BD_SR.release(); }));
+  document.addEventListener('bd:sr-state', (e) => paintMic(e.detail && e.detail.state));
 
   document.addEventListener('bd:node-read', onNodeRead);
   window.addEventListener('resize', place);

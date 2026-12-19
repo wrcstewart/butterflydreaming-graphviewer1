@@ -6,6 +6,28 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-19 — the response window gains the existing editing tools
+
+- **The cards stay the place for working on text; the response window is the
+  place a response is sent from** (author's decision). Two buttons join them.
+- **Bring in from card:** puts the words selected in a card into the
+  response, or the whole card being looked at when nothing is selected.
+  Directive and header lines, `{?…}` tentative marks and highlight or link
+  markup are taken down to the plain words.
+- **A microphone in the window,** press and hold, on the same engine as the
+  cards' (`window.BD_SR`), so it works in Browse too. The words go in at the
+  cursor, with no alignment marks. Transcription happens in the browser.
+  While the window is the destination the engine's log line carries the
+  length only, never the words.
+- **The "written for another text" refusal is gone.** A passage copied from
+  one node can be pasted into a response on another; BD's own header and
+  directive lines are dropped on the way in.
+- Tested live: bring in a whole card (462 characters, no directives), bring
+  in a selection at the cursor, paste a copied node with header lines and
+  markup. **The microphone is NOT tested end to end** (no microphone in the
+  test browser): its button, states and wiring are checked, the recording is
+  not. Canaries GREEN, build 2026-12-19g.
+
 ## 2026-12-19 — a visit ends at 90 minutes; more nodes take responses
 
 - **A visit ends 90 minutes after the tab was opened** (author's decision).

@@ -2539,7 +2539,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-19f' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-19g' };
 
 let bdViewTitleText = '';
 
@@ -12873,6 +12873,12 @@ async function init() {
   }
 
   function refreshSRMicUI() {
+    // RESPONSES (2026-12-19) — the response window has its own microphone
+    // button on the same engine; tell it the state too. Before the early
+    // return, so it is told even if the action bar's button is missing.
+    try {
+      document.dispatchEvent(new CustomEvent('bd:sr-state', { detail: { state: srMicState } }));
+    } catch (_) {}
     if (!srMicBtn) return;
     srMicBtn.classList.remove('listening', 'processing');
     srMicBtn.disabled = false;
@@ -12902,9 +12908,23 @@ async function init() {
     }
   }
 
+  // RESPONSES (2026-12-19) — where the next transcription goes when it was
+  // recorded from the response window: a function taking the words, or null
+  // for the ordinary destination (the cards). Set by BD_SR.press below and
+  // cleared whenever the action bar's own microphone starts a recording.
+  let srResponseSink = null;
+
   const srEngine = createSREngine({
     onStatus: (msg, kind) => console.log('[SR status]', kind || 'info', msg),
-    onLog:    (msg, kind) => console.log('[SR log]',    kind || 'info', msg),
+    // The engine logs what it heard ('Whisper: "…"'). The console is forwarded
+    // to the server's log, and a response's words are never logged, so while
+    // the response window is the destination only the length is written.
+    onLog:    (msg, kind) => {
+      if (srResponseSink && /^Whisper: "/.test(String(msg))) {
+        msg = 'Whisper: (' + String(msg).length + ' characters, for a response: words not logged)';
+      }
+      console.log('[SR log]', kind || 'info', msg);
+    },
     onLevel:  (peak) => {
       if (!srLevelBar) return;
       const dbfs = peak > 0 ? 20 * Math.log10(peak) : -60;
@@ -12915,6 +12935,15 @@ async function init() {
       else if (dbfs > -12) srLevelBar.classList.add('mid');
     },
     onFinal:  (text) => {
+      // RESPONSES (2026-12-19) — recorded from the response window: hand it
+      // the plain words. No alignment against the node's text and no {?…}
+      // marks, which belong to the cards' reading-aloud workflow.
+      if (srResponseSink) {
+        try { srResponseSink(String(text || '')); }
+        catch (err) { console.warn('[SR] response window refused the words', err && err.name); }
+        if (srMicState === 'processing') { srMicState = 'ready'; refreshSRMicUI(); }
+        return;
+      }
       // 2026-08-15 MVP2 — align transcription against the record-start
       // snapshot; wrap detected substitutions in {?…} markers with em-dash
       // boundaries at commentary/quote transitions. Falls back to raw text
@@ -13194,6 +13223,29 @@ async function init() {
     });
   }
   document.addEventListener('bd:edit-mode-enter', srWarmUp);
+
+  // RESPONSES (2026-12-19) — the same engine, for the response window's own
+  // microphone button (response_box.js). The window is used in Browse too,
+  // where the action bar and its microphone are hidden.
+  //   state()            need-permission | ready | recording | processing | error
+  //   press(evt, sink)   the button went down. Asks for the microphone if that
+  //                      has not been granted (and starts loading the model);
+  //                      otherwise starts recording, and the words will be
+  //                      given to sink(text) and to nothing else.
+  //   release()          the button came up: stop and transcribe.
+  window.BD_SR = {
+    state: () => srMicState,
+    press: (evt, sink) => {
+      if (typeof sink !== 'function') return;
+      if (srMicState === 'need-permission' || srMicState === 'error') {
+        srWarmUp();
+        srGrantMic(evt);
+        return;
+      }
+      if (srMicState === 'ready') { srResponseSink = sink; srStartRecording(evt); }
+    },
+    release: () => { if (srMicState === 'recording') srStopRecording(); },
+  };
   // If Edit is already active at wire-up time (defensive — user pressing
   // Pair before this code runs), warm up now.
   if (document.body.classList.contains('edit-active')) srWarmUp();
@@ -13209,6 +13261,7 @@ async function init() {
     // Uses pointerdown/pointerup (unified across mouse+touch); passive
     // for scroll-perf (we're not preventing default anyway).
     srMicBtn.addEventListener('pointerdown', (evt) => {
+      srResponseSink = null;             // this microphone speaks into the cards
       if (srMicState === 'ready') srStartRecording(evt);
     });
     srMicBtn.addEventListener('pointerup',     () => { if (srMicState === 'recording') srStopRecording(); });
@@ -13710,6 +13763,13 @@ async function init() {
       } catch (_) { return lastCardRung + ' (undescribable)'; }
     }
 
+    // RESPONSES (2026-12-19) — "Bring in from card" in the response window
+    // asks for the text of the card the reader is looking at. Read through
+    // getCardText, because a built card must be read back, not flattened.
+    window.BD_TOP_CARD_TEXT = () => {
+      try { const b = getFocusedCardBody(); return b ? String(getCardText(b) || '') : ''; }
+      catch (_) { return ''; }
+    };
     function getFocusedCardBody() {
       const active = document.activeElement;
       if (active && (active.tagName === 'TEXTAREA' || active.isContentEditable)
