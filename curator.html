@@ -437,6 +437,19 @@
   </div>
 
 <script>
+// 2026-12-19 — every write from this page now needs the curation code (the
+// server refuses without it). Same storage key the viewer's code field uses,
+// so a browser that has it there is not asked again.
+function curationHeaders() {
+  let code = '';
+  try { code = localStorage.getItem('bd_curation_code') || ''; } catch (_) {}
+  if (!code) {
+    code = (window.prompt('Curation code') || '').trim();
+    if (code) { try { localStorage.setItem('bd_curation_code', code); } catch (_) {} }
+  }
+  return { 'Content-Type': 'application/json', 'X-BD-Curation-Code': code };
+}
+
 'use strict';
 
 // ─────────────────────────────────────────────────────────────────────
@@ -934,7 +947,7 @@ async function onSaveClick() {
   try {
     const res = await fetch(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: curationHeaders(),
       body: JSON.stringify({ [bodyParam]: target.url, weights }),
     });
     if (!res.ok) {
@@ -1012,7 +1025,7 @@ async function onAddSubFamilyClick() {
   try {
     const res = await fetch('/api/create-subfamily', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: curationHeaders(),
       body: JSON.stringify({ name }),
     });
     if (!res.ok) {
@@ -1218,7 +1231,7 @@ async function onAddClusterClick() {
   try {
     const res = await fetch('/api/create-cluster', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: curationHeaders(),
       body: JSON.stringify({ name }),
     });
     if (!res.ok) {

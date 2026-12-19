@@ -45,6 +45,17 @@ function curationCodeOk(code) {
   return crypto.timingSafeEqual(got, want);
 }
 
+// 2026-12-19 — the HTTP twin of the socket handlers' code check. The four
+// curator.html write routes (create-cluster, create-subfamily and the two
+// save-*-parents) had NO check at all: any caller on the internet could create
+// nodes and add or DETACH DELETE parent edges. The code comes in a header so
+// it stays out of URLs and access logs.
+function requireCuration(req, res, next) {
+  if (curationCodeOk(req.get('x-bd-curation-code'))) return next();
+  console.warn('[BD] REFUSED ' + req.method + ' ' + req.path + ' — no valid curation code');
+  res.status(403).json({ error: 'curation code required' });
+}
+
 // ── Node timestamps (blue_node_spec.md §7.1) ──────────────────────────────
 // Integer ms UTC, from the SERVER's clock — every write goes through here, so
 // clients never contribute a time. `updated_at` is the one the delta keys on:
@@ -204,6 +215,11 @@ const PRIVATE_PATHS = [
   /^\/node_modules(\/|$)/i,
   /^\/MEMORY_SNAPSHOT\.md$/i,         // the mirrored agent memory
   /\.(bak|ckpt|pem|key|env)$/i,
+  // 2026-12-19 — NO DOCUMENT IS SERVED. express.static('.') below serves the
+  // whole project folder, tracked or not, so every working note, brief and
+  // status document in it answered at <site>/<file name>. Nothing a reader's
+  // browser loads is a .md, and database dumps have no business here either.
+  /\.(md|cypher)$/i,
 ];
 
 app.use((req, res, next) => {
@@ -1029,7 +1045,7 @@ app.get('/api/nav-structure', async (req, res) => {
 // Weights that come in as 0 (or missing) → that SubFamily is treated as
 // NOT a parent. The client is expected to omit zero entries; the server
 // only writes edges for weight > 0.
-app.post('/api/save-cluster-parents', async (req, res) => {
+app.post('/api/save-cluster-parents', requireCuration, async (req, res) => {
   const { cluster_url, weights } = req.body || {};
   if (!cluster_url || typeof cluster_url !== 'string') {
     return res.status(400).json({ error: 'cluster_url required' });
@@ -1140,7 +1156,7 @@ app.post('/api/save-cluster-parents', async (req, res) => {
 // Creates a new :Cluster node with empty text and a fresh URL. Name
 // uniqueness enforced across Family/SubFamily/Cluster (409 on collision).
 // Parents get attached in a follow-up via /api/save-cluster-parents.
-app.post('/api/create-cluster', async (req, res) => {
+app.post('/api/create-cluster', requireCuration, async (req, res) => {
   const { name } = req.body || {};
   if (!name || typeof name !== 'string' || !name.trim()) {
     return res.status(400).json({ error: 'name required' });
@@ -1182,7 +1198,7 @@ app.post('/api/create-cluster', async (req, res) => {
 // Creates a new node with labels :Family:SubFamily, an empty text field,
 // and a fresh URL. Rejects if a Family/SubFamily/Cluster with the same
 // name already exists (surface as 409 for the client to show).
-app.post('/api/create-subfamily', async (req, res) => {
+app.post('/api/create-subfamily', requireCuration, async (req, res) => {
   const { name } = req.body || {};
   if (!name || typeof name !== 'string' || !name.trim()) {
     return res.status(400).json({ error: 'name required' });
@@ -1228,7 +1244,7 @@ app.post('/api/create-subfamily', async (req, res) => {
 //     If it has Cluster children, delete is refused (would orphan them).
 //   - Otherwise: drop Family parents not in the map, MERGE the rest with
 //     their new weights.
-app.post('/api/save-subfamily-parents', async (req, res) => {
+app.post('/api/save-subfamily-parents', requireCuration, async (req, res) => {
   const { subfamily_url, weights } = req.body || {};
   if (!subfamily_url || typeof subfamily_url !== 'string') {
     return res.status(400).json({ error: 'subfamily_url required' });
@@ -1630,7 +1646,26 @@ function serializeRecord(rec) {
 // connectionStateRecovery has skipMiddlewares: true, so a RECOVERED socket does
 // not pass through here — which is what lets a single-use token survive a
 // dropped connection inside the recovery window without being reissued.
+// ── THE DEVICE RELAY IS SWITCHED OFF (2026-12-19, author's decision) ────────
+//
+// After the pairing removal this was the one path by which the server passed
+// one browser's message to another: a "Device" viewer stays linked to the
+// session that minted its token, the pushed payload was forwarded UNCHECKED,
+// and nothing tied the two devices to one room. Off until it can be limited
+// (same network, and validated directive lines only). While false: a socket
+// presenting a token is refused, and every relay message type is dropped
+// before any handler sees it. bd_relay.js itself is untouched.
+const DEVICE_RELAY_ENABLED = false;
+const RELAY_TYPES = new Set(['mint_module_token', 'av_push', 'av_pull', 'av_spare_token',
+                             'av_hello', 'av_state_report', 'av_return']);
+let relayOffLogged = false;
+
 io.use((socket, next) => {
+  if (!DEVICE_RELAY_ENABLED) {
+    const auth = socket.handshake && socket.handshake.auth;
+    if (auth && auth.token) return next(new Error('device_relay_disabled'));
+    return next();
+  }
   const verdict = bdRelay.handshake(relay, socket, relayLog);
   if (verdict === 'refused') return next(new Error('module_token_invalid'));
   next();                                        // 'client' or 'viewer'
@@ -1722,7 +1757,13 @@ io.on('connection', async (socket) => {
       // BD passes its OWN sessions map, which it already keeps for pairing. A
       // standalone relay uses the one it makes for itself, and that map is the
       // only thing the relay borrows from its host.
-      if (bdRelay.handleMessage(relay, io, sessions, socket, msg, relayLog)) return;
+      if (!DEVICE_RELAY_ENABLED) {
+        if (msg && RELAY_TYPES.has(msg.type)) {
+          // Logged ONCE per boot: av_push arrives on every stepper press.
+          if (!relayOffLogged) { relayOffLogged = true; console.log('[BD] device relay is off — relay messages are dropped'); }
+          return;
+        }
+      } else if (bdRelay.handleMessage(relay, io, sessions, socket, msg, relayLog)) return;
 
       if (msg.type === 'client_log') {
         // ── TIMESTAMPED (2026-10-08) ──────────────────────────────────────

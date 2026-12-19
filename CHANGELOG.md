@@ -6,6 +6,27 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-19 — three repairs before the response system
+
+Found by the survey for "Building the BD response system"; fixed on the
+author's word the same day. All three verified on a test copy (port 8081) and
+then on the live site.
+
+- **No document is served.** `express.static('.')` serves the whole project
+  folder, so every `.md` in it (tracked or not) answered at
+  `<site>/<file name>`. `PRIVATE_PATHS` now refuses `.md` and `.cypher`.
+  Private working documents live outside the folder from now on.
+- **The four curator.html write routes need the curation code**
+  (`requireCuration`, header `X-BD-Curation-Code`): create-cluster,
+  create-subfamily, save-cluster-parents, save-subfamily-parents. They had no
+  check. curator.html sends the code (same storage key as the viewer's code
+  field; it asks once if absent).
+- **The device relay is switched off** (`DEVICE_RELAY_ENABLED = false` in
+  server.js): a socket presenting a token is refused, relay message types are
+  dropped, the Device button is hidden. `bd_relay.js` is untouched. It stays
+  off until it can be limited (same network, validated directive lines only).
+- Canaries GREEN, build 2026-12-19a.
+
 ## 2026-12-16 — the Back button names where it goes: "Back To: <node>"
 
 - Destination = top of `history`, read as restoreState reads it
