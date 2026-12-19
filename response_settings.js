@@ -37,6 +37,10 @@ const ALL_OFF = Object.freeze({
     sending:     false,   // the server accepts a Send
     publishing:  false,   // an accepted response becomes a node
     suggestions: false,   // the suggestion form (a pointer, not the work)
+    // While true, every switch above applies ONLY to a connection that
+    // presents the curation code. It is how the author tries a step on the
+    // live site before any reader sees it. On unless the file says false.
+    curator_only: true,
   }),
   rewrite: 'off',
 });
@@ -123,7 +127,8 @@ function describeResponseSettings(loaded) {
   const s = loaded.settings;
   const r = s.responses;
   return 'box=' + r.box + ' sending=' + r.sending + ' publishing=' + r.publishing +
-         ' suggestions=' + r.suggestions + ' rewrite=' + s.rewrite +
+         ' suggestions=' + r.suggestions + ' curator_only=' + r.curator_only +
+         ' rewrite=' + s.rewrite +
          ' (from ' + loaded.source + ')' +
          (loaded.problems.length ? ' PROBLEMS: ' + loaded.problems.join('; ') : '');
 }

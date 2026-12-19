@@ -28,6 +28,7 @@ try {
 // from a private file OUTSIDE this folder; absent or unusable means everything
 // off. Nothing reads RESPONSE_SETTINGS yet. See response_settings.js.
 const { loadResponseSettings, describeResponseSettings } = require('./response_settings');
+const responseNodeInfo = require('./response_node_info');
 const RESPONSE_SETTINGS_LOADED = loadResponseSettings();
 const RESPONSE_SETTINGS = RESPONSE_SETTINGS_LOADED.settings;
 console.log('[responses] ' + describeResponseSettings(RESPONSE_SETTINGS_LOADED));
@@ -1819,6 +1820,38 @@ io.on('connection', async (socket) => {
       }
       if (msg.type === 'get_media_files') {
         socket.emit('msg', { type: 'media_files', files: mediaFiles });
+        return;
+      }
+      // ── RESPONSES, increment 1: a node was opened ─────────────────────────
+      //
+      // The page says which node it is showing; the server remembers that and
+      // when (the minimum reading time is measured from it, in a later step)
+      // and answers with switches only: is there a response box here. See
+      // response_node_info.js. The curation code, when the page has one, rides
+      // along so that `curator_only` can be honoured; it is never logged.
+      if (msg.type === 'node_opened') {
+        const uuid = responseNodeInfo.isUuid(msg.node) ? msg.node.toLowerCase() : null;
+        if (!uuid) return;                       // not an address: say nothing
+        // At most one lookup every 150 ms per connection. The page waits 300 ms
+        // for a reader's opens to settle before asking, so anything faster
+        // than this is not a reader.
+        const nowMs = Date.now();
+        if (socket.data._lastNodeOpened && nowMs - socket.data._lastNodeOpened < 150) return;
+        socket.data._lastNodeOpened = nowMs;
+        let node = null;
+        const s = driver.session({ database: 'memgraph' });
+        try {
+          const r = await s.run(
+            'MATCH (n:TextNode) WHERE n.url = $url RETURN n.gateway AS gateway LIMIT 1',
+            { url: 'butterflydreaming.org/n/' + uuid });
+          if (r.records.length) node = { gateway: r.records[0].get('gateway') === true };
+        } catch (err) {
+          console.warn('[responses] node_opened lookup failed: ' + (err && err.message));
+          return;                                // fail closed: no box
+        } finally { await s.close(); }
+        socket.data.nodeOpened = { uuid, at: nowMs };
+        socket.emit('msg', responseNodeInfo.buildNodeInfo(
+          RESPONSE_SETTINGS, curationCodeOk(msg.code), node, uuid));
         return;
       }
       // The reader's page is ready: answer, and the client opens Root's reading

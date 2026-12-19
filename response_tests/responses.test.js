@@ -1,4 +1,4 @@
-// Run with:  node --test response_tests/groundwork.test.js
+// Run with:  node --test response_tests/responses.test.js
 'use strict';
 const test   = require('node:test');
 const assert = require('node:assert');
@@ -75,4 +75,59 @@ test('stand-in rewrite puts the fixed line and the node id in front', () => {
     '\n\nThe butterfly was already awake.');
   assert.throws(() => standInRewrite('not-a-uuid', 'x'));
   assert.throws(() => standInRewrite(id, '   '));
+});
+
+// ── increment 1 ──────────────────────────────────────────────────────────
+const { buildNodeInfo, isUuid } = require('../response_node_info');
+const MSG = require('../response_messages');
+
+const ID = '884a9847-b15a-4ff9-994d-80a1c303c5d1';
+const settingsWith = (responses) => ({
+  responses: Object.assign({}, ALL_OFF.responses, responses), rewrite: 'off' });
+
+test('curator_only is on unless the file says otherwise', () => {
+  assert.strictEqual(ALL_OFF.responses.curator_only, true);
+  withFile('module.exports = { responses: { box: true } };', (f) => {
+    assert.strictEqual(loadResponseSettings(f).settings.responses.curator_only, true);
+  });
+});
+
+test('node_info: everything off gives no box, with or without the code', () => {
+  assert.strictEqual(buildNodeInfo(ALL_OFF, false, { gateway: false }, ID).box, false);
+  assert.strictEqual(buildNodeInfo(ALL_OFF, true,  { gateway: false }, ID).box, false);
+});
+
+test('node_info: box on and curator_only shows the box only with the code', () => {
+  const s = settingsWith({ box: true });
+  assert.strictEqual(buildNodeInfo(s, false, { gateway: false }, ID).box, false);
+  assert.strictEqual(buildNodeInfo(s, true,  { gateway: false }, ID).box, true);
+});
+
+test('node_info: curator_only false shows the box to everyone', () => {
+  const s = settingsWith({ box: true, curator_only: false });
+  assert.strictEqual(buildNodeInfo(s, false, { gateway: false }, ID).box, true);
+});
+
+test('node_info: no box on a gateway or on an address the database does not hold', () => {
+  const s = settingsWith({ box: true, curator_only: false });
+  assert.strictEqual(buildNodeInfo(s, false, { gateway: true }, ID).box, false);
+  assert.strictEqual(buildNodeInfo(s, false, null, ID).box, false);
+  assert.strictEqual(buildNodeInfo(s, false, null, ID).accepts, false);
+});
+
+test('node_info carries switches only', () => {
+  const info = buildNodeInfo(settingsWith({ box: true }), true, { gateway: false }, ID);
+  assert.deepStrictEqual(Object.keys(info).sort(), ['accepts', 'box', 'node', 'sending', 'type']);
+});
+
+test('isUuid', () => {
+  assert.ok(isUuid(ID));
+  assert.ok(!isUuid(ID + 'x'));
+  assert.ok(!isUuid(null));
+});
+
+test('an unknown message code gives the generic wording', () => {
+  assert.strictEqual(MSG.message('no_such_code'), MSG.MESSAGES.could_not_send);
+  assert.strictEqual(MSG.message('not_open'), MSG.MESSAGES.not_open);
+  assert.strictEqual(MSG.message('constructor'), MSG.MESSAGES.could_not_send);
 });

@@ -17,7 +17,7 @@
      "css build (none — pre-marker)" while painting the NEW canary colour,
      which is a combination that cannot happen and so could only mean the
      property was not being read. The check caught its own installation.  */
-  --bd-css-build: "2026-12-19d";
+  --bd-css-build: "2026-12-19e";
   /* 2026-08-27 — BD's system gold, desaturated from #FFD700 (100 sat) to
      50. Designer feedback singled out the top-row buttons and the helper
      card header as the loudest thing on screen.
@@ -381,11 +381,106 @@ body.text-node #av-sync-note { display: none; }
    on the left (::before) balances #jb-right, also flex:1 and right-justified,
    so Back sits at the true centre whenever the right-hand group fits in its
    half, and is pushed left of centre (never overlapped) on a narrow phone. */
-#bd-toppanel::before {
-  content: '';
+/* 2026-12-19 — the spacer is a real element now, #jb-left, because it holds
+   the Respond button. Same job: flex:1 on the left balancing #jb-right. */
+#jb-left {
   flex: 1 1 0;
   min-width: 0;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
 }
+/* Respond: the same shape and weight as View and Device opposite it, with a
+   solid light border so it reads as a control without relying on colour. */
+#respond-btn {
+  flex: 0 0 auto;
+  height: 44px;
+  box-sizing: border-box;
+  padding: 0 9px;
+  background: #1a1a20;
+  border: 2px solid rgba(255,255,255,0.5);
+  border-radius: 4px;
+  color: #cfd6e0;
+  font-family: sans-serif;
+  font-size: 10px;
+  font-weight: bold;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#respond-btn:hover   { filter: brightness(1.3); }
+#respond-btn[hidden] { display: none; }
+body.response-open #respond-btn { background: #ffffff; color: #000000; border-color: #ffffff; }
+body.view-active #respond-btn,
+body.view-active #response-sheet { display: none; }
+
+/* THE RESPONSE SHEET — directly under the text pane, over the Back row and the
+   top of the graph. top/left/width are set by response_box.js from the pane's
+   own rectangle. White on near-black throughout; the one accent is weight. */
+#response-sheet {
+  position: fixed;
+  z-index: 40;                           /* over the Back row (6) and the canvas */
+  box-sizing: border-box;
+  padding: 10px 12px 12px;
+  overflow-y: auto;
+  background: #101014;
+  border: 2px solid #ffffff;
+  border-radius: 0 0 8px 8px;
+  color: #ffffff;
+  font-family: sans-serif;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+}
+#response-sheet[hidden] { display: none; }
+#response-sheet .rs-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+#response-sheet .rs-title { font-size: 15px; font-weight: bold; min-width: 0; overflow-wrap: anywhere; }
+#response-sheet .rs-guidance { margin: 0 0 8px; font-size: 13px; line-height: 1.4; color: #d0d0d8; }
+#response-text {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 96px;
+  padding: 8px;
+  resize: vertical;
+  background: #000000;
+  color: #ffffff;
+  border: 1px solid #9a9aa6;
+  border-radius: 4px;
+  font-family: sans-serif;
+  font-size: 16px;                       /* 16px or iOS zooms the page on focus */
+  line-height: 1.4;
+}
+#response-text:focus { outline: 2px solid #ffffff; outline-offset: 1px; }
+#response-sheet .rs-row { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+#response-sheet button {
+  min-height: 36px;
+  padding: 0 12px;
+  background: #1a1a20;
+  color: #ffffff;
+  border: 2px solid rgba(255,255,255,0.5);
+  border-radius: 4px;
+  font-family: sans-serif;
+  font-size: 13px;
+  font-weight: bold;
+  cursor: pointer;
+}
+#response-sheet button:hover { filter: brightness(1.3); }
+#response-sheet .rs-send { min-height: 44px; padding: 0 22px; background: #ffffff; color: #000000; border-color: #ffffff; font-size: 15px; }
+#response-sheet .rs-count { font-size: 13px; color: #d0d0d8; }
+#response-sheet .rs-count.out { color: #ffffff; font-weight: bold; text-decoration: underline; }
+#response-sheet .rs-status { margin: 8px 0 0; min-height: 18px; font-size: 13px; line-height: 1.4; color: #d0d0d8; }
+#response-sheet .rs-status.strong { color: #ffffff; font-weight: bold; }
+#response-sheet .rs-drafts { margin-top: 8px; font-size: 13px; }
+#response-sheet .rs-drafts summary { cursor: pointer; color: #d0d0d8; }
+#response-sheet .rs-drafts ul { list-style: none; margin: 6px 0 0; padding: 0; }
+#response-sheet .rs-drafts li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid #2a2a32; }
+#response-sheet .rs-drafts .rs-draft-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+#response-sheet .rs-drafts .rs-none { color: #a0a0aa; }
 #back-btn {
   min-width: 150px;
   max-width: 46%;
@@ -2006,7 +2101,7 @@ body.edit-active #sr-wrap-btn    { display: inline-block; }
   z-index: 10;
   background: rgba(0, 0, 0, 0.75);
   color: #fff;
-  border: 2px solid #27ae60;             /* CANARY — green (was red) */
+  border: 2px solid #2980b9;             /* CANARY — blue (was green) */
   border-radius: 0;
   font-family: sans-serif;
   font-size: 11px;
@@ -3356,7 +3451,7 @@ body.view-active > #copy-link-fallback { z-index: 70; }
      button carries the same colour, to be checked without leaving View. It
      rotates WITH the #copy-link-btn border, same commit, same hex. 1px, not
      2px: the view bar is measured to the pixel (see the note below). */
-  border: 1px solid #27ae60;             /* CANARY — green (was red) */
+  border: 1px solid #2980b9;             /* CANARY — blue (was green) */
   color: #d8d8d0;
   /* TWO LINES AND SMALLER TYPE, so the full name costs LESS width than the
      one-word version did: "Copy" at 10px is ~24px of glyphs against ~32px at

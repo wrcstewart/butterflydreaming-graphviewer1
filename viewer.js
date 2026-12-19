@@ -2539,7 +2539,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-19d' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-19e' };
 
 let bdViewTitleText = '';
 
@@ -6601,6 +6601,23 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     }
     lastReadNodeId = cytoNode.id();
     lastReadNodeCy = instanceCy;
+    // RESPONSES (2026-12-19) — say which node is now being read. The response
+    // box (response_box.js) listens; nothing here knows it exists. Main canvas
+    // only: a breadcrumb chip being marked is not a node being opened.
+    if (central) {
+      try {
+        // The name as the card's own heading gives it: a text usually has no
+        // `name`, only a title, and its part number within the section.
+        let readName = cytoNode.data('name') || cytoNode.data('title') ||
+                       cytoNode.data('source_text') || '';
+        try {
+          const part = textNodePartNumber(cytoNode);
+          if (part != null && !/\(\s*part\b/i.test(readName)) readName += ' (part ' + part + ')';
+        } catch (_) { /* the bare name will do */ }
+        document.dispatchEvent(new CustomEvent('bd:node-read', {
+          detail: { uuid: nodeUuid(cytoNode), name: readName } }));
+      } catch (_) { /* the box is an extra; reading never depends on it */ }
+    }
     if (central) {
       // The white mark is stamped by renderMarks().
       renderMarks();
@@ -6852,6 +6869,21 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     openNodeAsTap(target, { fresh: true });
   }, true);
 
+  // RESPONSES (2026-12-19) — the drafts list asks for a node to be opened, by
+  // uuid. Same open as a link inside a text, and unlike that one it works in
+  // Create too: a draft's row is a control, not a word in a sentence.
+  document.addEventListener('bd:open-node', (e) => {
+    const uuid = e && e.detail && e.detail.uuid;
+    if (typeof uuid !== 'string') return;
+    const target = cy.nodes().filter(n => nodeUuid(n) === uuid).first();
+    if (!target || !target.length) {
+      try { prependSystemCard('That draft was written for a node this ButterflyDreaming no longer holds.'); }
+      catch (err) { console.warn('[responses] could not post the not-found card', err); }
+      return;
+    }
+    openNodeAsTap(target, { fresh: true });
+  });
+
 
 
 
@@ -6934,6 +6966,9 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
       } catch (_) {}
       lastReadNodeId = null;
       lastReadNodeCy = null;
+      try {
+        document.dispatchEvent(new CustomEvent('bd:node-read', { detail: { uuid: null, name: '' } }));
+      } catch (_) {}
       // The node may still carry the partner's blue mark — clearing OUR mark
       // must not take theirs with it. Re-render from the remaining state.
       try { renderMarks(); } catch (_) {}
@@ -10822,6 +10857,10 @@ async function init() {
 
   const MAX_IDLE_MS = 60 * 60 * 1000; // 60 min idle → session considered ended
   const wsRef = { current: ws, lastActivity: Date.now(), maxIdleMs: MAX_IDLE_MS };
+  // RESPONSES (2026-12-19) — the response box reaches the connection through
+  // this and nothing else. A function, because the socket is replaced on a
+  // reconnect and a stored reference would go stale.
+  window.BD_READER_SOCKET = () => wsRef.current;
 
   // MM3 revised (2026-07-12) — anti-self-pair, not cross-tab kick. Server
   // stamps ws.deviceId from the bd_device_id cookie on each connection and

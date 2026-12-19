@@ -6,6 +6,34 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-19 — the response box (increment 1), for the curator only
+
+- **A Respond button** at the left of the Back row, on a text that takes
+  responses. It opens a sheet directly under the text pane: the guidance,
+  the box, a character count, Send, and "Your drafts on this device".
+- **Nothing typed leaves the device.** Send says sending is not open yet. A
+  draft is saved in the browser's own storage 0.4 s after a keystroke, one
+  per text, and is there after a reload. No line of the box's code writes
+  the text to the console, which is forwarded to the server's log.
+- **Paste is plain** (a textarea). A pasted draft whose `%%bd_node_url` line
+  names another text is refused with the fixed message.
+- **`node_opened` / `node_info`:** the page says which node it is showing;
+  the server answers with switches only. A gateway, and a node that is not a
+  text, has no box.
+- **`responses.curator_only`** (new, on by default): every response switch
+  applies only to a connection that presents the curation code. The box is
+  on for the curator and invisible to readers.
+- New files: `response_box.js`, `response_messages.js` (every wording, one
+  file, shared with the server), `response_node_info.js`. `viewer.js` gains
+  three hooks (`bd:node-read`, `bd:open-node`, `BD_READER_SOCKET`) and is
+  otherwise untouched. `#jb-left` replaces the Back row's `::before` spacer.
+- Tested on a second instance, then live: type, reload, draft still there;
+  another text's box is empty; the drafts list opens the other text; the two
+  length messages; paste for this text and for another; the sheet follows
+  the pane in Create and is hidden in View; with no code or a wrong code the
+  button is absent. `node --test response_tests/responses.test.js` passes
+  (15). Canaries BLUE, build 2026-12-19e.
+
 ## 2026-12-19 — groundwork for the response system (increment 0)
 
 Repairs and scaffolding only. Nothing a reader can do has been added.
