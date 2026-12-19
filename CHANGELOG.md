@@ -6,6 +6,23 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-19 — a visit ends at 90 minutes; more nodes take responses
+
+- **A visit ends 90 minutes after the tab was opened** (author's decision).
+  The page saves any draft, disconnects and shows "This visit has reached 90
+  minutes and has ended" with Reload. The start is kept in `sessionStorage`,
+  so a reload inside the 90 minutes is the same visit. A browser with the
+  curation code entered is exempt, as it is from the 60-minute idle expiry,
+  which is unchanged.
+- **Any node that holds text takes responses,** not only texts: Root,
+  Methods, Ethics and Law and the other Entry and Family nodes with prose.
+  Gateways still do not. Root says which node it is at first arrival, so its
+  Respond button does not wait for a tap. Still curator only.
+- Tested: a visit made to look 91 minutes old ended on the next minute's
+  check with the draft saved and the connection closed; Respond shows on
+  Root at arrival, on Methods and on a text, with the code. Canaries RED,
+  build 2026-12-19f.
+
 ## 2026-12-19 — the response box (increment 1), for the curator only
 
 - **A Respond button** at the left of the Back row, on a text that takes

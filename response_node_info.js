@@ -6,7 +6,7 @@
 //   settings    the frozen settings from response_settings.js.
 //   curationOk  true when this message carried the right curation code.
 //   node        what the database holds for the address:
-//               null (no such text), or { gateway: boolean }.
+//               null (no node there that holds text), or { gateway: boolean }.
 //   uuid        the node's uuid, already checked for shape by the caller.
 // Returns the `node_info` message. It carries switches and numbers only,
 // never text.
@@ -31,9 +31,11 @@ function switchesFor(settings, curationOk) {
 
 function buildNodeInfo(settings, curationOk, node, uuid) {
   const sw = switchesFor(settings, curationOk);
-  // A response hangs from a TEXT. A gateway is a signpost into a cluster, not
-  // a text to respond to. (Whether a response may hang from an Entry, Family
-  // or Cluster is an open design question; for now it may not.)
+  // A response hangs from ANY NODE THAT HOLDS TEXT (the author, 2026-12-19):
+  // a text, and also Root, Methods, Ethics and Law and the other Entry and
+  // Family nodes that carry prose. The caller's lookup decides what "holds
+  // text" means. A gateway is a signpost into a cluster, not something to
+  // respond to.
   const accepts = !!node && node.gateway !== true;
   return {
     type:    'node_info',

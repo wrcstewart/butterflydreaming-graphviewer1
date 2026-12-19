@@ -396,6 +396,8 @@ function start() {
     .observe(document.body, { attributes: true, attributeFilter: ['class'] });
   // A draft typed and the tab closed before the timer fired is still a draft.
   window.addEventListener('pagehide', saveNow);
+  // The visit is closing at 90 minutes (viewer.js): keep what was being written.
+  document.addEventListener('bd:visit-ending', saveNow);
 
   // The curation code decides whether a curator-only box shows, so ask again
   // when the field changes.

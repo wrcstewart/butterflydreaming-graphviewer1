@@ -2539,7 +2539,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-19e' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-19f' };
 
 let bdViewTitleText = '';
 
@@ -8063,6 +8063,15 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
       // like a second tap — it advances (or, with Root down to one chunk, just
       // navigates) instead of reading from the top.
       if (readingState) readingState.primed = true;
+      // RESPONSES (2026-12-19) — Root's text is on screen from here, without a
+      // tap and so without markReadNode. Say so, or Root has no Respond button
+      // until the reader happens to tap it.
+      if (!lastReadNodeId) {
+        try {
+          document.dispatchEvent(new CustomEvent('bd:node-read', {
+            detail: { uuid: nodeUuid(rootNode), name: rootNode.data('name') || '' } }));
+        } catch (_) {}
+      }
     }
   }
 
@@ -10856,6 +10865,35 @@ async function init() {
   }
 
   const MAX_IDLE_MS = 60 * 60 * 1000; // 60 min idle → session considered ended
+  // A VISIT ENDS AFTER 90 MINUTES (the author's decision, 2026-12-19).
+  //
+  // "A session is from the opening of a BD tab till either it expires or 90
+  // minutes elapses", and at 90 minutes "BD should shut gracefully". It is the
+  // session the response system counts sends against, so it has to have an
+  // end that does not depend on the reader going idle.
+  //
+  // The start is kept in sessionStorage: it survives a reload (a reload is not
+  // a new visit) and goes when the tab is closed. It is cleared at the moment
+  // the visit ends, so the Reload button on the overlay begins a new one.
+  // Storage refused (some private windows) falls back to this page load.
+  //
+  // What does NOT restart with a new visit: the server's own totals for the
+  // day. Those are counted there, per network, and no tab can reset them.
+  const MAX_VISIT_MS = 90 * 60 * 1000;
+  const VISIT_KEY = 'bd_visit_started';
+  const visitStartedAt = (() => {
+    try {
+      const v = Number(sessionStorage.getItem(VISIT_KEY));
+      if (v > 0 && v <= Date.now()) return v;
+      sessionStorage.setItem(VISIT_KEY, String(Date.now()));
+    } catch (_) { /* no storage: this load is the visit */ }
+    return Date.now();
+  })();
+  let visitStart = visitStartedAt;
+  const restartVisitClock = () => {
+    visitStart = Date.now();
+    try { sessionStorage.setItem(VISIT_KEY, String(visitStart)); } catch (_) {}
+  };
   const wsRef = { current: ws, lastActivity: Date.now(), maxIdleMs: MAX_IDLE_MS };
   // RESPONSES (2026-12-19) — the response box reaches the connection through
   // this and nothing else. A function, because the socket is replaced on a
@@ -10925,6 +10963,27 @@ async function init() {
       console.log('[BD] curation code cleared — idle expiry active again');
       curatingTicks = 0;
       wsRef.lastActivity = Date.now();
+      // The same for the 90-minute visit: a sitting with the code entered does
+      // not count towards it, so clearing the field starts a fresh visit.
+      restartVisitClock();
+      return;
+    }
+    // 90 MINUTES SINCE THE TAB WAS OPENED: close the visit, however active.
+    // Checked before the idle test so the reader is told the true reason.
+    // (With the curation code entered this is never reached: see above.)
+    if (Date.now() - visitStart > MAX_VISIT_MS) {
+      clearInterval(idleTimer);
+      console.log('[BD] visit ended at 90 minutes');
+      // Let anything holding unsaved words save them first (the response box
+      // writes its draft on this).
+      try { document.dispatchEvent(new CustomEvent('bd:visit-ending')); } catch (_) {}
+      try { sessionStorage.removeItem(VISIT_KEY); } catch (_) {}
+      wsRef.expired = true;
+      try { if (wsRef.current) wsRef.current.disconnect(); }
+      catch (err) { console.warn('[BD] visit-end disconnect failed', err); }
+      showSessionExpired('This visit has reached 90 minutes and has ended. ' +
+                         'Anything you were writing is saved on this device. ' +
+                         'Please reload to begin a new visit.');
       return;
     }
     if (Date.now() - wsRef.lastActivity > MAX_IDLE_MS) {

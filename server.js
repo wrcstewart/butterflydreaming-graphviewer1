@@ -1842,7 +1842,10 @@ io.on('connection', async (socket) => {
         const s = driver.session({ database: 'memgraph' });
         try {
           const r = await s.run(
-            'MATCH (n:TextNode) WHERE n.url = $url RETURN n.gateway AS gateway LIMIT 1',
+            // Any node at this address that holds text: a TextNode, or an
+            // Entry / Family / Root carrying prose (the author, 2026-12-19).
+            'MATCH (n) WHERE n.url = $url AND n.text IS NOT NULL AND size(n.text) > 0 ' +
+            'RETURN n.gateway AS gateway LIMIT 1',
             { url: 'butterflydreaming.org/n/' + uuid });
           if (r.records.length) node = { gateway: r.records[0].get('gateway') === true };
         } catch (err) {
