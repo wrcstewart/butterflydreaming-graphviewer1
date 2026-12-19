@@ -1,8 +1,9 @@
 // THE RESPONSE BOX (increment 1, 2026-12-19).
 //
 // A reader writes a response to the text in front of them. This file is the
-// box, its drafts, and nothing else: SENDING IS NOT BUILT YET, and pressing
-// Send says so.
+// box, its drafts, and (increment 2) the notice shown when Send is pressed,
+// with its reflective pause. SENDING IS NOT BUILT YET: confirming the notice
+// says so.
 //
 // HOW IT MEETS THE REST OF BD. It knows nothing of viewer.js's insides and
 // viewer.js knows nothing of it. Four seams, all listed here:
@@ -164,11 +165,31 @@ function build() {
   const draftsList = el('ul');
   drafts.append(draftsSum, draftsList);
 
-  sheet.append(head, guidance, terms, tools, box, row, status, drafts);
+  // Two faces of the one sheet: writing, and the notice shown on Send.
+  const compose = el('div', { class: 'rs-compose' });
+  compose.append(guidance, terms, tools, box, row, status, drafts);
+
+  const notice = el('div', { class: 'rs-notice', hidden: '' });
+  notice.appendChild(el('h3', null, MSG.NOTICE_HEADING));
+  MSG.NOTICE.forEach((para) => notice.appendChild(el('p', null, para)));
+  const noticeWait = el('p', { class: 'rs-notice-wait', 'aria-live': 'polite' });
+  const noticeRow = el('div', { class: 'rs-row' });
+  const confirm = el('button', { type: 'button', class: 'rs-send', disabled: '' },
+    MSG.LABELS.notice_confirm);
+  const back = el('button', { type: 'button' }, MSG.LABELS.notice_back);
+  noticeRow.append(confirm, back);
+  // The count and the two buttons stay in view at the foot of the sheet while
+  // the notice scrolls above them: on a phone the notice is taller than the
+  // sheet, and a reader must not have to hunt for the way on or the way back.
+  const noticeFoot = el('div', { class: 'rs-notice-foot' });
+  noticeFoot.append(noticeWait, noticeRow);
+  notice.appendChild(noticeFoot);
+
+  sheet.append(head, compose, notice);
   document.body.appendChild(sheet);
 
   els = { btn, sheet, title, close, box, send, count, status, drafts, draftsSum, draftsList,
-          mic, bring };
+          mic, bring, compose, notice, noticeWait, confirm, back };
   return true;
 }
 
@@ -273,6 +294,7 @@ function openSheet() {
 
 function closeSheet() {
   saveNow();
+  hideNotice();
   state.open = false;
   els.sheet.hidden = true;
   document.body.classList.remove('response-open');
@@ -328,7 +350,7 @@ function onServerMessage(m) {
   if (!m || m.type !== 'node_info') return;
   // An answer about a node the reader has since left is not about this one.
   if (!state.node || m.node !== state.node.uuid) return;
-  state.info = { box: m.box === true, sending: m.sending === true };
+  state.info = { box: m.box === true, sending: m.sending === true, pause: m.pause };
   paintButton();
 }
 
@@ -341,6 +363,7 @@ function onNodeRead(e) {
   saveNow();                                            // the draft we are leaving
   state.node = uuid ? { uuid, name: String(d.name || '') } : null;
   state.info = null;                                    // unknown until the server answers
+  hideNotice();                                         // a notice is for one node
   if (state.open) {
     if (state.node) { loadDraftIntoBox(); paintDrafts(); }
     else closeSheet();
@@ -468,6 +491,58 @@ function onSend() {
   const n = els.box.value.trim().length;
   if (n < MSG.MIN_CHARS) { setStatus(MSG.message('too_short'), true); return; }
   if (n > MSG.MAX_CHARS) { setStatus(MSG.message('too_long'), true); return; }
+  showNotice();
+}
+
+// ── The notice, and the reflective pause ───────────────────────────────────
+//
+// Send does not send. It shows the notice, and the notice's own button stays
+// inactive for the pause (seconds, from the server's node_info; 10 if it did
+// not say). The count is in words on the page, so it does not depend on
+// colour or on noticing a greyed button. Leaving the notice by any route,
+// Go back, Close, or opening another node, cancels it; coming back to it
+// starts the pause again from the top.
+let noticeTimer = null;
+
+function pauseSeconds() {
+  const p = state.info && state.info.pause;
+  return (Number.isInteger(p) && p >= 0 && p <= 120) ? p : 10;
+}
+
+function showNotice() {
+  hideNotice();
+  let left = pauseSeconds();
+  els.compose.hidden = true;
+  els.notice.hidden = false;
+  els.sheet.scrollTop = 0;
+  const paint = () => {
+    els.confirm.disabled = left > 0;
+    els.noticeWait.textContent = left > 0
+      ? MSG.LABELS.notice_wait + ' ' + left + (left === 1 ? ' second.' : ' seconds.')
+      : '';
+  };
+  paint();
+  if (left > 0) {
+    noticeTimer = setInterval(() => {
+      left -= 1;
+      paint();
+      if (left <= 0) { clearInterval(noticeTimer); noticeTimer = null; }
+    }, 1000);
+  }
+}
+
+function hideNotice() {
+  if (noticeTimer) { clearInterval(noticeTimer); noticeTimer = null; }
+  if (!els) return;
+  els.notice.hidden = true;
+  els.compose.hidden = false;
+  els.confirm.disabled = true;
+}
+
+// Confirmed. Sending arrives in increment 3; until then, say so.
+function onConfirm() {
+  if (els.confirm.disabled) return;
+  hideNotice();
   setStatus(MSG.message('not_open'), true);
 }
 
@@ -480,6 +555,8 @@ function start() {
   els.btn.addEventListener('click', () => (state.open ? closeSheet() : openSheet()));
   els.close.addEventListener('click', closeSheet);
   els.send.addEventListener('click', onSend);
+  els.confirm.addEventListener('click', onConfirm);
+  els.back.addEventListener('click', hideNotice);
   els.box.addEventListener('input', () => { paintCount(); saveSoon(); });
   els.box.addEventListener('paste', onPaste);
 

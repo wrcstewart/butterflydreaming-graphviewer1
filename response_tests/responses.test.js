@@ -83,7 +83,8 @@ const MSG = require('../response_messages');
 
 const ID = '884a9847-b15a-4ff9-994d-80a1c303c5d1';
 const settingsWith = (responses) => ({
-  responses: Object.assign({}, ALL_OFF.responses, responses), rewrite: 'off' });
+  responses: Object.assign({}, ALL_OFF.responses, responses), rewrite: 'off',
+  timing: ALL_OFF.timing });
 
 test('curator_only is on unless the file says otherwise', () => {
   assert.strictEqual(ALL_OFF.responses.curator_only, true);
@@ -138,7 +139,8 @@ test('the length limit is 5,000 and the wording says so', () => {
 
 test('node_info carries switches only', () => {
   const info = buildNodeInfo(settingsWith({ box: true }), true, { isText: true, gateway: false }, ID);
-  assert.deepStrictEqual(Object.keys(info).sort(), ['accepts', 'box', 'node', 'sending', 'type']);
+  assert.deepStrictEqual(Object.keys(info).sort(), ['accepts', 'box', 'node', 'pause', 'sending', 'type']);
+  assert.strictEqual(info.pause, 10);
 });
 
 test('isUuid', () => {
@@ -161,4 +163,28 @@ test('node_info: a navigation node takes no response; an information page does',
   assert.strictEqual(buildNodeInfo(s, false, { isText: false, underInformation: true, hasText: true }, ID).box, true);
   // An empty page under Information has nothing to respond to.
   assert.strictEqual(buildNodeInfo(s, false, { isText: false, underInformation: true, hasText: false }, ID).box, false);
+});
+
+// ── increment 2 ──────────────────────────────────────────────────────────
+test('the pause is 10 seconds unless the file says otherwise, and is range-checked', () => {
+  assert.strictEqual(ALL_OFF.timing.notice_pause_seconds, 10);
+  withFile('module.exports = { timing: { notice_pause_seconds: 25 } };', (f) => {
+    assert.strictEqual(loadResponseSettings(f).settings.timing.notice_pause_seconds, 25);
+  });
+  withFile('module.exports = { responses: { box: true }, timing: { notice_pause_seconds: 500 } };', (f) => {
+    const r = loadResponseSettings(f);
+    assert.strictEqual(r.source, 'failed');
+    assert.deepStrictEqual(r.settings, ALL_OFF);
+  });
+  withFile("module.exports = { timing: { notice_pause_seconds: '10' } };", (f) => {
+    assert.strictEqual(loadResponseSettings(f).source, 'failed');
+  });
+});
+
+test('the notice has the brief\'s four paragraphs and the origin sentence', () => {
+  assert.strictEqual(MSG.NOTICE.length, 4);
+  assert.ok(MSG.NOTICE[0].includes('public domain (CC0)'));
+  assert.ok(MSG.NOTICE[0].includes('must be your own work'));
+  assert.ok(MSG.NOTICE[2].includes('outside AI service'));
+  assert.ok(!/compl(y|ies|iant)|exempt/i.test(MSG.NOTICE.join(' ')));
 });

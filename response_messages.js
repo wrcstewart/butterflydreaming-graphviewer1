@@ -41,12 +41,41 @@
       'What you send must be your own work, or already in the public domain. ' +
       'By sending, you release it into the public domain (CC0).',
 
+    // THE NOTICE BEFORE SENDING. The brief's four paragraphs, with one
+    // sentence added on 2026-12-19 at the author's request and approved by
+    // him in the short form above: "What you send must be your own work, or
+    // already in the public domain." Still to be read by a solicitor.
+    NOTICE_HEADING: 'Before you send',
+    NOTICE: [
+      'Your response is a comment on this text. ButterflyDreaming will review ' +
+      'it for safety and, if it is published, will reshape it into a new node ' +
+      'under our own responsibility. A published node may later be removed. ' +
+      'What you send must be your own work, or already in the public domain. ' +
+      'By sending, you release your response into the public domain (CC0).',
+
+      'We don\'t publish responses word for word. Reshaping them protects your ' +
+      'anonymity, since writing style can identify a person, and prevents ' +
+      'hidden messages being passed through the graph. Music and image ' +
+      'settings are choices among variations we have designed.',
+
+      'Screening and rewriting use an outside AI service. Before it sees a ' +
+      'response, checks on our own server look for anything that could ' +
+      'identify you or another person, and a response that contains it is not ' +
+      'sent on. Nothing about you or your device is sent.',
+
+      'You are free to keep or share your own words elsewhere. If you do, ' +
+      'others may connect them with you.',
+    ],
+
     LABELS: {
       open_button:    'Respond',
       heading:        'Your response to:',
       placeholder:    'Write your response here',
       send:           'Send',
       close:          'Close',
+      notice_confirm: 'Send my response',
+      notice_wait:    'Please read the notice. You can send in',   // + " 8 seconds"
+      notice_back:    'Go back to my response',
       drafts_heading: 'Your drafts on this device',
       drafts_none:    'No drafts on this device.',
       draft_open:     'Open',

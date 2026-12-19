@@ -12,4 +12,7 @@ module.exports = {
     curator_only: true,   // true: only a browser with the curation code sees any of it
   },
   rewrite: 'off',        // 'off' or 'stand_in' (test only, curation code needed)
+  timing: {
+    notice_pause_seconds: 10,   // the pause before the notice's confirm button works
+  },
 };

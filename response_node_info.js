@@ -53,6 +53,9 @@ function buildNodeInfo(settings, curationOk, node, uuid) {
     accepts: accepts,
     box:     sw.box && accepts,
     sending: sw.sending && accepts,
+    // The reflective pause, in seconds: how long the notice shows before its
+    // confirm button works. A number, never text.
+    pause:   settings.timing.notice_pause_seconds,
   };
 }
 

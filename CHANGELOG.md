@@ -6,6 +6,25 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-19 — the notice before sending, and the pause (increment 2)
+
+- **Send shows the notice,** not a send: the brief's four paragraphs under
+  "Before you send", with the sentence the author approved added to the
+  first ("What you send must be your own work, or already in the public
+  domain."). All of it is `NOTICE` in `response_messages.js`.
+- **The reflective pause:** "Send my response" is inactive for 10 seconds,
+  and a line above it counts them down in words. The length is
+  `timing.notice_pause_seconds` in the private settings (0 to 120), sent to
+  the page in `node_info`.
+- The count and both buttons stay at the foot of the sheet while the notice
+  scrolls, so on a phone neither is below the fold. Go back, Close, or
+  opening another node cancels the notice; returning starts the pause again.
+- Confirming says sending is not open yet. Nothing leaves the device.
+- Tested live: notice shown with four paragraphs, an early press does
+  nothing, the count runs down, the button becomes active, confirm gives
+  the "not open yet" message with the text kept, Go back and Close cancel.
+  Tests pass (22). Still curator only. Canaries GREEN, build 2026-12-19m.
+
 ## 2026-12-19 — the window says the words must be the sender's own
 
 - The bold line now reads: "Every response is reviewed for safety before

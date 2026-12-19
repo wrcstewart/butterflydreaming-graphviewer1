@@ -43,7 +43,17 @@ const ALL_OFF = Object.freeze({
     curator_only: true,
   }),
   rewrite: 'off',
+  // Times, in whole seconds. These are not switches, so "all off" leaves them
+  // at their ordinary values.
+  timing: Object.freeze({
+    // THE REFLECTIVE PAUSE: how long the notice is on screen before its
+    // confirm button can be pressed. 0 to 120.
+    notice_pause_seconds: 10,
+  }),
 });
+
+// The allowed range of each time, [least, most].
+const TIMING_RANGE = { notice_pause_seconds: [0, 120] };
 
 function privateFilePath() {
   return process.env.BD_RESPONSE_CONFIG ||
@@ -104,6 +114,24 @@ function loadResponseSettings(filePath) {
     }
   }
 
+  const timing = Object.assign({}, ALL_OFF.timing);
+  if ('timing' in raw) {
+    if (!raw.timing || typeof raw.timing !== 'object') {
+      bad = true; problems.push('timing must be a group of times');
+    } else {
+      Object.keys(raw.timing).forEach((k) => {
+        if (!(k in ALL_OFF.timing)) { problems.push('unknown name ignored: timing.' + k); return; }
+        const v = raw.timing[k], range = TIMING_RANGE[k];
+        if (!Number.isInteger(v) || v < range[0] || v > range[1]) {
+          bad = true;
+          problems.push('timing.' + k + ' must be a whole number from ' + range[0] + ' to ' + range[1]);
+          return;
+        }
+        timing[k] = v;
+      });
+    }
+  }
+
   // A SWITCH THAT NEEDS ANOTHER. Publishing with nothing to rewrite, or with
   // sending off, cannot mean anything, so it is treated as a mistake in the
   // file and not quietly accepted.
@@ -116,7 +144,8 @@ function loadResponseSettings(filePath) {
 
   if (bad) return { settings: ALL_OFF, source: 'failed', problems };
   return {
-    settings: Object.freeze({ responses: Object.freeze(responses), rewrite }),
+    settings: Object.freeze({ responses: Object.freeze(responses), rewrite,
+                              timing: Object.freeze(timing) }),
     source: 'file',
     problems,
   };
@@ -129,6 +158,7 @@ function describeResponseSettings(loaded) {
   return 'box=' + r.box + ' sending=' + r.sending + ' publishing=' + r.publishing +
          ' suggestions=' + r.suggestions + ' curator_only=' + r.curator_only +
          ' rewrite=' + s.rewrite +
+         ' pause=' + s.timing.notice_pause_seconds + 's' +
          ' (from ' + loaded.source + ')' +
          (loaded.problems.length ? ' PROBLEMS: ' + loaded.problems.join('; ') : '');
 }
