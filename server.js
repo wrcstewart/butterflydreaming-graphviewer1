@@ -5,6 +5,7 @@ const fs      = require('fs');
 const express = require('express');
 const { Server: SocketIOServer } = require('socket.io');
 const neo4j = require('neo4j-driver');
+const { dbLogin } = require('./db_login');   // the login lives in config.js, not here
 
 // Scan project directory for eligible media files (D_ = default, A_ = alternate).
 // Restart server to pick up new files.
@@ -22,6 +23,14 @@ try {
   const cfg = require('./config');
   CURATION_CODE = cfg.CURATION_CODE || null;
 } catch { /* no config — curation disabled */ }
+
+// THE RESPONSE SYSTEM'S SWITCHES (2026-12-19, groundwork). Read once at start,
+// from a private file OUTSIDE this folder; absent or unusable means everything
+// off. Nothing reads RESPONSE_SETTINGS yet. See response_settings.js.
+const { loadResponseSettings, describeResponseSettings } = require('./response_settings');
+const RESPONSE_SETTINGS_LOADED = loadResponseSettings();
+const RESPONSE_SETTINGS = RESPONSE_SETTINGS_LOADED.settings;
+console.log('[responses] ' + describeResponseSettings(RESPONSE_SETTINGS_LOADED));
 
 
 // The CURATION code — write access to the corpus.
@@ -226,8 +235,10 @@ app.use((req, res, next) => {
   let p;
   try { p = decodeURIComponent(req.path); } catch (_) { p = req.path; }
   if (PRIVATE_PATHS.some(re => re.test(p))) {
-    console.warn('[BD] refused private path: ' + p + ' from ' +
-                 (req.headers['cf-connecting-ip'] || req.ip));
+    // 2026-12-19 — NO NETWORK ADDRESS IN THE LOG. This line used to end with
+    // the caller's address, the one place a plain one was written down. The
+    // response system's rule is that none ever is.
+    console.warn('[BD] refused private path: ' + p);
     res.status(404).type('text/plain').send('Not found.\n');
     return;
   }
@@ -352,7 +363,7 @@ app.use('/bd_M_Fractal', express.static('./M_Fractal', {
 
 const driver = neo4j.driver(
   'bolt://localhost:7687',
-  neo4j.auth.basic('memgraph', 'memgraph')
+  neo4j.auth.basic(dbLogin().user, dbLogin().password)
 );
 
 // ── The socket query route runs these and NOTHING else (2026-12-10) ─────────
@@ -935,7 +946,10 @@ app.post('/api/bench-log', (req, res) => {
   res.json({ ok: true });
 });
 
-app.post('/api/speak', async (req, res) => {
+// 2026-12-19 — CURATION CODE REQUIRED. The reader's browser has done its own
+// synthesis since 2026-09-04 and nothing on the site calls this, yet any caller
+// could make the server speak 8,000 characters and write the file to disk.
+app.post('/api/speak', requireCuration, async (req, res) => {
   const text = (req.body && typeof req.body.text === 'string') ? req.body.text.trim() : '';
   if (!text) return res.status(400).json({ error: 'no text' });
   if (text.length > SPEECH_MAX) return res.status(413).json({ error: 'too long' });

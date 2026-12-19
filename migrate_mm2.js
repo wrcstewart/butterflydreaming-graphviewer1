@@ -12,7 +12,7 @@ const neo4j = require('neo4j-driver');
 
 const driver = neo4j.driver(
   'bolt://localhost:7687',
-  neo4j.auth.basic('memgraph', 'memgraph')
+  neo4j.auth.basic(require('./db_login').dbLogin().user, require('./db_login').dbLogin().password)
 );
 
 const steps = [

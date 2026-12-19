@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ButterflyDreaming — Graph Viewer</title>
-  <link rel="stylesheet" href="/style.css?v=2026-12-19c">
+  <link rel="stylesheet" href="/style.css?v=2026-12-19d">
 </head>
 <body>
   <!-- Small-viewport landscape overlay. Displayed via CSS media query on
@@ -295,7 +295,6 @@
            frozen. The handler in viewer.js is deliberately left wired: drop
            the `hidden` attribute and the button works again, unchanged, if
            the standalone-url idea is ever restarted. -->
-      <button id="copy-link-to-ext-btn" type="button" hidden title="Copy an external-player link (with current script + node context) to the clipboard">Copy external url</button>
     </div>
   </div>
   <!-- 2026-12-10 — letters mode: the Pair button is gone. This corner kept
@@ -331,9 +330,8 @@
        window.open, which is what Safari requires.
 
        Still reached by #copy-link-btn, which does bake the card into a
-       URL. Kept in the markup rather than deleted: #copy-link-to-ext-btn
-       is retired-not-deleted too, and un-hiding it should restore working
-       behaviour, dialog included. -->
+       URL. (2026-12-19: #copy-link-to-ext-btn, which this dialog also
+       served, is deleted; no button builds a link carrying a script.) -->
   <!-- 2026-09-22 — "Device": a viewer on something that is not this machine.
        The QR is here because it is the only delivery a phone or a headset can
        use without typing 100 characters, and it needs room a panel has not
@@ -455,6 +453,6 @@
   <!-- JSP wire table — authored here, copied to the standalones by
        sync_module_tables.sh. Must load before viewer.js. -->
   <script src="/module_wire_tables.js"></script>
-  <script type="module" src="/viewer.js?v=2026-12-19c"></script>
+  <script type="module" src="/viewer.js?v=2026-12-19d"></script>
 </body>
 </html>

@@ -12,7 +12,7 @@ const crypto = require('crypto');
 
 const driver = neo4j.driver(
   'bolt://localhost:7687',
-  neo4j.auth.basic('memgraph', 'memgraph')
+  neo4j.auth.basic(require('./db_login').dbLogin().user, require('./db_login').dbLogin().password)
 );
 
 // Directive text bodies — pulled out for readability. Note: the amendment's

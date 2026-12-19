@@ -60,10 +60,11 @@ const fs     = require('fs');
 const path   = require('path');
 const crypto = require('crypto');
 const neo4j  = require('neo4j-driver');
+const { dbLogin } = require('./db_login');   // the login lives in config.js, not here
 
 const driver = neo4j.driver(
   'bolt://localhost:7687',
-  neo4j.auth.basic('memgraph', 'memgraph'),
+  neo4j.auth.basic(dbLogin().user, dbLogin().password),
   { disableLosslessIntegers: true }   // let Integer values arrive as regular JS numbers
 );
 

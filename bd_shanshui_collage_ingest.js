@@ -15,7 +15,7 @@
 'use strict';
 const crypto = require('crypto');
 const neo4j  = require('neo4j-driver');
-const driver = neo4j.driver('bolt://localhost:7687', neo4j.auth.basic('memgraph', 'memgraph'));
+const driver = neo4j.driver('bolt://localhost:7687', neo4j.auth.basic(require('./db_login').dbLogin().user, require('./db_login').dbLogin().password));
 const NAME = 'ShanShui C 001';
 const uuid = crypto.randomUUID();
 const num = (v) => v && typeof v.toNumber === 'function' ? v.toNumber() : v;

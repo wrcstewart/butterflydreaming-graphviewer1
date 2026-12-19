@@ -968,11 +968,49 @@ const UUID_SRC     = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 const UUID_IN_PATH = new RegExp('^/n/(' + UUID_SRC + ')$', 'i');
 const UUID_AT_END  = new RegExp('(' + UUID_SRC + ')\\s*$', 'i');
 
+// AN OLD-STYLE LINK OPENS THE PLAIN NODE (2026-12-19).
+//
+// ?data= / #data= / ?j= links used to carry a SCRIPT as well as the node's
+// address, and the page put that script on a card and into the module. That
+// was a way for one person's text to reach another through BD, so the script
+// is no longer read at all. Such links still exist in the wild, and the frozen
+// standalone players still make them, so one is honoured for the only thing it
+// may still say: WHICH NODE. The address is taken out of it here, at load, and
+// the arrival is from then on an ordinary /n/<uuid> one.
+//
+// BD_JSP comes from module_wire_tables.js, a classic script placed before this
+// module in index.html, so it exists by the time this line runs.
+// Returns { present, uuid }: present when the URL carries an old payload at
+// all, uuid when that payload names a node (null otherwise, or on any failure).
+const OLD_LINK = (() => {
+  const out = { present: false, uuid: null };
+  try {
+    const q    = new URLSearchParams(location.search);
+    const hash = String(location.hash || '');
+    const data = hash.startsWith('#data=') ? decodeURIComponent(hash.slice(6)) : q.get('data');
+    const jsp  = q.get('j');
+    if (!data && !jsp) return out;
+    out.present = true;
+    let nodeUrl = null;
+    if (jsp) {
+      const d = window.BD_JSP && window.BD_JSP.decode(jsp);
+      nodeUrl = d && d.node_url;
+    } else {
+      const payload = JSON.parse(decodeURIComponent(escape(atob(data))));
+      nodeUrl = payload && payload.node_url;
+    }
+    const m = (typeof nodeUrl === 'string') ? nodeUrl.match(UUID_AT_END) : null;
+    out.uuid = m ? m[1].toLowerCase() : null;
+  } catch (_) { /* an unreadable old link is simply a visit to Root */ }
+  return out;
+})();
+
+// The path wins when both are present: /n/<uuid> is the address itself.
 const NODE_URL_UUID = (() => {
   try {
     const m = String(location.pathname || '').match(UUID_IN_PATH);
-    return m ? m[1].toLowerCase() : null;
-  } catch (_) { return null; }
+    return m ? m[1].toLowerCase() : OLD_LINK.uuid;
+  } catch (_) { return OLD_LINK.uuid; }
 })();
 
 // ?view=1, READ AT LOAD — and it has to be, for the same reason
@@ -1194,14 +1232,9 @@ function syncAddressBar(node) {
 
 // A /n/<uuid> arrival counts as a deep link: see the ROOT_ARRIVAL_MESSAGE note
 // above — this visitor has not had Root's opening either.
-const ARRIVED_VIA_LINK = (() => {
-  try {
-    const p = new URLSearchParams(location.search);
-    return !!(p.get('j') || p.get('data')) ||
-           String(location.hash || '').startsWith('#data=') ||
-           NODE_URL_UUID !== null;
-  } catch (_) { return NODE_URL_UUID !== null; }
-})();
+// (2026-12-19 — an old-style link that names a node sets NODE_URL_UUID too,
+// see OLD_LINK; one that names none is a plain visit to Root.)
+const ARRIVED_VIA_LINK = NODE_URL_UUID !== null;
 const HALO_THIN = 0.8;   // px — the base ring width; your centre steps off it (SEL_MUL_IN)
 const HALO_FAT  = 4;     // px
 // 2026-08-29 — TWO TIERS, not three. The predecessor is no longer signalled at
@@ -2506,7 +2539,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-19c' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-19d' };
 
 let bdViewTitleText = '';
 
@@ -14378,10 +14411,9 @@ async function init() {
     // http://<hostname>:8080/bd_V_Kolam/preview.html as a fallback,
     // but the shared Copy Link URL points at the public deployment.
 
-    // JSP encoding lives in module_wire_tables.js — one implementation shared
-    // with every standalone, so the two can never disagree on an edge case.
-    const buildJspUrl = (baseUrl, script, nodeUrl, moduleId) =>
-      (window.BD_JSP ? window.BD_JSP.encode(baseUrl, script, nodeUrl, moduleId) : null);
+    // (2026-12-19 — buildJspUrl, which packed a script into a ?j= address, was
+    // here. Nothing builds such an address now. BD_JSP.decode is still used,
+    // once, to read the NODE out of an old link: see OLD_LINK.)
 
     function buildExternalWebsiteUrl() {
       let currentNodeUrl = null, currentSourceText = null, currentTitle = null, currentName = null;
@@ -14448,50 +14480,14 @@ async function init() {
         source_text: currentSourceText,
         title:       currentTitle
       };
-      // Base64 → URL: must percent-encode. Raw base64 contains `+` `/` `=`
-      // — all legal in URLs but `+` gets decoded as space by URLSearchParams
-      // (application/x-www-form-urlencoded rules), which corrupts the round
-      // trip and silently drops the standalone into DEFAULT_SCRIPT.
-      // encodeURIComponent turns +→%2B, /→%2F, =→%3D. Kept after the move to
-      // #data= — a fragment read raw is safe from the `+ → space` rule, but
-      // percent-encoding costs ~5% and survives anything that re-parses the
-      // URL as a query. Revisit together with base64url if size ever binds.
-      const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
-      // v16: module-aware standalone URL. Read the module id from the
-      // current script (via %%bd_module directive) and route to the matching
-      // standalone. Falls back to bd_V_Kolam if the current text has no
-      // module directive — preserves the pre-v16 behaviour for unspecified /
-      // legacy cases.
-      const moduleId  = parseModuleId(payload.script) || 'bd_V_Kolam';
-      const baseUrl   = getStandaloneUrl(moduleId) || getStandaloneUrl('bd_V_Kolam');
-      // 2026-09-27 — bd_V_Kolam3D has no deep-link standalone, so a 3D script
-      // copied through this button goes to the 2D player, which will draw it
-      // WITHOUT the pitch or the camera. The fallback is kept because a dead
-      // button is worse than a degraded one, but it is no longer silent: this
-      // is the log line that explains a link that came back flat.
-      //
-      // 2026-09-30 — the module DOES now have a home page that renders it
-      // properly, it just cannot be sent a script by URL. Naming it here is
-      // the useful half: the script is already on the clipboard route, so a
-      // developer who wants the real thing can open the page and paste.
-      // OPEN DECISION, deliberately not taken here: whether this button should
-      // send a 3D script to the right renderer with the WRONG figure (the page,
-      // on its default) or the wrong renderer with an APPROXIMATION of the
-      // right figure (today's behaviour). Both are lossy; the choice is the
-      // author's, so nothing silently changed.
-      if (!getStandaloneUrl(moduleId)) {
-        const home = getModulePageUrl(moduleId);
-        console.warn('[external link] ' + moduleId + ' has no deep-link standalone; sending to ' +
-                     baseUrl + ' — directives it does not know will be ignored' +
-                     (home ? ' (its own page, which cannot take a script by URL, is ' + home + ')' : ''));
-      }
-      // Prefer the compact JSP form where the wire table can express the whole
-      // script; buildJspUrl returns null when it cannot, and we fall back.
-      const jsp = buildJspUrl(baseUrl, payload.script, payload.node_url, moduleId);
-      const url = jsp || `${baseUrl}?data=${encodeURIComponent(encoded)}`;
-      if (jsp) console.log('[JSP] link ' + jsp.length + ' chars (envelope would be ' +
-                           (baseUrl.length + 6 + encodeURIComponent(encoded).length) + ')');
-      return { url, payload };
+      // NO LINK IS BUILT HERE ANY MORE (2026-12-19). This used to go on to
+      // pack the payload, script and all, into a ?data= or ?j= address for a
+      // standalone player. Every live caller wants only payload.node_url (the
+      // two Copy Link buttons) and none of them used that address, so the
+      // packing is gone and with it the last code that could put a script in
+      // a link. `url` stays in the return, as null, for the dead branch of the
+      // View handler that still destructures it.
+      return { url: null, payload };
     }
 
     // ── Clipboard helpers ──────────────────────────────────────────────
@@ -16605,61 +16601,10 @@ async function init() {
       });
     }
 
-    // ── Copy Link to External Website (MM3) ────────────────────────────
-    // Writes the same URL to the clipboard. Three-rung strategy (async
-    // Clipboard API → error path → visible fallback textarea) preserved
-    // from the previous #copy-link-btn (removed from #action-bar in the
-    // same commit).
-    const copyLinkToBtn = document.getElementById('copy-link-to-ext-btn');
-    if (copyLinkToBtn) {
-      copyLinkToBtn.addEventListener('click', () => {
-        withUpdatePrompt(() => {
-          const { url } = buildExternalWebsiteUrl();
-          copyLinkText(url).then(() => {
-            const original = copyLinkToBtn.textContent;
-            copyLinkToBtn.textContent = 'Copied!';
-            setTimeout(() => { copyLinkToBtn.textContent = original; }, 1500);
-          }).catch((err) => {
-            console.warn('Copy Link to External Website: clipboard write failed, showing fallback', err);
-            showFallback(url);
-          });
-        });
-      });
-    }
-
-    // ── BD-self Copy Link (2026-07-15) ─────────────────────────────────
-    // Reuses the EV Copy Link payload shape { script, node_url,
-    // source_text, title } but points the URL back at BD's own origin
-    // ("/") instead of the standalone /bd_V_Kolam/preview.html. On the
-    // receiving side, handleReturnFromStandalone decodes ?data=, finds
-    // the node by node_url, overwrites its .text with the payload
-    // script, force-creates a visible N=1 card populated with the
-    // script, and (currently, always) engages Player mode via the
-    // enabled Player radio. Auto-Player behaviour may want a smarter
-    // gate later (only if parseModuleId(script) is non-null) — deferred.
-    // RETIRED NOT DELETED (2026-10-23) — no longer reachable from any button.
-    // The author retired the state link as a user-facing product; its RECEIVER
-    // (handleReturnFromStandalone) stays regardless, for links already in the
-    // wild and for V_Kolam/preview.html's "Enter BD" return leg, so the codec
-    // this builds against is still load-bearing in one direction.
-    function buildBdSelfUrl() {
-      // Reuse buildExternalWebsiteUrl's payload builder by extracting
-      // just the payload, then re-encoding for the BD-origin URL.
-      const { payload } = buildExternalWebsiteUrl();
-      const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
-      // Same shared codec as the outbound leg. This button also copies plain
-      // TextNodes, whose text is prose rather than directives — encode()
-      // returns null for those and the envelope is used, automatically.
-      const moduleId = parseModuleId(payload.script);
-      const jsp = moduleId
-        ? buildJspUrl(`${window.location.origin}/`, payload.script, payload.node_url, moduleId)
-        : null;
-      const url = jsp || `${window.location.origin}/?data=${encodeURIComponent(encoded)}`;
-      if (jsp) console.log('[JSP] BD self-link ' + jsp.length + ' chars (envelope would be ' +
-                           (window.location.origin.length + 7 + encodeURIComponent(encoded).length) + ')');
-      return { url, payload };
-    }
-
+    // (2026-12-19 — two things were here and are deleted, not retired: the
+    // handler of the hidden "Copy external url" button, and buildBdSelfUrl.
+    // Both built a link carrying the card's script. The button is gone from
+    // index.html too.)
 
     // Shared by both Copy Link buttons: the divergence question belongs to the
     // LINK, not to whichever button produced it. The graph-side button is the
@@ -16708,9 +16653,9 @@ async function init() {
       // BEFORE the link was built. With no script in the link there is nothing
       // to sync and the dialog is pure friction.
       //
-      // buildBdSelfUrl is kept, RETIRED NOT DELETED — the receiving half
-      // (handleReturnFromStandalone) must stay regardless, for links already in
-      // the wild and for V_Kolam/preview.html's "Enter BD" return leg.
+      // (2026-12-19 — buildBdSelfUrl and the receiving half,
+      // handleReturnFromStandalone, are both DELETED now. An old state link
+      // still opens its node, without its script: see OLD_LINK.)
       copyLinkBtn.addEventListener('click', () => {
         const { payload } = buildExternalWebsiteUrl();
         const url = canonicalUrlFromStored(payload && payload.node_url,
@@ -17015,16 +16960,6 @@ async function init() {
     }
   });
 
-  // MM1 (2026-07-05) — Return-from-standalone flow. When the URL carries a
-  // #data= (or legacy ?data=) <base64 JSON> payload (produced by the
-  // standalone player's "Enter ButterflyDreaming" / "Copy BD Link"
-  // buttons), decode it, find
-  // the originating node by url match, engage Chat + Player modes, and
-  // populate the top local card with the (possibly edited) script from the
-  // payload. Locally overwriting node.data('text') means Player mode's
-  // auto-load in setViewMode('player') will push the edited script (not
-  // the DB copy) into the iframe.
-
   // A fragment-only navigation does NOT reload the document — the browser
   // fires hashchange and nothing else. So pasting a fresh #data= link into a
   // tab already showing this page kept whatever script was already loaded,
@@ -17043,10 +16978,9 @@ async function init() {
   // pure hide/show), so by the time this runs the node is either resident or
   // does not exist, and no fetch is needed to tell which.
   //
-  // Runs BEFORE handleReturnFromStandalone and stands aside when a payload is
-  // present: /n/<uuid>?data=... is a state blob that names its own node AND
-  // carries a possibly-edited script, which is strictly more specific than a
-  // path naming the node alone.
+  // (2026-12-19 — it no longer stands aside for a ?data= payload. Nothing
+  // reads a script from a link now; an old-style link is used only to find
+  // its node, and then arrives here like any other.)
   // THE ADDRESS BAR FOLLOWS VIEW, both ways.
   //
   // advanceOrNavigate is the choke point for OPENING A NODE and is not involved
@@ -17088,19 +17022,18 @@ async function init() {
   });
 
   (function handleNodeIdArrival() {
+    // AN OLD-STYLE LINK (?data= / #data= / ?j=) IS READ FOR ITS NODE ONLY, and
+    // its payload is taken out of the address bar whatever happens next, so a
+    // refresh or a copy of the bar cannot carry it on. When it named a node,
+    // NODE_URL_UUID already holds it and the arrival below is the ordinary
+    // one; when it named none, this is a plain visit to Root.
+    if (OLD_LINK.present) {
+      console.log('[/n] old-style link: ' +
+                  (OLD_LINK.uuid ? 'opening its node, the script in it is not read'
+                                 : 'it names no node, showing Root'));
+      try { history.replaceState({}, '', window.location.pathname); } catch (_) {}
+    }
     if (!NODE_URL_UUID) return;
-    try {
-      const q = new URLSearchParams(window.location.search);
-      if (q.get('data') || q.get('j') ||
-          String(window.location.hash || '').startsWith('#data=')) {
-        console.log('[/n] ' + NODE_URL_UUID + ' — standing aside, the URL also carries a payload');
-        // Standing aside still RETURNS, and the overlay is being held for this
-        // uuid — so hand it to the payload flow uncovered rather than leaving
-        // the reader behind a curtain nothing will lift but the timeout.
-        overlay.classList.remove('active');
-        return;
-      }
-    } catch (_) { /* fall through and open the node */ }
 
     const target = cy.nodes().filter(n => nodeUuid(n) === NODE_URL_UUID).first();
     if (!target || !target.length) {
@@ -17199,295 +17132,11 @@ async function init() {
     rootIntroPending = true;
   })();
 
-  (function handleReturnFromStandalone() {
-    const params = new URLSearchParams(window.location.search);
-
-    // Payload transport (2026-09-11): prefer #data= over ?data=
-    // A URL fragment is never put into the HTTP request, so a static host's
-    // ~8 KB request-line limit (GitHub Pages answers 414 URI Too Long) simply
-    // does not apply to it. Measurements + rationale in DeepLinking.md.
-    // ?data= is still accepted, for links already in the wild.
-    // NOTE: location.hash is NOT percent-decoded the way URLSearchParams.get()
-    // is — decode explicitly, or %2B reaches atob() and throws, which surfaces
-    // as a silent fall back to DEFAULT_SCRIPT.
-    const hashData = window.location.hash.startsWith('#data=')
-      ? decodeURIComponent(window.location.hash.slice(6))
-      : null;
-    const dataParam = hashData || params.get('data');
-
-    // A ?j= return from a standalone — the compact form, same shared codec as
-    // the outbound leg (module_wire_tables.js). It yields script + node_url,
-    // which is all this flow reads: source_text and title were never used
-    // here, because BD already holds the node.
-    const jspParam = params.get('j');
-    if (!dataParam && !jspParam) return;
-
-    // Strip the payload from the URL bar unconditionally, even on failure
-    // paths, so a browser refresh doesn't re-fire this flow. Assigning
-    // pathname drops query AND fragment, so this still covers #data=.
-    const cleanUrl = () => {
-      try { history.replaceState({}, '', window.location.pathname); } catch (_) {}
-    };
-
-    let payload;
-    if (jspParam) {
-      const d = window.BD_JSP && window.BD_JSP.decode(jspParam);
-      if (!d) {
-        console.warn('[MM1] return-from-standalone: ?j= present but undecodable');
-        cleanUrl();
-        return;
-      }
-      payload = { script: d.script, node_url: d.node_url,
-                  source_text: null, title: null, name: null };
-      console.log('[MM1] return-from-standalone: ?j= (JSP), ' + d.script.length + ' chars');
-    } else {
-      try {
-        payload = JSON.parse(decodeURIComponent(escape(atob(dataParam))));
-      } catch (err) {
-        console.warn('[MM1] return-from-standalone: failed to decode ?data payload:', err);
-        cleanUrl();
-        return;
-      }
-    }
-    if (!payload || typeof payload !== 'object') { cleanUrl(); return; }
-
-    const nodeUrl = typeof payload.node_url === 'string' ? payload.node_url : null;
-    const script  = typeof payload.script   === 'string' ? payload.script   : null;
-
-    // Locate the target node — two fallbacks.
-    //
-    // Primary: match on node.data('url') === payload.node_url. `url` is
-    // 'butterflydreaming.org/n/<uuid>' set at node creation (see
-    // migrate_mm1.js / apply_mm.js) — the project's durable UUID-based
-    // identity, stable across DB reimports. Node.js elementId is
-    // DELIBERATELY NOT used as the identity — it's DB-instance-scoped
-    // and regenerates on reimport.
-    //
-    // Fallback (MM2, 2026-07-11): structural default via hasModuleScript
-    // + min(seq). Meaningful when there's no node_url AND the payload
-    // script carries a %%bd_module directive — standalone was launched
-    // from a direct URL, not from BD.
-    //
-    // KNOWN COVERAGE GAP: the `url` property is only present on nodes
-    // created by the MM1+ migration scripts. Legacy corpus TextNodes
-    // predate the UUID convention and have no url — BD-self deep links
-    // to those nodes currently fail through to the module fallback and
-    // often no-op. Backfilling url on the legacy corpus is a data-side
-    // task (migration script), not a viewer.js change.
-    let target = null;
-    if (nodeUrl) {
-      target = cy.nodes().filter(n => n.data('url') === nodeUrl).first();
-      if (!target || !target.length) {
-        console.warn('[MM1] return-from-standalone: no node matches url', nodeUrl);
-        target = null;
-      }
-    }
-    if (!target) {
-      // MM2 (2026-07-11) — structural default lookup. Previously
-      // `moduleId + '_1'` name-match; that broke the moment the DB naming
-      // scheme changed (e.g. `_1` → `_001`). Structural rule: find any
-      // TextNode carrying this module's script, pick the one with lowest
-      // seq. Preferred key: `hasModuleScript` property (post-MM2 migration);
-      // fallback: parse the module id from the node's text (pre-MM2 corpus).
-      // Filters out gateway nodes so we land on a real content node.
-      const moduleId = script ? parseModuleId(script) : null;
-      if (moduleId) {
-        const candidates = cy.nodes().filter(n => {
-          if (n.data('type') !== 'TextNode' || n.data('gateway')) return false;
-          if (n.data('hasModuleScript') === moduleId) return true;
-          // Backward-compat pre-MM2: derive from text.
-          return parseModuleId(n.data('text')) === moduleId;
-        });
-        if (candidates.length) {
-          let winner = null;
-          let winnerSeq = Infinity;
-          candidates.forEach(n => {
-            const s = n.data('seq');
-            if (typeof s === 'number' && s < winnerSeq) {
-              winner = n;
-              winnerSeq = s;
-            }
-          });
-          target = winner || candidates.first();
-          if (target && target.length) {
-            console.log(`[MM1] return-from-standalone: no node_url; using default via hasModuleScript+min(seq): ${target.data('name') || target.id()}`);
-          }
-        } else {
-          console.warn(`[MM1] return-from-standalone: no TextNode found with hasModuleScript='${moduleId}' or %%bd_module ${moduleId}`);
-          target = null;
-        }
-      } else {
-        console.warn('[MM1] return-from-standalone: payload has no node_url and no parseable %%bd_module — nothing to navigate to');
-      }
-    }
-    if (!target || !target.length) {
-      cleanUrl();
-      return;
-    }
-
-    // Is the target a module node? Determines whether we trust the
-    // payload script at all.
-    //
-    // 2026-07-15 threat model: users typing free text into a producer
-    // (BD chat card, EV script textarea before Op 2) → Copy Link →
-    // receiver's cards populated with unchecked prose. Not a technical
-    // security issue (no eval / no DOM injection), but a content-
-    // moderation one: the corpus is curated, chat cards / scripts
-    // should not leak arbitrary text through the link surface.
-    //
-    // Mitigation is asymmetric by target type:
-    //   - MODULE targets  → payload.script is trusted. The producer's
-    //     UI (EV, once Op 2 lands) constrains it to slider-derived
-    //     changes to a %%bd_ directive template — structured, bounded,
-    //     safe by construction. Shadow node.text, populate cards,
-    //     auto-Player. This is the intended slider-tweak share flow.
-    //   - NORMAL targets  → payload.script is IGNORED. BD's chat cards
-    //     accept free-text typing (that's their whole point), so no
-    //     equivalent producer-side constraint exists. Receiver falls
-    //     back to the node's own DB text — same as if they'd tapped
-    //     the node normally.
-    //
-    // Detection: `hasModuleScript` property (post-MM2 nodes) OR the
-    // target's own text carries a `%%bd_module` directive (pre-MM2
-    // backward compat).
-    const isModuleTarget = !!(target.data('hasModuleScript') || parseModuleId(target.data('text')));
-
-    // 1. Snapshot the target's current DB text BEFORE we (maybe) overwrite
-    //    it, so we can also place that original on a chat card (see 5a).
-    //    Also used as the card content for the normal-node case (5b non-
-    //    module branch). The DB isn't touched by any of this —
-    //    target.data('text', …) mutates only Cytoscape's local copy.
-    const originalDbScript = target.data('text');
-
-    // 2. (module-only) Shadow the local node's text so Player mode's
-    //    auto-load sends the slider-tweaked script instead of the DB
-    //    copy. Not persisted — a refresh without ?data= restores the
-    //    DB text.
-    if (isModuleTarget && script !== null) target.data('text', script);
-
-    // 2b. Record Root as a real step FIRST, so the route the system believes in
-    //     is "Root pressed -> this node clicked".
-    //
-    //     jumpToNode marks, dispatches by type and saves state — but creates NO
-    //     card, which is exactly what is wanted: an arriving visitor should see
-    //     the node they were sent to, not the panel history of a visit they
-    //     never made. Root's card appears only if they press Local and actually
-    //     go there, which is ordinary behaviour from that point on.
-    //
-    //     Without this the arrival pushed NOTHING onto the back-stack — there is
-    //     no saveState anywhere in this flow — so Root was never a step, and the
-    //     earliest thing Back could reach was the boot landing view.
-    try {
-      const rootForTrail = cy.nodes().filter(n => n.data('type') === 'root').first();
-      if (rootForTrail && rootForTrail.length && rootForTrail.id() !== target.id()) {
-        jumpToNode(rootForTrail);
-      }
-    } catch (e) {
-      console.warn('[MM1] return-from-standalone: could not record Root as a step', e);
-    }
-
-    // 3. Navigate to the node (sets lastReadNodeId + activeNodeId + expands).
-    enterNode(target);
-
-    // 3a. Seed the breadcrumb bar (2026-07-15) with Root → target so a deep-
-    //     link arrival doesn't leave the trail empty. The arriving user gets
-    //     visible provenance (they're at `target` because they came in via
-    //     the site's root) and a chip they can tap to jump back to Root.
-    //     The Root→target edge gets the .deep-link-hop class → renders as a
-    //     modest upward arc rather than a straight line, signalling "we
-    //     jumped here, we didn't walk step by step". Subsequent chips added
-    //     by normal tapping chain onto `target` with straight edges as usual.
-    //     Skipped if Root isn't in cy for any reason (defensive).
-    try {
-      const rootNode = cy.nodes().filter(n => n.data('type') === 'root').first();
-      if (rootNode && rootNode.length) {
-        addYouChip(rootNode);
-        addYouChip(target);
-        const lastEdge = youCy.edges().last();
-        if (lastEdge && lastEdge.length) lastEdge.addClass('deep-link-hop');
-      }
-    } catch (e) {
-      console.warn('[MM1] return-from-standalone: breadcrumb seed failed', e);
-    }
-
-    // 4. (was: engage Chat mode) — 2026-07-15 removed. Chat is on from
-    //    boot; no auto-Join. The user opts into pairing manually via the
-    //    Join button after arriving.
-
-    // 5. Force the visible N=1 local card into existence NOW — normally
-    //    handleReadingReady is deferred until the server's chat_ready message,
-    //    but that's async and setChatText below would otherwise have no
-    //    visible card to land in. Calling it here is idempotent — when
-    //    the server's chat_ready later arrives, the same handler no-ops
-    //    because top is already visible.
-    if (typeof handleReadingReady === 'function') handleReadingReady();
-
-    // 5a. (module-only) Preserve the original DB script on N=1 and
-    //     create a fresh N=2 above it for the incoming payload script.
-    //     Result (newest-on-top):
-    //         N=2  ←  incoming (slider-tweaked) payload script
-    //         N=1  ←  original DB script  (session-only access)
-    //     Skipped when the two are identical (unedited return) to
-    //     avoid a redundant duplicate card.
-    //     Not run for normal-node arrivals — see 5b below.
-    if (isModuleTarget) {
-      const hasOriginal = typeof originalDbScript === 'string' && originalDbScript.length > 0;
-      const originalDiffers = hasOriginal && originalDbScript !== script;
-      if (originalDiffers && typeof setChatText === 'function') {
-        setChatText(originalDbScript);
-        if (typeof createCard === 'function') createCard({ kind: 'local' });
-      }
-    }
-
-    // 5b. Populate the (now-topmost) local card.
-    //   - MODULE target  → sender's payload script (slider-tweaked).
-    //   - NORMAL target  → the node's OWN DB text. Mirrors the effect
-    //     of a manual tap (routeNodeText → setChatText), so the
-    //     arriving user sees the node's curated content in their chat
-    //     panel without needing to tap. Sender's payload.script is
-    //     deliberately NOT used here — see isModuleTarget block above.
-    if (typeof setChatText === 'function') {
-      if (isModuleTarget) {
-        if (script !== null) setChatText(script);
-      } else if (typeof originalDbScript === 'string' && originalDbScript.length > 0) {
-        setChatText(originalDbScript);
-      }
-    }
-
-    // 6. (module-only, 2026-07-15) Engage Player mode via the radio +
-    //    setViewMode. setViewMode('player') calls loadModuleForNode
-    //    (lastReadNodeId), which reads node.data('text') — now the payload
-    //    script (shadowed in step 2) — and posts it to the iframe (fast
-    //    path if same module, src swap + BD_READY otherwise).
-    //    Non-module deep links stay in Nodes mode — no Player flash.
-    if (isModuleTarget) {
-      // Same pair as the auto-transition: the module surface is Create's.
-      setViewMode('create');
-      setModuleLayout(true);
-    }
-
-    // 7. Re-fit the graph. enterNode shows the neighbourhood but nothing in
-    //    this flow calls runLayout, which is what normally ends in a fit, so
-    //    the viewport kept whatever zoom it had at boot. Measured at
-    //    1440x1000: 30 elements drawing 704x458 inside a 243px canvas, i.e.
-    //    overflowing top and bottom — the graph looked half-size and high, and
-    //    snapped right on the first click only because that made cytoscape
-    //    re-render.
-    //
-    //    Skipped for module targets, which switch to Player and manage their
-    //    own layout.
-    if (!isModuleTarget) fitVisibleWhenSettled(cy, 'arrival');
-
-    // 8. Arm the Local button's one-off "go to Root" behaviour. Set HERE, at
-    //    the end, because enterNode above already called markReadNode — which
-    //    is what clears this — so setting it earlier would arm and disarm in
-    //    the same breath. The visitor's next navigation clears it again, so
-    //    carrying on into the graph restores ordinary Back behaviour rather
-    //    than leaving the button jumping to Root forever.
-    rootIntroPending = true;
-
-    cleanUrl();
-  })();
+  // (2026-12-19 — handleReturnFromStandalone was here: 289 lines that took a
+  // script out of an old-style link, put it on a card and loaded it into the
+  // module. Removed, so that no link can carry text into BD. An old link now
+  // opens its node plainly: see OLD_LINK at the top of this file, and
+  // handleNodeIdArrival above.)
 }
 
 window.addEventListener('DOMContentLoaded', init);

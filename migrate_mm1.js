@@ -16,7 +16,7 @@ const neo4j  = require('neo4j-driver');
 // Same connection config as server.js.
 const driver = neo4j.driver(
   'bolt://localhost:7687',
-  neo4j.auth.basic('memgraph', 'memgraph')
+  neo4j.auth.basic(require('./db_login').dbLogin().user, require('./db_login').dbLogin().password)
 );
 
 // Pre-generate the UUID in JS so we don't rely on Memgraph having randomUUID().

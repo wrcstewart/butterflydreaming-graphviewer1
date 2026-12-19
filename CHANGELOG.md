@@ -6,6 +6,40 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-19 — groundwork for the response system (increment 0)
+
+Repairs and scaffolding only. Nothing a reader can do has been added.
+
+- **No link can carry text into BD.** An old-style link (`?data=`, `#data=`,
+  `?j=`) used to bring a script with it, which the page put on a card and
+  loaded into the module. Such a link now opens the node it names, as
+  published, and the script in it is not read (`OLD_LINK` in `viewer.js`).
+  `handleReturnFromStandalone` (289 lines), `buildBdSelfUrl`, `buildJspUrl`,
+  the link-packing half of `buildExternalWebsiteUrl`, and the hidden "Copy
+  external url" button with its handler are deleted. A slider change made in
+  a frozen standalone player no longer comes back with "Enter BD".
+- **The database login is read from `config.js`** through the new
+  `db_login.js`, by `server.js`, `bd_tool.js` and the ingest scripts. It is no
+  longer written in any of them. `config.example.js` shows the names.
+- **`/api/speak` needs the curation code.** Nothing on the site calls it.
+- **No network address in the log.** The "refused private path" line was the
+  one place a plain address was written.
+- **84 empty unlabelled nodes deleted** from Memgraph, after a backup: 42
+  pairs joined only to each other, left by a migration on 21 August. 507
+  nodes and 2,761 edges before; 423 and 2,719 after.
+- **`response_settings.js`** loads the response system's switches from a
+  private file outside this folder (`~/BD_response_data/response_config.js`).
+  No file means everything off, which is the present state. Nothing reads
+  the switches yet. `response_stages/stand_in_rewrite.js` is a test-only
+  stand-in for the rewrite, unused so far.
+- Tested on a second instance, then live: `?data=`, `#data=` and `?j=` links
+  carrying planted text to a text node and to a module node open the plain
+  node, and the planted text appears nowhere on the page, in the graph or in
+  any input; a link naming no node opens Root; `/n/<uuid>` and `?view=1`
+  arrive as before; `/api/speak` answers 403 without the code;
+  `node --test response_tests/groundwork.test.js` passes (7). Canaries GREEN,
+  build 2026-12-19d.
+
 ## 2026-12-19 — the count of readers online is restored
 
 - Author's decision (status document v.3, section 5.3). The server again
