@@ -33,9 +33,13 @@
     // say that responses are checked for safety and become public domain. The
     // full notice, shown when Send is pressed, says both at length; this is
     // the short form, drawn from that notice's own words.
+    // 2026-12-19, later: the author asked that it also say where the words
+    // must come from. "Or already in the public domain" is there because a
+    // passage brought in from another node is not the sender's own work.
     GUIDANCE_TERMS:
       'Every response is reviewed for safety before anything is published. ' +
-      'By sending, you release your response into the public domain (CC0).',
+      'What you send must be your own work, or already in the public domain. ' +
+      'By sending, you release it into the public domain (CC0).',
 
     LABELS: {
       open_button:    'Respond',

@@ -128,6 +128,7 @@ test('the guidance no longer says to keep it short', () => {
 test('the window says safety and public domain', () => {
   assert.ok(/safety/.test(MSG.GUIDANCE_TERMS));
   assert.ok(/public domain/.test(MSG.GUIDANCE_TERMS));
+  assert.ok(/your own work/.test(MSG.GUIDANCE_TERMS));
 });
 
 test('the length limit is 5,000 and the wording says so', () => {

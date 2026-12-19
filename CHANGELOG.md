@@ -6,6 +6,14 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-19 — the window says the words must be the sender's own
+
+- The bold line now reads: "Every response is reviewed for safety before
+  anything is published. What you send must be your own work, or already in
+  the public domain. By sending, you release it into the public domain
+  (CC0)." (author's request). Tests pass (20). Canaries RED, build
+  2026-12-19l.
+
 ## 2026-12-19 — "Keep it short." removed from the guidance
 
 - With the limit at 5,000 characters the sentence no longer fitted (author
