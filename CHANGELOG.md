@@ -6,6 +6,16 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-19 — the count of readers online is restored
+
+- Author's decision (status document v.3, section 5.3). The server again
+  sends `user_count` on every connect and disconnect and answers
+  `get_user_count`; the status panel shows "1 reader" / "N readers".
+- It counts connections, so two tabs are two. Nothing that depended on
+  pairing came back with it.
+- Tested: 1 reader, 2 readers with a second connection, 1 again when it
+  closed. Canaries RED, build 2026-12-19c.
+
 ## 2026-12-19 — Device shows a plain link to the node's View
 
 - With the relay off, Device no longer mints a token. It shows a QR code and

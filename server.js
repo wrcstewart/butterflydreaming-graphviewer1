@@ -1646,6 +1646,19 @@ function serializeRecord(rec) {
 // connectionStateRecovery has skipMiddlewares: true, so a RECOVERED socket does
 // not pass through here — which is what lets a single-use token survive a
 // dropped connection inside the recovery window without being reissued.
+// ── THE COUNT OF READERS ONLINE (restored 2026-12-19, author's decision) ────
+//
+// Removed with pairing on 2026-12-10 (17c2378) and kept after all: a bare
+// number, sent to everyone when it changes. It is the count of CONNECTIONS,
+// so one person with two tabs counts twice. Nothing else about anyone is
+// sent, and nothing that depended on pairing came back with it.
+function broadcastReaderCount() {
+  const payload = { type: 'user_count', count: sessions.size };
+  for (const s of sessions.values()) {
+    if (s.connected) s.emit('msg', payload);
+  }
+}
+
 // ── THE DEVICE RELAY IS SWITCHED OFF (2026-12-19, author's decision) ────────
 //
 // After the pairing removal this was the one path by which the server passed
@@ -1683,6 +1696,7 @@ io.on('connection', async (socket) => {
     const userId = socket.data.userId;
     if (userId) {
       sessions.set(userId, socket);
+      broadcastReaderCount();
       console.log(`[BD] Recovered: ${userId}`);
     }
   } else {
@@ -1700,6 +1714,7 @@ io.on('connection', async (socket) => {
     const viewer_id = 'N_' + crypto.randomUUID().split('-')[0];
     socket.data.userId = viewer_id;
     sessions.set(viewer_id, socket);
+    broadcastReaderCount();
     console.log(`[BD] User created: ${viewer_id}`);
   }
 
@@ -1722,6 +1737,7 @@ io.on('connection', async (socket) => {
     // Remove from sessions immediately. (2026-12-10 — the grace period that held a
     // PAIR open across a reconnect went with pairing.)
     if (sessions.get(userId) === socket) sessions.delete(userId);
+    broadcastReaderCount();
     console.log(`[BD] Disconnected: ${userId} (reason: ${reason})`);
   });
 
@@ -1781,6 +1797,10 @@ io.on('connection', async (socket) => {
         const lvl = (msg.level || 'log').toUpperCase();
         const t   = new Date().toTimeString().slice(0, 8);
         console.log(`[${t}][client:${uid}][${lvl}] ${msg.line}`);
+        return;
+      }
+      if (msg.type === 'get_user_count') {
+        socket.emit('msg', { type: 'user_count', count: sessions.size });
         return;
       }
       if (msg.type === 'get_media_files') {
