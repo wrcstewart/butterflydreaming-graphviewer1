@@ -47,8 +47,11 @@ const ALL_OFF = Object.freeze({
   // at their ordinary values.
   timing: Object.freeze({
     // THE REFLECTIVE PAUSE: how long the notice is on screen before its
-    // confirm button can be pressed. 0 to 120.
-    notice_pause_seconds: 10,
+    // confirm button can be pressed. 0 to 120. It is 0, no pause, by the
+    // author's decision of 2026-12-19: the button sits at the END of the
+    // notice, so reaching it is the pause. The mechanism is kept in case a
+    // solicitor asks for a timed one.
+    notice_pause_seconds: 0,
   }),
 });
 

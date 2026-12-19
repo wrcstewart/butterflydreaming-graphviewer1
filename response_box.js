@@ -178,9 +178,10 @@ function build() {
     MSG.LABELS.notice_confirm);
   const back = el('button', { type: 'button' }, MSG.LABELS.notice_back);
   noticeRow.append(confirm, back);
-  // The count and the two buttons stay in view at the foot of the sheet while
-  // the notice scrolls above them: on a phone the notice is taller than the
-  // sheet, and a reader must not have to hunt for the way on or the way back.
+  // AT THE END OF THE NOTICE, and not pinned in view (the author, 2026-12-19):
+  // the button says "I am happy with the conditions above", so it belongs
+  // below the conditions, where a reader arrives by reading down to it. Close,
+  // at the top of the sheet, is the way out that needs no scrolling.
   const noticeFoot = el('div', { class: 'rs-notice-foot' });
   noticeFoot.append(noticeWait, noticeRow);
   notice.appendChild(noticeFoot);
@@ -496,17 +497,17 @@ function onSend() {
 
 // ── The notice, and the reflective pause ───────────────────────────────────
 //
-// Send does not send. It shows the notice, and the notice's own button stays
-// inactive for the pause (seconds, from the server's node_info; 10 if it did
-// not say). The count is in words on the page, so it does not depend on
-// colour or on noticing a greyed button. Leaving the notice by any route,
-// Go back, Close, or opening another node, cancels it; coming back to it
-// starts the pause again from the top.
+// Send does not send. It shows the notice, whose own button, at its end, is
+// the reader's agreement. There is no pause by default (the author removed
+// the countdown on 2026-12-19). If the server's node_info sets one, the
+// button is inactive for that many seconds and a plain line says to read the
+// notice; no numbers are shown. Leaving the notice by any route, Go back,
+// Close, or opening another node, cancels it.
 let noticeTimer = null;
 
 function pauseSeconds() {
   const p = state.info && state.info.pause;
-  return (Number.isInteger(p) && p >= 0 && p <= 120) ? p : 10;
+  return (Number.isInteger(p) && p >= 0 && p <= 120) ? p : 0;
 }
 
 function showNotice() {
@@ -517,9 +518,8 @@ function showNotice() {
   els.sheet.scrollTop = 0;
   const paint = () => {
     els.confirm.disabled = left > 0;
-    els.noticeWait.textContent = left > 0
-      ? MSG.LABELS.notice_wait + ' ' + left + (left === 1 ? ' second.' : ' seconds.')
-      : '';
+    els.noticeWait.textContent = left > 0 ? MSG.LABELS.notice_wait : '';
+    els.noticeWait.hidden = !(left > 0);
   };
   paint();
   if (left > 0) {

@@ -140,7 +140,7 @@ test('the length limit is 5,000 and the wording says so', () => {
 test('node_info carries switches only', () => {
   const info = buildNodeInfo(settingsWith({ box: true }), true, { isText: true, gateway: false }, ID);
   assert.deepStrictEqual(Object.keys(info).sort(), ['accepts', 'box', 'node', 'pause', 'sending', 'type']);
-  assert.strictEqual(info.pause, 10);
+  assert.strictEqual(info.pause, 0);
 });
 
 test('isUuid', () => {
@@ -166,8 +166,8 @@ test('node_info: a navigation node takes no response; an information page does',
 });
 
 // ── increment 2 ──────────────────────────────────────────────────────────
-test('the pause is 10 seconds unless the file says otherwise, and is range-checked', () => {
-  assert.strictEqual(ALL_OFF.timing.notice_pause_seconds, 10);
+test('there is no pause unless the file sets one, and it is range-checked', () => {
+  assert.strictEqual(ALL_OFF.timing.notice_pause_seconds, 0);
   withFile('module.exports = { timing: { notice_pause_seconds: 25 } };', (f) => {
     assert.strictEqual(loadResponseSettings(f).settings.timing.notice_pause_seconds, 25);
   });
@@ -187,4 +187,9 @@ test('the notice has the brief\'s four paragraphs and the origin sentence', () =
   assert.ok(MSG.NOTICE[0].includes('must be your own work'));
   assert.ok(MSG.NOTICE[2].includes('outside AI service'));
   assert.ok(!/compl(y|ies|iant)|exempt/i.test(MSG.NOTICE.join(' ')));
+});
+
+test('the notice button states agreement and has no countdown wording', () => {
+  assert.ok(/happy with the conditions above/.test(MSG.LABELS.notice_confirm));
+  assert.ok(!/second/i.test(MSG.LABELS.notice_wait));
 });

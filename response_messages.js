@@ -73,8 +73,13 @@
       placeholder:    'Write your response here',
       send:           'Send',
       close:          'Close',
-      notice_confirm: 'Send my response',
-      notice_wait:    'Please read the notice. You can send in',   // + " 8 seconds"
+      // The author's wording (2026-12-19): a plain statement of agreement at
+      // the END of the notice, in place of a countdown, which "sounds a bit
+      // like a space blast off".
+      notice_confirm: 'I am happy with the conditions above. Send my response',
+      // Shown only if a pause is set (timing.notice_pause_seconds above 0).
+      // No numbers in it, for the same reason.
+      notice_wait:    'Please take a moment to read the notice.',
       notice_back:    'Go back to my response',
       drafts_heading: 'Your drafts on this device',
       drafts_none:    'No drafts on this device.',

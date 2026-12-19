@@ -13,6 +13,6 @@ module.exports = {
   },
   rewrite: 'off',        // 'off' or 'stand_in' (test only, curation code needed)
   timing: {
-    notice_pause_seconds: 10,   // the pause before the notice's confirm button works
+    notice_pause_seconds: 0,    // seconds before the notice's button works; 0 = no pause
   },
 };

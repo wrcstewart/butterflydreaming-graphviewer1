@@ -6,6 +6,18 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-19 — an agreement button in place of the countdown
+
+- The notice no longer counts down ("sounds a bit like a space blast off",
+  the author). At the END of the notice is one button: "I am happy with the
+  conditions above. Send my response", with "Go back to my response" under
+  it. It is no longer pinned in view: a reader reaches it by reading down.
+- `timing.notice_pause_seconds` now defaults to 0. The mechanism is kept; if
+  a pause is ever set, the button is inactive for it and a line says "Please
+  take a moment to read the notice.", with no numbers.
+- Tested live: notice shown, button active at once, confirm gives "not open
+  yet". Tests pass (23). Canaries BLUE, build 2026-12-19n.
+
 ## 2026-12-19 — the notice before sending, and the pause (increment 2)
 
 - **Send shows the notice,** not a send: the brief's four paragraphs under
