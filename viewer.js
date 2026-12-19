@@ -2506,7 +2506,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-19a' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-19b' };
 
 let bdViewTitleText = '';
 
@@ -14779,55 +14779,40 @@ async function init() {
                 'Open BD at its public address first, then press Device.');
           return;
         }
-        const ws = wsRef.current;
-        if (!ws || !ws.connected) { alert('Not connected — try again in a moment.'); return; }
+        // ── 2026-12-19 — DEVICE IS NOW A PLAIN LINK TO THE NODE'S VIEW ────────
+        //
+        // The device relay is switched off on the server (DEVICE_RELAY_ENABLED,
+        // server.js): it kept two devices linked and forwarded script text
+        // unchecked between them. So Device no longer mints a token. It shows
+        // the node's own public View address, /n/<uuid>?view=1, as a QR code:
+        // the other device opens the PUBLISHED node (a whole collage, words
+        // included) by itself, and nothing passes between the two devices.
+        // It does not follow this device's sliders.
+        //
+        // TO ADD LATER (author, 2026-12-19): slider following. The second
+        // device keeps its own copy of the published node and receives only
+        // {node id, directive name/value pairs}, validated against the
+        // directive table, and only from the same network. Never script text.
+        let url = null;
+        try {
+          const n = cy.getElementById(getLastReadNodeId() || '');
+          if (n && n.length) url = canonicalUrlFromStored(n.data('url'), { view: true });
+        } catch (err) { console.warn('[device] could not build the link', err); }
+        if (!url) { alert('Open a text first, then press Device.'); return; }
 
-        let hand;
-        const urlReady = new Promise((res) => { hand = res; });
-        const copying  = copyWhenReady(urlReady);    // claimed INSIDE the gesture
-
-        hint.textContent = 'Minting a link…';
-        ttlEl.textContent = '';
+        hint.textContent = 'Scan this with the other device, or copy the link.';
+        ttlEl.classList.remove('expired');
+        ttlEl.textContent = 'The other device opens this text by itself. It will not follow your sliders.';
         dlg.hidden = false;
-
-        // Through the window handle, NOT directly: requestModuleToken lives
-        // inside setupInteractions and this runs inside init(), which are
-        // different scopes. That is precisely what bdRequestModuleToken was
-        // exposed for, and calling the bare name here would have been a
-        // ReferenceError on the first press.
-        const mint = window.bdRequestModuleToken;
-        if (typeof mint !== 'function') {
-          hint.textContent = 'BD is still starting up — try again in a moment.';
-          return;
-        }
-        mint(avLastModuleId || undefined).then((token) => {
-          if (!token) { hint.textContent = 'BD would not issue a link. Try again.'; return; }
-          // d=1 says "this viewer is on ANOTHER DEVICE", and the viewer
-          // needs telling because it cannot work it out. window.opener is not
-          // the test: a same-browser viewer loses its opener on a reload, and
-          // would then be misread as remote. BD knows which route it used, so
-          // BD says so — and it survives a reload, being in the URL.
-          //
-          // What turns on it: the "← controls" button. It closes this window
-          // and raises BD, which is right when BD is behind it in the same
-          // browser and meaningless on a phone across the room.
-          // m= names the module, because the viewer must load the right
-          // renderer BEFORE any script reaches it. Without it every viewer
-          // got Kolam, whatever the node was.
-          const url = window.location.origin + '/AV/kolam.html?t=' +
-                      encodeURIComponent(token) + '&d=1' +
-                      (avLastModuleId ? '&m=' + encodeURIComponent(avLastModuleId) : '') +
-                      (avNodeId ? '&n=' + encodeURIComponent(avNodeId) : '');
-          hand(url);
-          urlEl.value = url;
-          drawQr(url);
-          countdown(3 * 60 * 1000);
-          copying.then((ok) => {
-            copyB.textContent = ok ? 'copy again' : 'copy link';
-            hint.textContent = ok
-              ? 'Copied. Scan the code with the other device, or paste the link there.'
-              : 'Scan the code with the other device, or press copy link.';
-          });
+        urlEl.value = url;
+        drawQr(url);
+        console.log('[device] showing the View link for the open node');
+        const copied = (navigator.clipboard && navigator.clipboard.writeText)
+          ? navigator.clipboard.writeText(url).then(() => true, () => false)
+          : Promise.resolve(false);
+        copied.then((ok) => {
+          copyB.textContent = ok ? 'copy again' : 'copy link';
+          if (ok) hint.textContent = 'Copied. Scan the code with the other device, or paste the link there.';
         });
       });
 

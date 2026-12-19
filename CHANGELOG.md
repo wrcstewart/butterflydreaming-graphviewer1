@@ -6,6 +6,18 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-19 — Device shows a plain link to the node's View
+
+- With the relay off, Device no longer mints a token. It shows a QR code and
+  the link `/n/<uuid>?view=1` for the open node. The other device opens the
+  published node by itself, a whole collage with its words included, and
+  nothing passes between the two devices. It does not follow sliders.
+- Shown on text nodes as well as module nodes: a group can put any text on a
+  big screen.
+- Slider following is noted for later in `PLANNING_REGISTER.md`.
+- Tested on the public site: a collage node and a Tao Te Ching passage; the
+  link opens in View. Canaries BLUE, build 2026-12-19b.
+
 ## 2026-12-19 — three repairs before the response system
 
 Found by the survey for "Building the BD response system"; fixed on the

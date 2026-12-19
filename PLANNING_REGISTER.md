@@ -1561,3 +1561,12 @@ Detail in `DroneWorkbench_Notes.md`; brief in `Drone-workbench-handover.md`.
 | **Pad sound development** (per-note offsets and pan, 5-7 saws with stereo spread, modulated delay, XY macro) | Pd patch | **NOT BUILT** — Claude chat's side; see handover §8. |
 | **Live monitor** (the "standalone", as the module itself) | `M_DroneFrac/music_module.html?live=1` | **BUILT 2026-12-03.** plugdata → BlackHole → the module's own grains and effects. Tested headless with a fake input; **NOT yet with real BlackHole.** |
 | **x3 variant in the monitor** | — | **NOT BUILT** — the monitor plays raw; x3 is heard only after shipping. |
+
+## 2026-12-19 — Device after the relay was switched off
+
+| design | where | status |
+|---|---|---|
+| **Device = a plain link to the node's View** (QR code of `/n/<uuid>?view=1`; the other device opens the published node by itself; shown on text nodes too) | `wireSendToDevice` in `viewer.js` | **BUILT 2026-12-19.** No relay involved. |
+| **Device relay** | `DEVICE_RELAY_ENABLED` in `server.js`; `bd_relay.js` untouched | **SWITCHED OFF 2026-12-19** (author's decision). |
+| **Slider following on the second device** | — | **NOT BUILT — TO ADD LATER (author, 2026-12-19).** The second device keeps its own copy of the published node (so a collage's words show) and receives only the node id and directive name/value pairs, checked against the shared directive table, and only from the same network. Never script text. Build with the response system's settings checker. |
+
