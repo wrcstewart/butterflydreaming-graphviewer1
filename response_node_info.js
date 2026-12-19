@@ -5,8 +5,9 @@
 //
 //   settings    the frozen settings from response_settings.js.
 //   curationOk  true when this message carried the right curation code.
-//   node        what the database holds for the address:
-//               null (no TEXT there), or { gateway, sectionTitle } booleans.
+//   node        what the database holds for the address, or null (nothing):
+//               { isText, gateway, sectionTitle, underInformation, hasText },
+//               all booleans. See buildNodeInfo for what each decides.
 //   uuid        the node's uuid, already checked for shape by the caller.
 // Returns the `node_info` message. It carries switches and numbers only,
 // never text.
@@ -31,15 +32,21 @@ function switchesFor(settings, curationOk) {
 
 function buildNodeInfo(settings, curationOk, node, uuid) {
   const sw = switchesFor(settings, curationOk);
-  // A RESPONSE HANGS FROM A TEXT, AND ONLY A TEXT (the author, 2026-12-19:
-  // "don't allow comment on root, Settling etc., Paths, or any navigation
-  // circles or ovals or Clusters - they are strictly for nav").
+  // WHICH NODES TAKE A RESPONSE (the author, 2026-12-19).
   //
-  // So the caller looks up TextNodes only: Root, every Entry and Family (the
-  // circles and ovals) and every Cluster give node === null here. Among
-  // TextNodes two kinds are signposts too and take none: a gateway into a
-  // cluster, and the title node at the head of a work.
-  const accepts = !!node && node.gateway !== true && node.sectionTitle !== true;
+  // 1. A TEXT (TextNode), unless it is a signpost: a gateway into a cluster,
+  //    or the title node at the head of a work.
+  // 2. NOT the navigation nodes: Root, the circles and ovals (Entry, Family;
+  //    Settling and Paths among them) and Clusters "are strictly for nav".
+  // 3. EXCEPT the information pages: an Entry that comes off Information as
+  //    its parent or grandparent (Aims, Methods, Development Status, Ethics
+  //    and Law …) and actually holds text. "They should allow comments …
+  //    they all come off by way of Information as parent or grandparent."
+  //    Information itself is navigation and takes none.
+  const n = node || {};
+  const accepts = n.isText === true
+    ? (n.gateway !== true && n.sectionTitle !== true)
+    : (n.underInformation === true && n.hasText === true);
   return {
     type:    'node_info',
     node:    uuid,

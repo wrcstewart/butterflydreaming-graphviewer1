@@ -6,6 +6,19 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-19 — the information pages take responses
+
+- An Entry node that comes off **Information** as its parent or grandparent,
+  and holds text, takes a response: Aims, Methods, Development Status,
+  Ethics and Law (author's decision). Information itself, Root, Settling,
+  Paths, Arriving, the Families and the Clusters remain navigation only.
+- Information is found by its permanent address, not its name
+  (`INFORMATION_NODE_URL` in `server.js`); the rule is in
+  `response_node_info.js`.
+- Tested live with the code: a button on Methods, Ethics and Law and a text;
+  none on Root, Information or Paths. Tests pass (18). Canaries RED, build
+  2026-12-19i.
+
 ## 2026-12-19 — responses up to 5,000 characters, and on texts only
 
 - **The length limit is 5,000 characters** (was 600; author's decision).

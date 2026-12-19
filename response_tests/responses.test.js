@@ -93,32 +93,32 @@ test('curator_only is on unless the file says otherwise', () => {
 });
 
 test('node_info: everything off gives no box, with or without the code', () => {
-  assert.strictEqual(buildNodeInfo(ALL_OFF, false, { gateway: false }, ID).box, false);
-  assert.strictEqual(buildNodeInfo(ALL_OFF, true,  { gateway: false }, ID).box, false);
+  assert.strictEqual(buildNodeInfo(ALL_OFF, false, { isText: true, gateway: false }, ID).box, false);
+  assert.strictEqual(buildNodeInfo(ALL_OFF, true,  { isText: true, gateway: false }, ID).box, false);
 });
 
 test('node_info: box on and curator_only shows the box only with the code', () => {
   const s = settingsWith({ box: true });
-  assert.strictEqual(buildNodeInfo(s, false, { gateway: false }, ID).box, false);
-  assert.strictEqual(buildNodeInfo(s, true,  { gateway: false }, ID).box, true);
+  assert.strictEqual(buildNodeInfo(s, false, { isText: true, gateway: false }, ID).box, false);
+  assert.strictEqual(buildNodeInfo(s, true,  { isText: true, gateway: false }, ID).box, true);
 });
 
 test('node_info: curator_only false shows the box to everyone', () => {
   const s = settingsWith({ box: true, curator_only: false });
-  assert.strictEqual(buildNodeInfo(s, false, { gateway: false }, ID).box, true);
+  assert.strictEqual(buildNodeInfo(s, false, { isText: true, gateway: false }, ID).box, true);
 });
 
 test('node_info: no box on a gateway or on an address the database does not hold', () => {
   const s = settingsWith({ box: true, curator_only: false });
-  assert.strictEqual(buildNodeInfo(s, false, { gateway: true }, ID).box, false);
+  assert.strictEqual(buildNodeInfo(s, false, { isText: true, gateway: true }, ID).box, false);
   assert.strictEqual(buildNodeInfo(s, false, null, ID).box, false);
   assert.strictEqual(buildNodeInfo(s, false, null, ID).accepts, false);
 });
 
 test('node_info: no box on the title node at the head of a work', () => {
   const s = settingsWith({ box: true, curator_only: false });
-  assert.strictEqual(buildNodeInfo(s, false, { gateway: false, sectionTitle: true }, ID).box, false);
-  assert.strictEqual(buildNodeInfo(s, false, { gateway: false, sectionTitle: false }, ID).box, true);
+  assert.strictEqual(buildNodeInfo(s, false, { isText: true, gateway: false, sectionTitle: true }, ID).box, false);
+  assert.strictEqual(buildNodeInfo(s, false, { isText: true, gateway: false, sectionTitle: false }, ID).box, true);
 });
 
 test('the length limit is 5,000 and the wording says so', () => {
@@ -127,7 +127,7 @@ test('the length limit is 5,000 and the wording says so', () => {
 });
 
 test('node_info carries switches only', () => {
-  const info = buildNodeInfo(settingsWith({ box: true }), true, { gateway: false }, ID);
+  const info = buildNodeInfo(settingsWith({ box: true }), true, { isText: true, gateway: false }, ID);
   assert.deepStrictEqual(Object.keys(info).sort(), ['accepts', 'box', 'node', 'sending', 'type']);
 });
 
@@ -141,4 +141,14 @@ test('an unknown message code gives the generic wording', () => {
   assert.strictEqual(MSG.message('no_such_code'), MSG.MESSAGES.could_not_send);
   assert.strictEqual(MSG.message('not_open'), MSG.MESSAGES.not_open);
   assert.strictEqual(MSG.message('constructor'), MSG.MESSAGES.could_not_send);
+});
+
+test('node_info: a navigation node takes no response; an information page does', () => {
+  const s = settingsWith({ box: true, curator_only: false });
+  // Root, Settling, Paths, a Family, a Cluster: not a text, not under Information.
+  assert.strictEqual(buildNodeInfo(s, false, { isText: false, underInformation: false, hasText: true }, ID).box, false);
+  // Methods, Aims, Ethics and Law: off Information, holding text.
+  assert.strictEqual(buildNodeInfo(s, false, { isText: false, underInformation: true, hasText: true }, ID).box, true);
+  // An empty page under Information has nothing to respond to.
+  assert.strictEqual(buildNodeInfo(s, false, { isText: false, underInformation: true, hasText: false }, ID).box, false);
 });

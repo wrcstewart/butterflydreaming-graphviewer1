@@ -29,6 +29,10 @@ try {
 // off. Nothing reads RESPONSE_SETTINGS yet. See response_settings.js.
 const { loadResponseSettings, describeResponseSettings } = require('./response_settings');
 const responseNodeInfo = require('./response_node_info');
+// The "Information" node, by its permanent address and not its name, so a
+// rename does not change which pages take responses. The Entry nodes that come
+// off it as parent or grandparent (Aims, Methods, Ethics and Law …) do.
+const INFORMATION_NODE_URL = 'butterflydreaming.org/n/69217cc2-2bb8-4098-a8b2-4ec16c3dbba9';
 const RESPONSE_SETTINGS_LOADED = loadResponseSettings();
 const RESPONSE_SETTINGS = RESPONSE_SETTINGS_LOADED.settings;
 console.log('[responses] ' + describeResponseSettings(RESPONSE_SETTINGS_LOADED));
@@ -1842,14 +1846,24 @@ io.on('connection', async (socket) => {
         const s = driver.session({ database: 'memgraph' });
         try {
           const r = await s.run(
-            // TEXTS ONLY. Root, Entry, Family and Cluster nodes are for
-            // navigation and take no responses (the author, 2026-12-19).
-            'MATCH (n:TextNode) WHERE n.url = $url ' +
-            'RETURN n.gateway AS gateway, n.section_title AS st LIMIT 1',
-            { url: 'butterflydreaming.org/n/' + uuid });
+            // What kind of node is at this address, and does it come off the
+            // Information node as parent or grandparent. The rule that uses
+            // these is in response_node_info.js.
+            'MATCH (n) WHERE n.url = $url ' +
+            'OPTIONAL MATCH (i:Entry)-[:CONTAINS*1..2]->(n) WHERE i.url = $info ' +
+            'RETURN labels(n) AS labels, n.gateway AS gateway, n.section_title AS st, ' +
+            '       size(coalesce(n.text, \'\')) AS len, count(i) AS under',
+            { url: 'butterflydreaming.org/n/' + uuid, info: INFORMATION_NODE_URL });
           if (r.records.length) {
-            node = { gateway:      r.records[0].get('gateway') === true,
-                     sectionTitle: r.records[0].get('st') === true };
+            const rec = r.records[0];
+            const num = (v) => (v && typeof v.toNumber === 'function') ? v.toNumber() : Number(v);
+            node = {
+              isText:           (rec.get('labels') || []).indexOf('TextNode') !== -1,
+              gateway:          rec.get('gateway') === true,
+              sectionTitle:     rec.get('st') === true,
+              underInformation: num(rec.get('under')) > 0,
+              hasText:          num(rec.get('len')) > 0,
+            };
           }
         } catch (err) {
           console.warn('[responses] node_opened lookup failed: ' + (err && err.message));
