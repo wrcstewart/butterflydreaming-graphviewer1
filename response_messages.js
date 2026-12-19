@@ -18,7 +18,7 @@
     // The limits the box shows. The server holds its own copy of these in its
     // settings when sending is built; these two are only what the page says.
     MIN_CHARS: 20,
-    MAX_CHARS: 600,
+    MAX_CHARS: 5000,     // the author, 2026-12-19: 600 was too short
 
     // The brief's wording, unchanged.
     GUIDANCE:
@@ -55,7 +55,7 @@
     // Fixed messages, by code.
     MESSAGES: {
       too_short:        'A response needs at least 20 characters.',
-      too_long:         'A response can be up to 600 characters. This one is longer.',
+      too_long:         'A response can be up to 5,000 characters. This one is longer.',
       not_open:         'Sending is not open yet. Your draft is saved on this device.',
       could_not_send:   'This could not be sent. Your draft is saved on this device. Please try again later.',
     },

@@ -115,6 +115,17 @@ test('node_info: no box on a gateway or on an address the database does not hold
   assert.strictEqual(buildNodeInfo(s, false, null, ID).accepts, false);
 });
 
+test('node_info: no box on the title node at the head of a work', () => {
+  const s = settingsWith({ box: true, curator_only: false });
+  assert.strictEqual(buildNodeInfo(s, false, { gateway: false, sectionTitle: true }, ID).box, false);
+  assert.strictEqual(buildNodeInfo(s, false, { gateway: false, sectionTitle: false }, ID).box, true);
+});
+
+test('the length limit is 5,000 and the wording says so', () => {
+  assert.strictEqual(MSG.MAX_CHARS, 5000);
+  assert.ok(MSG.MESSAGES.too_long.includes('5,000'));
+});
+
 test('node_info carries switches only', () => {
   const info = buildNodeInfo(settingsWith({ box: true }), true, { gateway: false }, ID);
   assert.deepStrictEqual(Object.keys(info).sort(), ['accepts', 'box', 'node', 'sending', 'type']);

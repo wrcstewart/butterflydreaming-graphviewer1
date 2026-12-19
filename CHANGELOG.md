@@ -6,6 +6,21 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-19 — responses up to 5,000 characters, and on texts only
+
+- **The length limit is 5,000 characters** (was 600; author's decision).
+  One number, `MAX_CHARS` in `response_messages.js`, and the `too_long`
+  wording beside it.
+- **Only a text takes a response.** Root, every Entry and Family (the
+  navigation circles and ovals, Settling and Paths among them) and every
+  Cluster are for navigation and have no Respond button. This reverses the
+  change made earlier today. Among texts, gateways and the title node at the
+  head of a work take none either.
+- Tested live with the code: no button on Root, Methods or a gateway; a
+  button on a Tao Te Ching passage and on a Kolam module node; 5,001
+  characters gives the too-long message. Tests pass (17). Canaries BLUE,
+  build 2026-12-19h.
+
 ## 2026-12-19 — the response window gains the existing editing tools
 
 - **The cards stay the place for working on text; the response window is the
