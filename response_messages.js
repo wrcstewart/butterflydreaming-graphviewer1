@@ -27,6 +27,14 @@
       'Keep it short. Leave out names, places and anything that could identify ' +
       'you or anyone else.',
 
+    // Added at the author's request (2026-12-19): the window itself should
+    // say that responses are checked for safety and become public domain. The
+    // full notice, shown when Send is pressed, says both at length; this is
+    // the short form, drawn from that notice's own words.
+    GUIDANCE_TERMS:
+      'Every response is reviewed for safety before anything is published. ' +
+      'By sending, you release your response into the public domain (CC0).',
+
     LABELS: {
       open_button:    'Respond',
       heading:        'Your response to:',

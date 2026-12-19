@@ -121,6 +121,11 @@ test('node_info: no box on the title node at the head of a work', () => {
   assert.strictEqual(buildNodeInfo(s, false, { isText: true, gateway: false, sectionTitle: false }, ID).box, true);
 });
 
+test('the window says safety and public domain', () => {
+  assert.ok(/safety/.test(MSG.GUIDANCE_TERMS));
+  assert.ok(/public domain/.test(MSG.GUIDANCE_TERMS));
+});
+
 test('the length limit is 5,000 and the wording says so', () => {
   assert.strictEqual(MSG.MAX_CHARS, 5000);
   assert.ok(MSG.MESSAGES.too_long.includes('5,000'));

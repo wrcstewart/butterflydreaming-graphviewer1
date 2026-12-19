@@ -134,6 +134,7 @@ function build() {
   head.append(title, close);
 
   const guidance = el('p', { class: 'rs-guidance' }, MSG.GUIDANCE);
+  const terms = el('p', { class: 'rs-guidance rs-terms' }, MSG.GUIDANCE_TERMS);
 
   // A TEXTAREA, so a paste is plain text by nature: there is no rich content
   // for it to carry. 16px in the stylesheet, or iOS zooms the page on focus.
@@ -163,7 +164,7 @@ function build() {
   const draftsList = el('ul');
   drafts.append(draftsSum, draftsList);
 
-  sheet.append(head, guidance, tools, box, row, status, drafts);
+  sheet.append(head, guidance, terms, tools, box, row, status, drafts);
   document.body.appendChild(sheet);
 
   els = { btn, sheet, title, close, box, send, count, status, drafts, draftsSum, draftsList,

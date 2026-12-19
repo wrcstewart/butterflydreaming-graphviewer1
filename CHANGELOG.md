@@ -6,6 +6,15 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-19 — the response window says safety and public domain
+
+- A second line under the guidance, in bold (author's request): "Every
+  response is reviewed for safety before anything is published. By sending,
+  you release your response into the public domain (CC0)." It is
+  `GUIDANCE_TERMS` in `response_messages.js`, drawn from the words of the
+  full notice that will be shown when Send is pressed. Tests pass (19).
+  Canaries GREEN, build 2026-12-19j.
+
 ## 2026-12-19 — the information pages take responses
 
 - An Entry node that comes off **Information** as its parent or grandparent,
