@@ -2539,7 +2539,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-20g' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-20h' };
 
 let bdViewTitleText = '';
 
@@ -4399,6 +4399,10 @@ function getTextNodeLabel(props) {
     const n = Number(props.response_count);
     return (props.name || 'Responses') + (Number.isFinite(n) ? ' (' + n + ')' : '');
   }
+  // 2026-12-20 — a published RESPONSE is marked in its label, "↳ name": an
+  // arrow that says "this answers something". The clipped corners alone are
+  // too slight at this size to tell it from a text (see the style rule).
+  if (props.source === 'response') return '\u21B3 ' + (props.name || 'Response');
   if (props.name) return stripBdPrefix(props.name);
   if (props.source_text) return shortText(stripBdPrefix(props.source_text), 4);
   return shortText(props.text, 4);
@@ -5240,17 +5244,18 @@ function buildStyle() {
       // "a text with something taken off"), freed by moving Information to a
       // hexagon the same day.
       //
-      // THE BORDER IS NOT DECORATION. At this size (120 x 34) clipped corners
-      // with the text's own hairline border are a couple of pixels of
-      // difference and read as the same silhouette: measured again on
-      // 2026-12-20, and already found on 2026-08-31 when the title node tried
-      // this shape. A 2px light border is what makes the clipped corners
-      // visible. Luminance, not hue: the reader's colour vision is reduced.
+      // NO BORDER HERE, and it would not show if there were one. Border and
+      // outline carry STATE in this viewer (in your view, your centre) and
+      // nothing else: renderMembership sets border-width 0 inline on every
+      // visible node and draws the ring as an outline, which follows the
+      // shape. So the clipped corners show in the ring. They are slight at
+      // this size (a couple of pixels; found for the title node on
+      // 2026-08-31 and measured again on 2026-12-20), so the node's LABEL
+      // also says what it is: getTextNodeLabel puts a "↳ " in front of a
+      // response's name. Shape and label, not colour and not border.
       selector: 'node[type="TextNode"][source="response"]',
       style: {
         'shape': 'cut-rectangle',
-        'border-width': 2,
-        'border-color': '#dddddd',
       }
     },
     {
@@ -5258,15 +5263,14 @@ function buildStyle() {
       // Stands between a node and its responses once there are many. It is
       // navigation: no text, and no response can be sent to it. A barrel,
       // and TALLER than a text: at 120 x 34 a barrel's bulge is too slight to
-      // tell from a rectangle (measured 2026-12-20).
+      // tell from a rectangle (measured 2026-12-20). Its label carries the
+      // count, "Responses (7)".
       selector: 'node[type="TextNode"][hub_kind]',
       style: {
         'shape': 'barrel',
         'width': 96,
         'height': 46,
         'text-max-width': '88px',
-        'border-width': 1.5,
-        'border-color': '#dddddd',
       }
     },
     {
@@ -10400,6 +10404,259 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     expandToNode(node);
   }
 
+
+  // ══ LIVE UPDATE (2026-12-20) ═════════════════════════════════════════════
+  // The author: a published response not showing until the page is reloaded
+  // "is serious". The graph is loaded once, at boot, so until today a node
+  // made afterwards was invisible to every page already open.
+  //
+  // HOW IT WORKS
+  //   1. The server sends `corpus_updated { urls, at }` to every page when a
+  //      response is published or removed. ADDRESSES ONLY, never text.
+  //        urls  the nodes to look at again (the new or removed node, the
+  //              node it answers, its hub).
+  //        at    the server's clock, in ms. Kept as "last heard".
+  //   2. syncCorpus(urls) fetches those nodes and EVERY edge touching them,
+  //      then makes this page's graph agree: adds what is new, updates what
+  //      changed (a hub's count), removes what is gone.
+  //   3. If the reader is LOOKING AT a node that gained a response, the new
+  //      node is put beside it at once, in a clear place, WITHOUT moving
+  //      anything else, and its ring is thickened for a few seconds so it
+  //      is noticed (thickness, not colour). Anything bigger than a plain
+  //      addition (a hub appearing, a node removed) redraws that view.
+  //   4. CATCH-UP. A page that slept or lost its connection misses messages.
+  //      It asks `corpus_since { since }` whenever its socket is replaced
+  //      and every five minutes, and gets the same message back.
+  //
+  // Everything here is idempotent: looking at a node again changes nothing
+  // if nothing changed, so a repeated or overlapping message is harmless.
+  const CORPUS_QUERY_NODES = 'MATCH (n) WHERE n.url IN $urls RETURN n';
+  const CORPUS_QUERY_EDGES =
+    'MATCH (n)-[r]->(m) WHERE n.url IN $urls OR m.url IN $urls RETURN r, n.url AS sUrl, n.name AS sName, ' +
+    'toString(id(n)) AS sEid, m.url AS tUrl, m.name AS tName, toString(id(m)) AS tEid';
+  // Five minutes back at boot: the graph load took a moment, and this
+  // device's clock may differ from the server's. After the first message the
+  // server's own clock is used.
+  let corpusHeardAt = Date.now() - 5 * 60 * 1000;
+  let corpusBusy = Promise.resolve();
+  let corpusReq = 0;
+
+  // The view a plain addition can be dropped into: a node opened by
+  // expandToNode (a passage, a response, a hub, an information page). Not a
+  // gateway, title page, cluster or family view, which lay themselves out.
+  function corpusViewNode() {
+    if (!activeNodeId) return null;
+    const a = cy.getElementById(activeNodeId);
+    if (!a.length || !a.visible()) return null;
+    const t = a.data('type');
+    if (t === 'TextNode') return (a.data('gateway') || a.data('section_title')) ? null : a;
+    return t === 'Entry' ? a : null;
+  }
+
+  // Put `node` beside `centre`, WITHOUT moving anything else.
+  //   centre  the node being read.      node  the one that has just arrived.
+  // It tries the gaps between what is already shown round the centre, widest
+  // first, at the neighbours' usual distance and then further out, and takes
+  // the first place where the new node's box touches no other. (The widest
+  // gap alone is not enough: neighbours sit at different distances, and on
+  // 2026-12-20 the first version dropped a response on top of a cluster.)
+  function placeBeside(centre, node) {
+    const c = centre.position();
+    const shown = cy.nodes().filter(n => n.visible() && n.id() !== node.id());
+    const others = centre.neighborhood('node').filter(n => n.visible() && n.id() !== node.id());
+    let dist = 150;
+    const gaps = [];                              // { size, angle }
+    if (others.length) {
+      const angles = [], dists = [];
+      others.forEach(n => {
+        const p = n.position();
+        angles.push(Math.atan2(p.y - c.y, p.x - c.x));
+        dists.push(Math.hypot(p.x - c.x, p.y - c.y));
+      });
+      dists.sort((x, y) => x - y);
+      dist = Math.max(110, dists[Math.floor(dists.length / 2)]);
+      angles.sort((x, y) => x - y);
+      for (let i = 0; i < angles.length; i++) {
+        const next = (i + 1 < angles.length) ? angles[i + 1] : angles[0] + 2 * Math.PI;
+        gaps.push({ size: next - angles[i], angle: angles[i] + (next - angles[i]) / 2 });
+      }
+      gaps.sort((x, y) => y.size - x.size);
+    } else {
+      gaps.push({ size: 2 * Math.PI, angle: -Math.PI / 2 });
+    }
+    const w = node.width() + 16, h = node.height() + 12;     // its box, with a margin
+    const clear = (x, y) => {
+      let ok = true;
+      shown.forEach(n => {
+        if (!ok) return;
+        const p = n.position();
+        if (Math.abs(p.x - x) < (w + n.width()) / 2 && Math.abs(p.y - y) < (h + n.height()) / 2) ok = false;
+      });
+      return ok;
+    };
+    // ON SCREEN FIRST. A place that is clear but outside what the reader can
+    // see is no use: the second version put a response above the top edge.
+    const ext = cy.extent();                      // the visible part, in graph units
+    const inView = (x, y) => x - w / 2 >= ext.x1 && x + w / 2 <= ext.x2 &&
+                             y - h / 2 >= ext.y1 && y + h / 2 <= ext.y2;
+    let best = null;
+    for (const mustSee of [true, false]) {
+      for (const reach of [1, 0.75, 1.3, 1.6, 2]) {
+        for (const g of gaps) {
+          const x = c.x + dist * reach * Math.cos(g.angle), y = c.y + dist * reach * Math.sin(g.angle);
+          if (!best) best = { x, y };
+          if (clear(x, y) && (!mustSee || inView(x, y))) { node.position({ x, y }); return; }
+        }
+      }
+    }
+    node.position(best);                          // nowhere clear: the widest gap
+  }
+
+  // Draw the current view again WITHOUT adding a step to "Back To". The
+  // reader has not moved: the view changed under them. expandToNode records
+  // a step (saveState) because it is normally a tap; that one entry is taken
+  // off again here, or Back would lead to the same node.
+  function redrawInPlace(node) {
+    const depth = history.length;
+    expandToNode(node);
+    while (history.length > depth) history.pop();
+    updateBackBtn();
+  }
+
+  async function syncCorpus(urls) {
+    const ws = wsRef.current;
+    if (!ws || !urls.length) return;
+    const tag = ++corpusReq;
+    const nodeRows = await queryWS(ws, 'corpus_nodes_' + tag, CORPUS_QUERY_NODES, { urls });
+    const edgeRows = await queryWS(ws, 'corpus_edges_' + tag, CORPUS_QUERY_EDGES, { urls });
+
+    let redraw = false;                 // something other than a plain addition
+    const added = [];                   // edges added, as cy elements
+
+    // 1. Nodes the database no longer holds: gone here too.
+    const held = new Set(nodeRows.map(rec => nodeId(rec.n)));
+    let goBackTo = null;
+    urls.forEach(u => {
+      if (held.has(u)) return;
+      const gone = cy.getElementById(u);
+      if (!gone.length) return;
+      if (gone.id() === activeNodeId) goBackTo = gone.data('responds_to') || null;
+      if (gone.visible()) redraw = true;
+      cy.remove(gone);                  // takes its edges with it
+    });
+
+    // 2. Nodes it does hold: add, or bring up to date.
+    nodeRows.forEach(rec => {
+      const data = buildNodeData(rec.n);
+      const have = cy.getElementById(data.id);
+      if (have.length) have.data(data);
+      else cy.add({ group: 'nodes', data }).hide();
+    });
+
+    // 3. Their edges: add the ones this page lacks.
+    const fetched = new Set();
+    edgeRows.forEach(rec => {
+      const rId = 'r_' + getElementId(rec.r);
+      fetched.add(rId);
+      if (cy.getElementById(rId).length) return;
+      const n = { elementId: rec.sEid, properties: { url: rec.sUrl, name: rec.sName } };
+      const m = { elementId: rec.tEid, properties: { url: rec.tUrl, name: rec.tName } };
+      const ed = buildEdgeData(rec.r, n, m);
+      ed.id = rId;
+      // An edge to a node this page has never loaded cannot be drawn; that
+      // node arrives with its own message, and brings the edge then.
+      if (!cy.getElementById(ed.source).length || !cy.getElementById(ed.target).length) return;
+      added.push(cy.add({ group: 'edges', data: ed }).hide());
+    });
+
+    // 4. Edges a response or hub USED to hang by and no longer does (it was
+    //    moved under a hub). Only that kind of edge is ever taken away here.
+    urls.forEach(u => {
+      const node = cy.getElementById(u);
+      if (!node.length) return;
+      node.connectedEdges().filter(e => String(e.id()).indexOf('r_') === 0 &&
+                                        isResponseEdge(e) && !fetched.has(e.id()))
+        .forEach(e => { if (e.visible()) redraw = true; cy.remove(e); });
+    });
+
+    // 5. What the reader is looking at.
+    if (goBackTo && cy.getElementById(goBackTo).length) {
+      // The node being read was removed: step back to what it answered.
+      console.log('[corpus] the node on screen was removed; back to what it answered');
+      expandToNode(cy.getElementById(goBackTo));
+      return;
+    }
+    const centre = corpusViewNode();
+    if (!centre) return;
+    if (redraw) { console.log('[corpus] the view changed shape; redrawn'); redrawInPlace(centre); return; }
+    let shown = 0;
+    added.forEach(e => {
+      if (e.removed()) return;
+      const other = e.source().id() === centre.id() ? e.target()
+                  : e.target().id() === centre.id() ? e.source() : null;
+      if (!other) return;
+      if (!other.visible()) {
+        other.show();                   // shown first: a hidden node has no size
+        placeBeside(centre, other);
+        // The ring every node in view wears (renderMembership), drawn THICK
+        // for six seconds so the arrival is noticed, then the ordinary one.
+        // Thickness, not colour. A view change in between repaints every
+        // ring anyway, so the timer only ever thins a ring that is still up.
+        const ring = (w) => other.style({ 'border-width': 0, 'outline-width': w,
+          'outline-color': MARK_RING, 'outline-opacity': w > HALO_THIN ? 1 : RING_LOCAL,
+          'outline-offset': 0 });
+        ring(HALO_THIN * SEL_MUL_IN * 1.5);
+        setTimeout(() => {
+          try { if (!other.removed() && other.visible() && other.id() !== activeNodeId) ring(HALO_THIN); }
+          catch (_) {}
+        }, 6000);
+      }
+      e.show();
+      shown += 1;
+    });
+    if (shown) console.log('[corpus] ' + shown + ' new node(s) put beside the one on screen');
+  }
+
+  function handleCorpusUpdated(msg) {
+    const urls = (Array.isArray(msg.urls) ? msg.urls : [])
+      .filter(u => typeof u === 'string' && u.indexOf('butterflydreaming.org/n/') === 0).slice(0, 200);
+    if (Number.isFinite(msg.at) && msg.at > corpusHeardAt) corpusHeardAt = msg.at;
+    if (!urls.length) return;
+    // One at a time, in order: two messages about the same parent must not
+    // interleave their fetches.
+    corpusBusy = corpusBusy.then(() => syncCorpus(urls))
+      .catch(err => console.warn('[corpus] update failed: ' + (err && err.message)));
+  }
+
+  function askCorpusSince() {
+    const ws = wsRef.current;
+    if (!ws || !ws.connected) return;
+    // A minute's overlap, so a message sent while this one was on its way is
+    // not lost between the two clocks.
+    ws.emit('msg', { type: 'corpus_since', since: Math.max(0, corpusHeardAt - 60000) });
+  }
+
+  // Attached to whatever socket is current, and again whenever it is
+  // replaced (the same pattern as the viewer-state listener above). A
+  // REPLACED socket means messages may have been missed: ask.
+  (function attachCorpusListener() {
+    let first = true;
+    const bind = () => {
+      const ws = wsRef.current;
+      if (!ws || ws.__corpusBound) return;
+      ws.__corpusBound = true;
+      ws.on('msg', (m) => { if (m && m.type === 'corpus_updated') handleCorpusUpdated(m); });
+      // Socket.IO may also reconnect the SAME socket object after a drop.
+      ws.on('connect', () => setTimeout(askCorpusSince, 1500));
+      if (!first) setTimeout(askCorpusSince, 1500);
+      first = false;
+    };
+    bind();
+    setInterval(bind, 2000);
+    // The slow check: belt and braces for a connection that looks alive and
+    // is not delivering.
+    setInterval(askCorpusSince, 5 * 60 * 1000);
+  })();
 
   return { refitBars, reassertMarks, handleClusterRelMsg, handleClusterCloned, createCard, setChatText, prependSystemCard, handleReadingReady, refreshModuleState, topLocalCard, getActiveNodeId: () => activeNodeId, getLastReadNodeId: () => lastReadNodeId, enterNode, jumpToNode, addYouChip, toggleMediaBar, addSessionTrack, saveYouBreadcrumbs, restoreYouBreadcrumbs, refreshCardOpacities, devStatus, openNodeAsTap };
 

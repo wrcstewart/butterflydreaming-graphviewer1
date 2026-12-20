@@ -112,6 +112,59 @@ function refreshResponseAllow() {
 // Returns { outcome, reason, published (the new uuid), extra (for the record) }.
 const responsePublish    = require('./response_publish');
 const { standInRewrite } = require('./response_stages/stand_in_rewrite');
+
+// ── LIVE UPDATE (2026-12-20) ──────────────────────────────────────────────
+// The author: a new node not showing until the page is reloaded "is serious".
+// So the server TELLS every open page when the graph gains or loses a
+// response, over the connection each page already holds. The message is
+// `corpus_updated` and carries ADDRESSES ONLY, never text: each page then
+// fetches those nodes itself (two read queries, see READ_QUERY_ALLOW) and
+// adds, updates or removes them.
+//
+//   urls  the addresses a page should look at again: the new or removed
+//         node, the node it answers, and its hub if it has one.
+//
+// A page that was asleep or disconnected misses the message. It catches up
+// by asking `corpus_since` (when it reconnects, and every few minutes): the
+// answer is the same message, built from what the database says has changed
+// since then, plus the removals remembered here. Removals are remembered for
+// a day and are lost when the server restarts; a page reload always shows
+// the truth.
+const CORPUS_URL = /^butterflydreaming\.org\/n\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const corpusRemovals = [];                 // { urls: [...], at: ms }
+function cleanCorpusUrls(list) {
+  const out = [];
+  (Array.isArray(list) ? list : []).forEach((u) => {
+    if (typeof u === 'string' && CORPUS_URL.test(u) && out.indexOf(u) === -1 && out.length < 200) out.push(u);
+  });
+  return out;
+}
+function announceCorpus(urls, isRemoval) {
+  const list = cleanCorpusUrls(urls);
+  if (!list.length) return;
+  const at = Date.now();
+  if (isRemoval) {
+    corpusRemovals.push({ urls: list, at });
+    while (corpusRemovals.length && at - corpusRemovals[0].at > 24 * 3600 * 1000) corpusRemovals.shift();
+  }
+  try { io.emit('msg', { type: 'corpus_updated', urls: list, at }); }
+  catch (err) { console.warn('[responses] corpus_updated could not be sent: ' + (err && err.message)); }
+}
+// What has changed since `since` (ms): every response or hub written since
+// then, the node each answers, and anything removed since then.
+async function corpusSince(since) {
+  const urls = [];
+  const s = driver.session({ database: 'memgraph' });
+  try {
+    const r = await s.run(
+      'MATCH (n:TextNode) WHERE n.updated_at > $since AND n.source IN $src ' +
+      'RETURN n.url AS url, n.responds_to AS rt LIMIT 100',
+      { since, src: [responsePublish.SOURCE, responsePublish.HUB_SOURCE] });
+    r.records.forEach((rec) => { urls.push(rec.get('url')); urls.push(rec.get('rt')); });
+  } finally { await s.close(); }
+  corpusRemovals.forEach((x) => { if (x.at > since) x.urls.forEach((u) => urls.push(u)); });
+  return cleanCorpusUrls(urls);
+}
 async function processResponse(item, ctx) {
   if (RESPONSE_SETTINGS.rewrite !== 'stand_in' || !ctx || ctx.curationOk !== true) {
     return { outcome: 'received-not-processed', reason: 'no_rewrite' };
@@ -127,6 +180,7 @@ async function processResponse(item, ctx) {
     });
     if (!out.ok) return { outcome: 'declined', reason: out.reason, extra: { decided_by: 'publish' } };
     console.log('[responses] published a node (stand-in rewrite, curator), placed ' + out.placed);
+    announceCorpus([out.url, responsePublish.toUrl(item.node), out.hub]);
     return { outcome: 'published', reason: 'stand_in', published: out.uuid, placed: out.placed,
              extra: { decided_by: 'publish', node_published: out.url, ran_on: { rewrite: 'stand_in' } } };
   } finally { await s.close(); }
@@ -505,6 +559,12 @@ const READ_QUERY_ALLOW = new Set([
   'MATCH (sf:Family)-[r:DESCENDS_FROM]->(f:Family) RETURN sf, r, f',
   'MATCH (n {url: $url}) OPTIONAL MATCH (n)-[r]-(m) RETURN n, r, m',
   'MATCH (n:TextNode {source_text: $work, gateway: false})-[r]->(c:Cluster {name: $clusterName}) RETURN n, r',
+  // 2026-12-20 — LIVE UPDATE. A page told that nodes have changed
+  // (`corpus_updated`) fetches just those nodes and every edge touching them,
+  // in the same two shapes the graph load uses. See syncCorpus in viewer.js.
+  'MATCH (n) WHERE n.url IN $urls RETURN n',
+  'MATCH (n)-[r]->(m) WHERE n.url IN $urls OR m.url IN $urls RETURN r, n.url AS sUrl, n.name AS sName, ' +
+    'toString(id(n)) AS sEid, m.url AS tUrl, m.name AS tName, toString(id(m)) AS tEid',
 ]);
 // fetchNodesSince sends one query per label; the label is spliced into the
 // text, so it is checked against the viewer's SYNC_LABELS list.
@@ -1338,6 +1398,18 @@ app.post('/api/create-cluster', requireCuration, async (req, res) => {
   }
 });
 
+// POST /api/corpus-poke   (curation code needed)
+// Body: { urls: [addresses], removed: true|false }
+// bd_tool.js is a separate program: when it removes a response (unpublish)
+// it calls this so that every open page drops the node at once. See
+// announceCorpus.
+app.post('/api/corpus-poke', requireCuration, (req, res) => {
+  const urls = cleanCorpusUrls(req.body && req.body.urls);
+  if (!urls.length) return res.status(400).json({ error: 'no addresses' });
+  announceCorpus(urls, !!(req.body && req.body.removed));
+  res.json({ ok: true, told: urls.length });
+});
+
 // POST /api/create-subfamily
 // Body: { name: string }
 // Creates a new node with labels :Family:SubFamily, an empty text field,
@@ -2008,6 +2080,22 @@ io.on('connection', async (socket) => {
         responseIntake.nodeOpened(socket.data.responses, uuid, info.accepts);
         if (info.box) refreshResponseAllow();     // have the list ready before a Send
         socket.emit('msg', info);
+        return;
+      }
+      // LIVE UPDATE: a page asks what has changed since it last heard (on
+      // reconnecting, and every few minutes). The answer is addresses only.
+      // At most one every 10 s per connection.
+      if (msg.type === 'corpus_since') {
+        const t = Date.now();
+        if (socket.data._lastCorpusSince && t - socket.data._lastCorpusSince < 10000) return;
+        socket.data._lastCorpusSince = t;
+        const since = Number(msg.since);
+        if (!Number.isFinite(since) || since < 0) return;
+        try {
+          socket.emit('msg', { type: 'corpus_updated', urls: await corpusSince(since), at: t });
+        } catch (err) {
+          console.warn('[responses] corpus_since failed: ' + (err && err.message));
+        }
         return;
       }
       // A RESPONSE IS SENT (increment 3). Everything is decided in

@@ -1241,6 +1241,22 @@ function writeResponseRecord(rec) {
   fs.appendFileSync(path.join(dir, 'decisions.jsonl'), JSON.stringify(rec) + '\n', { mode: 0o600 });
 }
 
+// Tell the running server that nodes have changed, so every open page
+// updates at once (POST /api/corpus-poke). If the server is not running, or
+// refuses, nothing is lost: pages catch up when reloaded. The curation code
+// is read from config.js and is never printed.
+async function pokeServer(urls, removed) {
+  try {
+    const code = require('./config.js').CURATION_CODE;
+    const r = await fetch('http://localhost:8080/api/corpus-poke', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-bd-curation-code': String(code || '') },
+      body: JSON.stringify({ urls: urls.filter(Boolean), removed: !!removed }),
+    });
+    return r.ok;
+  } catch (_) { return false; }
+}
+
 async function cmdUnpublish(address, { noBackup = false } = {}) {
   const responsePublish = require('./response_publish');
   if (!responsePublish.toUrl(address)) throw new Error('unpublish: that is not a node address or uuid');
@@ -1253,6 +1269,7 @@ async function cmdUnpublish(address, { noBackup = false } = {}) {
       outcome: 'removed', node_parent: out.parent, node_published: out.url,
       decided_by: 'curator', reason: 'unpublished',
     });
+    out.pages_told = await pokeServer([out.url, out.parent, out.hung_from], true);
   }
   return out;
 }

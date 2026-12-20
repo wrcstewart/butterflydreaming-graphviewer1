@@ -6,6 +6,28 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-20 — a new response shows without a reload
+
+- The author: a new node not showing until the page is reloaded "is
+  serious". The server now tells every open page when a response is
+  published or removed (`corpus_updated`: addresses only, never text). Each
+  page fetches those nodes and makes its graph agree.
+- **If you are looking at the node answered,** the new response appears
+  beside it within a second, in a clear place on screen, without moving
+  anything else, and wears a thick ring for six seconds. A hub appearing,
+  or a node being removed, redraws that view (without adding a "Back To"
+  step).
+- **Catch-up:** a page that slept or lost its connection asks what changed
+  (`corpus_since`) when it reconnects, and every five minutes.
+- `bd_tool.js unpublish` tells the running server, so open pages drop the
+  node at once.
+- **A response is marked in its label, "↳ name".** Borders carry state in
+  this viewer (they are cleared on every node in view), so the 2px border
+  written earlier today never showed; it is removed. Shape and label only.
+- Publishing is now ON for the curator on the live site (stand-in rewrite,
+  curation code only), by the author's decision.
+- 70 tests. Canaries GREEN, build 2026-12-20h.
+
 ## 2026-12-20 — publishing a response (increment 8), switched off
 
 - **A response can become a node.** `response_publish.js` writes it: a text

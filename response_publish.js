@@ -246,7 +246,7 @@ async function recount(tx, hubUrl, now) {
 // UNPUBLISH: remove a response node. Whatever hung under it is re-attached
 // to what it hung from, so nothing is orphaned. A hub left empty is removed.
 //   url  the node's address or uuid.
-// Returns { ok: true, url, parent, reattached, hubRemoved } or
+// Returns { ok: true, url, parent, hung_from, reattached, hubRemoved } or
 // { ok: false, reason } with reason not_found or not_a_response.
 async function unpublish(session, url, o) {
   const now  = (o && Number.isFinite(o.now)) ? o.now : Date.now();
@@ -294,7 +294,7 @@ async function unpublish(session, url, o) {
     }
     const gone = await tx.run('MATCH (n) WHERE n.url = $url RETURN count(n) AS c', { url: nurl });
     if (num(gone.records[0].get('c')) !== 0) throw new Error('unpublish: the node is still there');
-    return { ok: true, url: nurl, parent: rt || null, reattached, hubRemoved };
+    return { ok: true, url: nurl, parent: rt || null, hung_from: up || null, reattached, hubRemoved };
   });
 }
 
