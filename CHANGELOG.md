@@ -6,6 +6,17 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-20 — a nearer arrival, and Close always in sight
+
+- **A response to a response landed a long way off screen.** A new node is
+  now placed 110 to 200 units from the one it answers (it was as far as the
+  nearest neighbour, which is far when there is only one), more directions
+  are tried, and if it is still out of sight the view zooms out smoothly to
+  show everything.
+- **The response panel's title and Close stay at the top** while the rest
+  scrolls under them, so Close is in sight at the notice's button.
+- Canaries RED, build 2026-12-20j.
+
 ## 2026-12-20 — test responses are numbered (temporary)
 
 - Every test node was called "Test response". Each is now "Test response

@@ -2539,7 +2539,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-20i' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-20j' };
 
 let bdViewTitleText = '';
 
@@ -10474,7 +10474,12 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
         dists.push(Math.hypot(p.x - c.x, p.y - c.y));
       });
       dists.sort((x, y) => x - y);
-      dist = Math.max(110, dists[Math.floor(dists.length / 2)]);
+      // The neighbours' usual distance, but never far: 110 to 200 graph
+      // units. A node with ONE neighbour (a response, seen with the thing it
+      // answers) has that neighbour a long way off after the fit, and the
+      // first version put the new node as far again on the other side: "a
+      // long way off screen" (the author, 2026-12-20).
+      dist = Math.min(200, Math.max(110, dists[Math.floor(dists.length / 2)]));
       angles.sort((x, y) => x - y);
       for (let i = 0; i < angles.length; i++) {
         const next = (i + 1 < angles.length) ? angles[i + 1] : angles[0] + 2 * Math.PI;
@@ -10484,6 +10489,9 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     } else {
       gaps.push({ size: 2 * Math.PI, angle: -Math.PI / 2 });
     }
+    // After the gaps, every half-hour of the clock: with few neighbours the
+    // gaps are few, and the one clear place in view may be at none of them.
+    for (let k = 0; k < 12; k++) gaps.push({ size: 0, angle: -Math.PI / 2 + k * Math.PI / 6 });
     const w = node.width() + 16, h = node.height() + 12;     // its box, with a margin
     const clear = (x, y) => {
       let ok = true;
@@ -10501,7 +10509,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
                              y - h / 2 >= ext.y1 && y + h / 2 <= ext.y2;
     let best = null;
     for (const mustSee of [true, false]) {
-      for (const reach of [1, 0.75, 1.3, 1.6, 2]) {
+      for (const reach of [1, 0.75, 1.3, 1.6]) {
         for (const g of gaps) {
           const x = c.x + dist * reach * Math.cos(g.angle), y = c.y + dist * reach * Math.sin(g.angle);
           if (!best) best = { x, y };
@@ -10590,6 +10598,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     if (!centre) return;
     if (redraw) { console.log('[corpus] the view changed shape; redrawn'); redrawInPlace(centre); return; }
     let shown = 0;
+    const arrived = [];                 // the nodes newly shown
     added.forEach(e => {
       if (e.removed()) return;
       const other = e.source().id() === centre.id() ? e.target()
@@ -10606,6 +10615,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
           'outline-color': MARK_RING, 'outline-opacity': w > HALO_THIN ? 1 : RING_LOCAL,
           'outline-offset': 0 });
         ring(HALO_THIN * SEL_MUL_IN * 1.5);
+        arrived.push(other);
         setTimeout(() => {
           try { if (!other.removed() && other.visible() && other.id() !== activeNodeId) ring(HALO_THIN); }
           catch (_) {}
@@ -10614,7 +10624,21 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
       e.show();
       shown += 1;
     });
-    if (shown) console.log('[corpus] ' + shown + ' new node(s) put beside the one on screen');
+    // STILL OUT OF SIGHT? Then the view was too tight to hold it (two nodes
+    // fill the screen after a fit). Zoom out, smoothly, to everything that is
+    // shown: nothing moves relative to anything else, and the new node is
+    // seen. Only when needed, so a reader's own zoom is otherwise left alone.
+    const ext = cy.extent();
+    const hidden = arrived.some(n => {
+      const b = n.boundingBox();
+      return b.x1 < ext.x1 || b.x2 > ext.x2 || b.y1 < ext.y1 || b.y2 > ext.y2;
+    });
+    if (hidden) {
+      cy.animate({ fit: { eles: cy.elements(':visible'), padding: fitPadding(cy, 60) } },
+                 { duration: 400 });
+    }
+    if (shown) console.log('[corpus] ' + shown + ' new node(s) put beside the one on screen' +
+                           (hidden ? ' (zoomed out to show)' : ''));
   }
 
   function handleCorpusUpdated(msg) {
