@@ -6,6 +6,13 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-20 — Information becomes a hexagon
+
+- The Information node was a clipped-corner rectangle. It is now a
+  **hexagon** (64 x 44), which frees the clipped corners for response nodes
+  and keeps all five entry nodes different from each other.
+- Canaries BLUE, build 2026-12-20f.
+
 ## 2026-12-20 — whose names are safe to leave in a response
 
 - The checks leave in any capitalised word BD's own texts contain. From now

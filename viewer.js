@@ -2539,7 +2539,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-20e' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-20f' };
 
 let bdViewTitleText = '';
 
@@ -4970,15 +4970,19 @@ function buildStyle() {
       }
     },
     {
-      // ── INFORMATION (2026-10-26) — a page, not a triangle ─────────────────
-      // `cut-rectangle` reads as a page with a clipped corner, which is what
-      // this door leads to. Deliberately NOT a second inverted triangle: shape
-      // carries real identity load here since state went achromatic, and two
-      // triangles side by side at the same point in the spine would stop
-      // carrying any. Unused elsewhere — the taken shapes are round-triangle
-      // (Settling), ellipse (Gateways), octagon (Conversations, section
-      // titles), round-rectangle (Cluster, TextNode, chip) and diamond
-      // (gateways).
+      // ── INFORMATION — a hexagon (2026-12-20; was cut-rectangle 2026-10-26) ─
+      // Deliberately NOT a second inverted triangle: shape carries real
+      // identity load here since state went achromatic, and two triangles side
+      // by side at the same point in the spine would stop carrying any.
+      //
+      // It was `cut-rectangle` until 2026-12-20. William asked for the clipped
+      // corners to be freed for RESPONSE nodes (a text rectangle with something
+      // taken off). A hexagon is the nearest free shape to the octagon of
+      // Paths, which sits at about the same level, and it keeps all five entry
+      // nodes distinct: an octagon here would have made two of them alike.
+      // Taken shapes: round-triangle (Settling), ellipse (Gateways), octagon
+      // (Paths, section titles), round-rectangle (Cluster, TextNode, chip),
+      // diamond (gateways), cut-rectangle (reserved for responses).
       //
       // No text-margin-y: a cut rectangle is full width at its centre, so the
       // ordinary centring is correct and the Settling/Arriving correction would
@@ -5003,9 +5007,10 @@ function buildStyle() {
         // neutral, not lightness, so it would have made Information greyer
         // rather than quieter, and greyness is not a hierarchy a reader with
         // reduced colour vision can see.
-        'width': 56,
+        // 64 wide, not 56: a hexagon's sloping sides take room from the label.
+        'width': 64,
         'height': 44,
-        'shape': 'cut-rectangle',
+        'shape': 'hexagon',
         'font-size': '9px',
         'text-opacity': 0.6,
         'text-max-width': '52px',
