@@ -165,11 +165,26 @@ async function corpusSince(since) {
   corpusRemovals.forEach((x) => { if (x.at > since) x.urls.forEach((u) => urls.push(u)); });
   return cleanCorpusUrls(urls);
 }
+function nextStandInNumber() {
+  const file = path.join(RESPONSE_DATA_DIR, 'stand_in_count');
+  let n = 0;
+  try { n = parseInt(fs.readFileSync(file, 'utf8'), 10) || 0; } catch (_) { /* first one */ }
+  n += 1;
+  try { fs.writeFileSync(file, String(n), { mode: 0o600 }); } catch (_) { /* the number still serves this once */ }
+  return n;
+}
 async function processResponse(item, ctx) {
   if (RESPONSE_SETTINGS.rewrite !== 'stand_in' || !ctx || ctx.curationOk !== true) {
     return { outcome: 'received-not-processed', reason: 'no_rewrite' };
   }
   const rewrite = standInRewrite(item.node, item.prose);
+  // TEMPORARY (the author, 2026-12-20): every test node was called "Test
+  // response" and they could not be told apart. Each now carries a running
+  // number, "Test response (7)". The count is kept in a small file beside
+  // the settings so it survives a restart and is never reused after an
+  // unpublish. It goes when the real rewrite, which names its own nodes,
+  // replaces the stand-in.
+  rewrite.name = rewrite.name + ' (' + nextStandInNumber() + ')';
   const s = driver.session({ database: 'memgraph' });
   try {
     const out = await responsePublish.publish(s, {

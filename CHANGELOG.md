@@ -6,6 +6,13 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-20 — test responses are numbered (temporary)
+
+- Every test node was called "Test response". Each is now "Test response
+  (N)", counted in `~/BD_response_data/stand_in_count`. Temporary: it goes
+  with the stand-in rewrite.
+- Canaries BLUE, build 2026-12-20i.
+
 ## 2026-12-20 — a new response shows without a reload
 
 - The author: a new node not showing until the page is reloaded "is
