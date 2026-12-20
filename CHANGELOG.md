@@ -6,6 +6,14 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-20 — larger arrowheads on response edges
+
+- The author: "given the importance of direction in the ordering of
+  responses it would be better to increase the size of the arrow heads by
+  say 60%". The head on an edge to a response, or to a Responses hub, goes
+  from 0.6 to 0.96. Other arrowheads are unchanged.
+- Canaries GREEN, build 2026-12-20k.
+
 ## 2026-12-20 — a nearer arrival, and Close always in sight
 
 - **A response to a response landed a long way off screen.** A new node is

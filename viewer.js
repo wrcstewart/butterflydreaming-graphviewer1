@@ -2539,7 +2539,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-20j' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-20k' };
 
 let bdViewTitleText = '';
 
@@ -5310,7 +5310,13 @@ function buildStyle() {
         // as a calm sequence rather than a forbidding directed graph with
         // bright bulky arrows. Non-TextNode-sourced CHILD edges (if any)
         // keep the 0.7 / 1.2 defaults.
+        // 2026-12-20 — a RESPONSE edge (to a response, or to a Responses hub)
+        // gets a head 60% larger, 0.6 -> 0.96. The author: "given the
+        // importance of direction in the ordering of responses". Which end is
+        // the answer and which the thing answered is read from the head alone.
         'arrow-scale': function(edge) {
+          const rs = edge.data('rel_source');
+          if (rs === 'response' || rs === 'response_hub') return 0.96;
           return edge.source().data('type') === 'TextNode' ? 0.6 : 1.2;
         },
         'opacity': function(edge) {
