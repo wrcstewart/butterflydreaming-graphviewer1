@@ -7,7 +7,8 @@
 //   curationOk  true when this message carried the right curation code.
 //   node        what the database holds for the address, or null (nothing):
 //               { isText, gateway, sectionTitle, underInformation, hasText },
-//               all booleans. See buildNodeInfo for what each decides.
+//               all booleans. See buildNodeInfo for what each decides
+//               (hasText is carried but decides nothing since 2026-12-20).
 //   uuid        the node's uuid, already checked for shape by the caller.
 // Returns the `node_info` message. It carries switches and numbers only,
 // never text.
@@ -38,15 +39,17 @@ function buildNodeInfo(settings, curationOk, node, uuid) {
   //    or the title node at the head of a work.
   // 2. NOT the navigation nodes: Root, the circles and ovals (Entry, Family;
   //    Settling and Paths among them) and Clusters "are strictly for nav".
-  // 3. EXCEPT the information pages: an Entry that comes off Information as
-  //    its parent or grandparent (Aims, Methods, Development Status, Ethics
-  //    and Law …) and actually holds text. "They should allow comments …
-  //    they all come off by way of Information as parent or grandparent."
+  // 3. EXCEPT the information pages: EVERY node that descends from
+  //    Information (Aims, Methods, Development Status, Ethics and Law, and
+  //    the pages under Methods), whether or not it holds text yet. "All the
+  //    descendants from Information need to be getting the button"
+  //    (the author, 2026-12-20; until then a page with no text was left out,
+  //    which hid the button on 13 of the pages under Methods).
   //    Information itself is navigation and takes none.
   const n = node || {};
   const accepts = n.isText === true
     ? (n.gateway !== true && n.sectionTitle !== true)
-    : (n.underInformation === true && n.hasText === true);
+    : (n.underInformation === true);
   return {
     type:    'node_info',
     node:    uuid,

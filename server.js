@@ -1846,11 +1846,12 @@ io.on('connection', async (socket) => {
         const s = driver.session({ database: 'memgraph' });
         try {
           const r = await s.run(
-            // What kind of node is at this address, and does it come off the
-            // Information node as parent or grandparent. The rule that uses
-            // these is in response_node_info.js.
+            // What kind of node is at this address, and does it descend from
+            // the Information node (at any depth; 8 links is far more than
+            // the graph has). The rule that uses these is in
+            // response_node_info.js.
             'MATCH (n) WHERE n.url = $url ' +
-            'OPTIONAL MATCH (i:Entry)-[:CONTAINS*1..2]->(n) WHERE i.url = $info ' +
+            'OPTIONAL MATCH (i:Entry)-[:CONTAINS*1..8]->(n) WHERE i.url = $info ' +
             'RETURN labels(n) AS labels, n.gateway AS gateway, n.section_title AS st, ' +
             '       size(coalesce(n.text, \'\')) AS len, count(i) AS under',
             { url: 'butterflydreaming.org/n/' + uuid, info: INFORMATION_NODE_URL });

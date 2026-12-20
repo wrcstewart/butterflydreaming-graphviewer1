@@ -6,6 +6,18 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-20 — every page under Information takes a response
+
+- The Respond button was missing on 13 of the pages under Methods (Public
+  Domain, Free, Text Only …). They hold no text yet, and the rule left out
+  an information page with no text. The author: "all the descendants from
+  Information need to be getting the button". The no-text condition is gone,
+  and the lookup follows Information's descendants at any depth, not only
+  children and grandchildren.
+- Information itself, Root, the other circles and ovals and Clusters still
+  take none.
+- Canaries RED, build 2026-12-20a.
+
 ## 2026-12-19 — an agreement button in place of the countdown
 
 - The notice no longer counts down ("sounds a bit like a space blast off",

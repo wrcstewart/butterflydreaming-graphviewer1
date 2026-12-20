@@ -159,10 +159,10 @@ test('node_info: a navigation node takes no response; an information page does',
   const s = settingsWith({ box: true, curator_only: false });
   // Root, Settling, Paths, a Family, a Cluster: not a text, not under Information.
   assert.strictEqual(buildNodeInfo(s, false, { isText: false, underInformation: false, hasText: true }, ID).box, false);
-  // Methods, Aims, Ethics and Law: off Information, holding text.
+  // Methods, Aims, Ethics and Law: descended from Information, holding text.
   assert.strictEqual(buildNodeInfo(s, false, { isText: false, underInformation: true, hasText: true }, ID).box, true);
-  // An empty page under Information has nothing to respond to.
-  assert.strictEqual(buildNodeInfo(s, false, { isText: false, underInformation: true, hasText: false }, ID).box, false);
+  // A page under Information with no text yet (Public Domain, Free …) takes one too.
+  assert.strictEqual(buildNodeInfo(s, false, { isText: false, underInformation: true, hasText: false }, ID).box, true);
 });
 
 // ── increment 2 ──────────────────────────────────────────────────────────
