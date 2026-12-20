@@ -23,7 +23,8 @@
 //           or null for none. A capitalised word in it is never stripped, so
 //           a reader can write about Hardy, Orpheus or Zhuangzi.
 //   opts    { keepFirstLetter: true|false }  default true.
-//   refuse  null, or a message code: 'hidden_text' or 'stripped_too_short'.
+//   refuse  null, or a message code: 'not_english', 'hidden_text' or
+//           'stripped_too_short'.
 //   finds   [{ start, end, kind }], in order, not overlapping. `kind` is one
 //           of KINDS below.
 //   stripped   the text with each find masked. THIS is what goes on.
@@ -36,10 +37,24 @@
 (function (root) {
   'use strict';
 
-  const VERSION = '2026-12-20a';
+  const VERSION = '2026-12-20b';
 
   const KINDS = ['contact_detail', 'clock_time', 'name_listed', 'place_or_organisation',
-                 'identity_phrase', 'unknown_capitalised_word', 'hidden_text', 'word_list'];
+                 'identity_phrase', 'unknown_capitalised_word', 'hidden_text', 'word_list',
+                 'other_script'];
+
+  // ENGLISH ONLY, FOR NOW (the author, 2026-12-20). Every check here reads
+  // the Latin alphabet, so a name in Chinese, Cyrillic or Arabic, a number in
+  // another script's digits, or a message in emoji would pass unseen. So
+  // there is a fixed set of characters a response may contain, and anything
+  // outside it is taken out (kind `other_script`, asterisks only, no first
+  // letter: the first character of a Chinese name is half the name).
+  //   the set: printable ASCII; Latin letters with accents (café, Lǎozǐ);
+  //   ¡ to ¿ less the soft hyphen (£ § © ° « »); dashes; curly quotes; the
+  //   ellipsis; prime marks; the euro sign; the line break.
+  // normalise() folds look-alikes into this set first (full-width ０７７,
+  // styled 𝓙𝓪𝓷𝓮𝓽), so they are then read as the digits and letters they are.
+  const NOT_ALLOWED = /[^\n\x20-\x7E\u00A1-\u00AC\u00AE-\u024F\u2010-\u2015\u2018-\u201F\u2026\u2032\u2033\u20AC]+/g;
 
   // ── Lists ────────────────────────────────────────────────────────────────
   // Typed out for BD, not copied from anywhere, so there is no licence to
@@ -181,6 +196,8 @@
     ['hidden_text', /[^\s]{41,}/g],
     // A word that mixes the Latin alphabet with look-alike letters from another.
     ['hidden_text', /[a-z]*(?:[a-z][\u0370-\u03FF\u0400-\u04FF]|[\u0370-\u03FF\u0400-\u04FF][a-z])[a-z\u0370-\u03FF\u0400-\u04FF]*/gi],
+    // Characters outside the set a response may contain (see NOT_ALLOWED).
+    ['other_script', NOT_ALLOWED],
     // Words that can't be sent.
     ['word_list', new RegExp('\\b(?:' + BAD_STEMS.join('|') + ')[a-z]*', 'gi')],
     ['word_list', new RegExp('\\b(?:' + BAD_WORDS.join('|') + ')(?:s|es)?\\b', 'gi')],
@@ -195,12 +212,39 @@
 
   // ── Helpers ──────────────────────────────────────────────────────────────
 
-  // The same text on the page and on the server: one form of each accented
-  // letter, one kind of line ending, no space at either end.
+  // The same text on the page and on the server.
+  //   - Look-alikes are folded to their plain forms (Unicode's NFKC): full-
+  //     width and styled letters and digits become ordinary ones, and each
+  //     accented letter has one form.
+  //   - One kind of line ending; a tab becomes a space.
+  //   - Control characters and broken characters (half of a pair, which is
+  //     what text that is not well formed looks like here) are dropped. The
+  //     page never produces these; a hand-made request can.
+  //   - No space at either end.
   function normalise(text) {
     let s = String(text == null ? '' : text);
-    if (s.normalize) s = s.normalize('NFC');
-    return s.replace(/\r\n?/g, '\n').trim();
+    s = wellFormed(s);
+    if (s.normalize) s = s.normalize('NFKC');
+    return s.replace(/\r\n?/g, '\n').replace(/\t/g, ' ')
+            .replace(/[\u0000-\u0009\u000B-\u001F\u007F-\u009F\uFFFD\uFFFE\uFFFF]/g, '')
+            .trim();
+  }
+
+  // Drop any half of a surrogate pair that has lost its other half. (Written
+  // as a loop: the regular expression for it needs a feature older iPhones
+  // lack, and would stop this whole file loading there.)
+  function wellFormed(s) {
+    let out = '';
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      if (c >= 0xD800 && c <= 0xDBFF) {
+        const d = s.charCodeAt(i + 1);
+        if (d >= 0xDC00 && d <= 0xDFFF) { out += s[i] + s[i + 1]; i++; }
+      } else if (!(c >= 0xDC00 && c <= 0xDFFF)) {
+        out += s[i];
+      }
+    }
+    return out;
   }
 
   function isUpper(ch) { return ch !== ch.toLowerCase() && ch === ch.toUpperCase(); }
@@ -309,7 +353,8 @@
     const out = [];
     finds.forEach((f) => {
       const last = out[out.length - 1];
-      const namey = (k) => k === 'name_listed' || k === 'unknown_capitalised_word' || k === 'place_or_organisation';
+      const namey = (k) => k === 'name_listed' || k === 'unknown_capitalised_word' ||
+                           k === 'place_or_organisation' || k === 'other_script';
       if (last && (f.start <= last.end ||
           (f.start === last.end + 1 && text[last.end] === ' ' && namey(f.kind) && namey(last.kind)))) {
         if (f.end > last.end) last.end = f.end;
@@ -324,6 +369,8 @@
   function mask(str, kind, keepFirstLetter) {
     if (kind === 'hidden_text' && !/[A-Za-z0-9]/.test(str)) return '';   // invisible: simply gone
     const stars = (n) => new Array(n + 1).join('*');
+    // One asterisk per character as a reader counts them (an emoji is one).
+    if (kind === 'other_script') return stars(Math.max(1, Array.from(str).length));
     if (!keepFirstLetter || kind === 'hidden_text' || str.length < 2) return stars(Math.max(1, str.length));
     return str.charAt(0) + stars(str.length - 1);
   }
@@ -334,8 +381,12 @@
     const finds = findAll(text, allow || null);
 
     let stripped = '', composite = '', rest = '', at = 0;
+    // How many characters are outside the set a response may contain. Counted
+    // on the text itself, since a find of another kind may have swallowed some.
+    const foreign = Array.from((text.match(NOT_ALLOWED) || []).join('')).length;
     finds.forEach((f) => {
       const before = text.slice(at, f.start), hit = text.slice(f.start, f.end);
+
       stripped  += before + mask(hit, f.kind, keep);
       composite += before + '***' + hit + '***';
       rest      += before + ' ';
@@ -352,7 +403,11 @@
     const solid = rest.replace(/\s/g, '');
     const letters = (solid.match(/[A-Za-z\u00C0-\u024F]/g) || []).length;
     let refuse = null;
-    if (solid.length >= min && letters / solid.length < 0.6) refuse = 'hidden_text';
+    // NOT IN ENGLISH: more than half of it is in characters we cannot check,
+    // or too little is left once they are out.
+    const all = Array.from(text.replace(/\s/g, '')).length;
+    if (foreign > 0 && (foreign * 2 > all || left < min)) refuse = 'not_english';
+    else if (solid.length >= min && letters / solid.length < 0.6) refuse = 'hidden_text';
     else if (finds.length && left < min) refuse = 'stripped_too_short';
 
     return { refuse, finds, stripped, composite, left };

@@ -22,12 +22,13 @@
 
     // The brief's wording, less one sentence: "Keep it short." was taken out
     // on 2026-12-19 with the author's agreement, when the limit went from 600
-    // characters to 5,000.
+    // characters to 5,000. The last sentence was added on 2026-12-20, with
+    // his agreement: the checks read English only.
     GUIDANCE:
       'A response is your comment on the text in front of you: what it stirs, ' +
       'questions or brings to mind. Respond to the text, not to another person. ' +
       'Leave out names, places and anything that could identify you or anyone ' +
-      'else.',
+      'else. At present we can only accept responses in English.',
 
     // Added at the author's request (2026-12-19): the window itself should
     // say that responses are checked for safety and become public domain. The
@@ -122,6 +123,7 @@
       unknown_capitalised_word: 'a word we don\'t recognise, which may be a name',
       hidden_text:              'characters or patterns we can\'t accept',
       word_list:                'words that can\'t be sent',
+      other_script:             'characters from other alphabets, or symbols, which we can\'t check yet',
     },
     FINDS_NOTE: 'Names that appear in ButterflyDreaming\'s own texts are left in.',
     PREVIEW_HEADING: 'Your response as it will be sent:',
@@ -146,6 +148,7 @@
       received:           'Thank you. We have received your response.',
       too_soon:           'Please take a little longer with the text. Send will be ready shortly.',
       stripped_too_short: 'Once those parts are taken out, fewer than 20 characters are left. Please add to your response.',
+      not_english:        'At present we can only accept responses in English. Your draft is saved on this device.',
       hidden_text:        'This contains characters or patterns we can\'t accept. Please retype it in plain words.',
       limit_session:      'You have used all your sends for this visit.',
       limit_network:      'The limit for today has been reached from this network. Please come back tomorrow.',

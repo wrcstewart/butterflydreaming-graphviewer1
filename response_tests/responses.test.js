@@ -483,9 +483,52 @@ test('settings: limits and strip are read and range-checked', () => {
 });
 
 test('every code the intake can return has a wording', () => {
-  for (const code of ['received', 'too_soon', 'too_short', 'too_long', 'stripped_too_short', 'hidden_text',
+  for (const code of ['received', 'too_soon', 'too_short', 'too_long', 'stripped_too_short', 'hidden_text', 'not_english',
                       'limit_session', 'limit_network', 'limit_system', 'limit_node', 'duplicate', 'not_open']) {
     assert.ok(Object.prototype.hasOwnProperty.call(MSG.MESSAGES, code), code);
   }
   for (const k of C.KINDS) assert.ok(MSG.FINDS[k], k);
+});
+
+// ── English only (2026-12-20) ────────────────────────────────────────────
+test('checks: characters from other alphabets and emoji are taken out, asterisks only', () => {
+  const r = chk('this poem is what my grandmother 王秀英 used to say to me 😀 often');
+  assert.deepStrictEqual(r.finds.map((f) => f.kind), ['other_script', 'other_script']);
+  assert.strictEqual(r.stripped, 'this poem is what my grandmother *** used to say to me * often');
+  assert.strictEqual(r.refuse, null);
+  assert.ok(kindsOf('the name Иван comes to mind when I read this one').includes('other_script'));
+});
+
+test('checks: a response mostly in another script is refused as not English', () => {
+  assert.strictEqual(chk('上善若水。水善利万物而不争，处众人之所恶，故几于道。').refuse, 'not_english');
+  assert.strictEqual(chk('ok 上善若水水善利万物而不争处众人之所恶').refuse, 'not_english');
+  assert.strictEqual(chk('😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀').refuse, 'not_english');
+});
+
+test('checks: look-alike digits and letters are folded and then caught', () => {
+  assert.ok(kindsOf('you can ring me on ０７７００ ９００１２３ any evening').includes('contact_detail'));
+  assert.ok(kindsOf('you can ring me on ٠٧٧٠٠٩٠٠١٢٣ any evening at all').includes('other_script'));
+  const r = chk('I read this aloud with 𝓙𝓪𝓷𝓮𝓽 at the hospice today.');
+  assert.deepStrictEqual(r.finds.map((f) => f.kind), ['name_listed']);
+  assert.strictEqual(r.stripped, 'I read this aloud with J**** at the hospice today.');
+});
+
+test('checks: accents, curly quotes, dashes and pounds are ordinary', () => {
+  for (const t of ['a naïve café reading of Lǎozǐ’s “water” — worth £5… or €5',
+                   'the line break\nis ordinary too, and so is this: 50% (half)!']) {
+    assert.deepStrictEqual(chk(t).finds.filter((f) => f.kind === 'other_script'), [], t);
+  }
+});
+
+test('checks: control and broken characters are dropped before anything is read', () => {
+  assert.strictEqual(C.normalise('wa\u0000ter\u0007 does\tnot \uD83D argue\uDE00 \u0085ok'), 'water does not  argue ok');
+  assert.strictEqual(C.normalise('fine 😀'), 'fine 😀');
+});
+
+test('intake: a response not in English is stopped and recorded', () => {
+  const r = rig();
+  const out = r.send(r.conn(), '上善若水。水善利万物而不争，处众人之所恶，故几于道。');
+  assert.strictEqual(out.code, 'not_english');
+  assert.strictEqual(r.records[0].reason, 'not_english');
+  assert.ok(!JSON.stringify(r.records).includes('水'));
 });

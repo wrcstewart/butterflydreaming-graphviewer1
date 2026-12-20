@@ -6,6 +6,28 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-20 — responses in English only, for now
+
+The cheap checks read the Latin alphabet, so a name in Chinese or Cyrillic, a
+phone number in another script's digits, or a message in emoji passed unseen.
+
+- **Look-alikes are folded first:** full-width and styled letters and digits
+  become ordinary ones, so they are then caught as the numbers and names
+  they are.
+- **A fixed set of characters:** English letters, accented Latin letters,
+  digits, ordinary punctuation, curly quotes, dashes, the pound and euro
+  signs, spaces and line breaks. Anything else, emoji included, is taken out
+  and replaced by asterisks, with no first letter kept.
+- **Mostly not English:** when more than half of a response is outside the
+  set, or too little is left, it is stopped with "At present we can only
+  accept responses in English."
+- **Control and broken characters** are dropped before anything is read.
+- The guidance above the box now ends "At present we can only accept
+  responses in English."
+- Every character in BD's own texts is inside the set, so a quoted line is
+  untouched.
+- 57 tests. Canaries BLUE, build 2026-12-20c.
+
 ## 2026-12-20 — sending a response: the server's intake (increment 3)
 
 Curator only. Nothing is published and nothing leaves this machine: an
