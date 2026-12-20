@@ -121,6 +121,9 @@ const state = {
   infoAt:    0,        // when the server first answered about state.node (ms)
   allow:     null,     // the allow-list, a Set, once fetched (empty if it failed)
   sending:   null,     // { node, timer } while a send awaits its answer
+  sent:      null,     // uuid of the node a response was just RECEIVED for; the
+                       // window then closed, and opens again onto that answer
+                       // until another node is read or new words are typed
 };
 
 let els = null;        // the DOM, built once in build()
@@ -284,9 +287,11 @@ function paintButton() {
   document.body.classList.toggle('response-box-on', show);
   if (!show) { if (state.open) closeSheet(); return; }
   const has = !!readDraft(state.node.uuid);
-  els.btn.textContent = MSG.LABELS.open_button + (has ? ' •' : '');
-  els.btn.title = has ? 'You have a draft response to this text'
-                      : 'Write a response to this text';
+  const sent = !has && state.sent === state.node.uuid;
+  els.btn.textContent = MSG.LABELS.open_button + (has ? ' •' : sent ? ' ✓' : '');
+  els.btn.title = has  ? 'You have a draft response to this text'
+                : sent ? 'Your response was sent. Press to see the message.'
+                       : 'Write a response to this text';
 }
 
 // ── Opening, closing, saving ───────────────────────────────────────────────
@@ -296,7 +301,9 @@ function loadDraftIntoBox() {
   els.box.value = d ? d.text : '';
   els.title.textContent = MSG.LABELS.heading + ' ' + (state.node ? state.node.name : '');
   paintCount();
-  clearResult();
+  // A response just sent from this node: the window closed on it, and opens
+  // again onto the server's answer.
+  if (!(state.node && state.sent === state.node.uuid)) clearResult();
   paintFinds();
   paintSendReady();
   if (!state.canStore) setStatus(MSG.LABELS.draft_unsaved, true);
@@ -395,6 +402,7 @@ function onNodeRead(e) {
   if (state.node && uuid === state.node.uuid) return;   // the same node again
   saveNow();                                            // the draft we are leaving
   state.node = uuid ? { uuid, name: String(d.name || '') } : null;
+  state.sent = null;                                    // the answer was for the node we left
   state.info = null;                                    // unknown until the server answers
   state.infoAt = 0;
   if (state.sending) {                                  // its answer is no longer for this node
@@ -447,6 +455,7 @@ function insertAtCursor(words) {
   const trail = after  && !/^\s/.test(after)  ? ' ' : '';
   b.value = before + lead + words + trail + after;
   b.selectionStart = b.selectionEnd = (before + lead + words).length;
+  if (state.sent) { state.sent = null; clearResult(); paintButton(); }   // as for typed words
   paintCount();
   saveSoon();
   paintFindsSoon();
@@ -678,7 +687,8 @@ function hideNotice() {
 // AGREED: the response is sent. The node, the words and an empty list of
 // settings go to the server (and the curation code when one is entered). The
 // answer is a message code; if none comes in fifteen seconds the reader is
-// told it could not be sent. The draft stays where it is throughout.
+// told it could not be sent. The draft stays where it is until the server
+// says the response was received; then it is removed (see onResult).
 function onConfirm() {
   if (els.confirm.disabled || state.sending) return;
   if (!state.node || !state.info || !state.info.sending) {
@@ -706,6 +716,7 @@ function onConfirm() {
 function onResult(m) {
   if (!state.sending) return;                       // not waiting for one
   if (m.node && m.node !== state.sending.node) return;
+  const sentNode = state.sending.node;
   clearTimeout(state.sending.timer);
   state.sending = null;
   els.confirm.textContent = MSG.LABELS.notice_confirm;
@@ -715,6 +726,17 @@ function onResult(m) {
 
   els.result.replaceChildren();
   if (code === 'received') {
+    // 2026-12-20 — the author: after a send "the send button remains the
+    // same as does the response. I think it would be clearer if the window
+    // just closed - it could always open again onto that last message if
+    // still on the same node". So: the words are gone from the box and from
+    // this device's drafts (they are sent), the window closes, the Respond
+    // button carries a tick, and pressing it shows the answer below.
+    state.sent = sentNode;
+    els.box.value = '';
+    deleteDraft(sentNode);
+    paintCount();
+    paintFinds();
     MSG.RECEIVED.forEach((para) => els.result.appendChild(el('p', null, para)));
     if (Number.isInteger(m.left)) {
       els.result.appendChild(el('p', { class: 'rs-left' }, MSG.LABELS.sends_left + ' ' + m.left));
@@ -750,6 +772,7 @@ function onResult(m) {
     els.result.appendChild(box);
   }
   els.result.hidden = !els.result.childNodes.length;
+  if (code === 'received') { closeSheet(); paintDrafts(); return; }
   if (!els.result.hidden) els.result.scrollIntoView({ block: 'nearest' });
 }
 
@@ -771,7 +794,11 @@ function start() {
   els.send.addEventListener('click', onSend);
   els.confirm.addEventListener('click', onConfirm);
   els.back.addEventListener('click', hideNotice);
-  els.box.addEventListener('input', () => { paintCount(); saveSoon(); paintFindsSoon(); });
+  els.box.addEventListener('input', () => {
+    // New words after a send: the last answer has been seen, so it goes.
+    if (state.sent) { state.sent = null; clearResult(); paintButton(); }
+    paintCount(); saveSoon(); paintFindsSoon();
+  });
   els.box.addEventListener('paste', onPaste);
 
   els.bring.addEventListener('pointerdown', readCardSelection);

@@ -6,6 +6,19 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-20 — the response window closes when a response is sent
+
+- The author: after a send "the send button remains the same as does the
+  response. I think it would be clearer if the window just closed - it
+  could always open again onto that last message if still on the same node".
+- When the server says a response was received, the window closes, the
+  words leave the box and this device's drafts, and the Respond button
+  carries a tick. Pressing it opens the window onto the received message
+  (and, for the curator, the debugging view). The message goes when another
+  node is read or new words are typed. A send that is refused leaves the
+  window open as before, with the words in place.
+- Canaries RED, build 2026-12-20m.
+
 ## 2026-12-20 — the published-by lines move to the foot of a response
 
 - The author: the line under the header was confusing, "separating both one
