@@ -6,6 +6,13 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-20 — the "received" message reworded
+
+- "You won't hear from us about this one." becomes "For legal reasons we
+  cannot reply to you about your response, other than by publishing it after
+  editing." (the author's wording, lightly fitted to the sentence before it).
+- Canaries RED, build 2026-12-20d.
+
 ## 2026-12-20 — responses in English only, for now
 
 The cheap checks read the Latin alphabet, so a name in Chinese or Cyrillic, a

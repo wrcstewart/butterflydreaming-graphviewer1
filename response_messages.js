@@ -128,11 +128,14 @@
     FINDS_NOTE: 'Names that appear in ButterflyDreaming\'s own texts are left in.',
     PREVIEW_HEADING: 'Your response as it will be sent:',
 
-    // Shown when a response has been received: two paragraphs.
+    // Shown when a response has been received: two paragraphs. The last
+    // sentence of the first is the author's (2026-12-20), in place of "You
+    // won't hear from us about this one.
     RECEIVED: [
       'Thank you. We have received your response. We read every response, and ' +
-      'we publish only some, reshaped in our own words. You won\'t hear from us ' +
-      'about this one.',
+      'we publish only some, reshaped in our own words. For legal reasons we ' +
+      'cannot reply to you about your response, other than by publishing it ' +
+      'after editing.',
 
       'If anything here has troubled you, support is available: in the UK, ' +
       'Samaritans on 116 123; elsewhere, Befrienders Worldwide.',
