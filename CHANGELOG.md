@@ -6,6 +6,14 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-20 — the published-by lines move to the foot of a response
+
+- The author: the line under the header was confusing, "separating both one
+  post from another and the header from the content". The lines (published
+  by, the note, how to tell us) now sit below the response's text, smaller
+  and dimmer as before, set off by space with no rule.
+- Canaries BLUE, build 2026-12-20l.
+
 ## 2026-12-20 — larger arrowheads on response edges
 
 - The author: "given the importance of direction in the ordering of

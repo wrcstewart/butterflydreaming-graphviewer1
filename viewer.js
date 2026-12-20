@@ -2539,7 +2539,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-20k' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-20l' };
 
 let bdViewTitleText = '';
 
@@ -4422,7 +4422,8 @@ function isResponseEdge(e) {
 
 // 2026-12-20 — THE LINE ABOVE A PUBLISHED RESPONSE'S TEXT.
 //   node  a cytoscape node.
-// Returns a <div> to put at the top of the card, or null when the node is not
+// Returns a <div> to put at the FOOT of the card (the class name and the
+// stored `%%bd_` lines still say "header": it was one), or null when the node is not
 // a published response. The words come from response_messages.js, the one
 // file a solicitor reads; the date, the note and the address come from the
 // node. In Create mode the card shows the script itself, header lines and
@@ -7541,11 +7542,13 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     const body = card.body;
     renderChunkBody(body, text, hint);
     // 2026-12-20 — a published response says who published it, when, and how
-    // to tell us about it, above its text. Not in Create mode, where the card
+    // to tell us about it. BELOW its text, as a footer with no rule (it was a
+    // header with a line under it, and the author found that line read as the
+    // line between one card and the next). Not in Create mode, where the card
     // shows the script and the header lines are in it.
     if (bdViewMode !== 'create' && !chunkIndex) {
       const head = responseHeaderEl(node);
-      if (head) body.insertBefore(head, body.firstChild);
+      if (head) body.appendChild(head);
     }
     card.text = text + (hint ? '\n' + hint : '');
     // Scroll the chat stack to the top so the newly-inserted chunk is in
@@ -12459,7 +12462,7 @@ async function init() {
         renderChunkBody(card.body, c.body, null);
         if (bdViewMode !== 'create' && i === 0) {
           const head = responseHeaderEl(node);
-          if (head) card.body.insertBefore(head, card.body.firstChild);
+          if (head) card.body.appendChild(head);
         }
         card.text = c.body;
       });
