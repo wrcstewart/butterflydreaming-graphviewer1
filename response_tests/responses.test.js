@@ -532,3 +532,15 @@ test('intake: a response not in English is stopped and recorded', () => {
   assert.strictEqual(r.records[0].reason, 'not_english');
   assert.ok(!JSON.stringify(r.records).includes('水'));
 });
+
+// ── whose names are safe (2026-12-20) ────────────────────────────────────
+test('names count from every node but a published response, unless the curator admits it', () => {
+  const { countsForNames } = require('../response_node_info');
+  assert.strictEqual(countsForNames({ source: 'seed' }), true);
+  assert.strictEqual(countsForNames({ source: null }), true);
+  assert.strictEqual(countsForNames({ source: 'editorial' }), true);
+  assert.strictEqual(countsForNames({ source: 'response' }), false);
+  assert.strictEqual(countsForNames({ source: 'response', names_allowed: false }), false);
+  assert.strictEqual(countsForNames({ source: 'response', names_allowed: 'yes' }), false);
+  assert.strictEqual(countsForNames({ source: 'response', names_allowed: true }), true);
+});

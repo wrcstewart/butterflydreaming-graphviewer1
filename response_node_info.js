@@ -72,4 +72,21 @@ function buildNodeInfo(settings, curationOk, node, uuid) {
   };
 }
 
-module.exports = { buildNodeInfo, switchesFor, isUuid };
+// WHOSE NAMES ARE SAFE TO LEAVE IN A RESPONSE (the author, 2026-12-20).
+//
+// The cheap checks leave in any capitalised word that BD's own texts contain.
+// "BD's own texts" means the nodes for which this returns true:
+//   - any node that is NOT a published response (a seed text, an information
+//     page, a navigation node), and
+//   - a published response the curator has admitted, by setting
+//     names_allowed: true on it.
+// So the list does not grow by itself with every response published; it is
+// extended one node at a time, by hand.
+//   node  { source, names_allowed } as the database holds them.
+// RELIES ON: publishing (increment 8) always writing source: "response".
+function countsForNames(node) {
+  const n = node || {};
+  return n.source !== 'response' || n.names_allowed === true;
+}
+
+module.exports = { buildNodeInfo, switchesFor, isUuid, countsForNames };

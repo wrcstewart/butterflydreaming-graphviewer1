@@ -60,7 +60,9 @@ function writeDecisionRecord(rec) {
 
 // THE ALLOW-LIST: every capitalised word in BD's own texts and node names. A
 // word on it is never stripped from a response, so a reader can write about
-// Hardy, Orpheus or Zhuangzi. Built from the database on first use and again
+// Hardy, Orpheus or Zhuangzi. A PUBLISHED RESPONSE does not add to it unless
+// the curator has set names_allowed on that node (2026-12-20; the rule is
+// countsForNames in response_node_info.js). Built from the database on first use and again
 // when it is more than ten minutes old; the page fetches the same list from
 // /api/response-allowed so its checks agree with the server's.
 let RESPONSE_ALLOW = { words: new Set(), at: 0, building: null };
@@ -69,16 +71,22 @@ async function buildResponseAllow() {
   try {
     const r = await s.run(
       'MATCH (n) WHERE n.url IS NOT NULL ' +
-      'RETURN n.text AS text, n.name AS name, n.title AS title, n.display_name AS dn, n.source_text AS st');
+      'RETURN n.text AS text, n.name AS name, n.title AS title, n.display_name AS dn, n.source_text AS st, ' +
+      '       n.source AS source, n.names_allowed AS na');
     const set = new Set();
+    let left_out = 0;
     r.records.forEach((rec) => {
+      if (!responseNodeInfo.countsForNames({ source: rec.get('source'), names_allowed: rec.get('na') })) {
+        left_out += 1; return;
+      }
       ['text', 'name', 'title', 'dn', 'st'].forEach((k) => {
         const v = rec.get(k);
         if (typeof v === 'string' && v) responseChecks.capitalisedWords(v, set);
       });
     });
     RESPONSE_ALLOW = { words: set, at: Date.now(), building: null };
-    console.log('[responses] allow-list built: ' + set.size + ' capitalised words from BD\'s texts');
+    console.log('[responses] allow-list built: ' + set.size + ' capitalised words from BD\'s texts' +
+                ' (' + left_out + ' response nodes left out)');
   } catch (err) {
     // Fail closed: with no list, every capitalised word is stripped.
     RESPONSE_ALLOW.building = null;

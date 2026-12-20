@@ -6,6 +6,19 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-20 — whose names are safe to leave in a response
+
+- The checks leave in any capitalised word BD's own texts contain. From now
+  on a node's words count if it is **not a published response**, or if the
+  curator has set **`names_allowed: true`** on it. So the list no longer
+  grows by itself with every response published; it is extended one node at
+  a time, by hand.
+- Nothing changes today (there are no response nodes yet): the list is the
+  same 804 words. The rule is `countsForNames` in `response_node_info.js`.
+- It relies on publishing always writing `source: "response"`; a test for
+  that belongs with publishing (increment 8).
+- 58 tests. Canaries GREEN, build 2026-12-20e.
+
 ## 2026-12-20 — the "received" message reworded
 
 - "You won't hear from us about this one." becomes "For legal reasons we
