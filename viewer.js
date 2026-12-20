@@ -2539,7 +2539,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-20f' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-20g' };
 
 let bdViewTitleText = '';
 
@@ -2743,6 +2743,9 @@ function readChunkBody(bodyEl) {
   // top-level nodes too, in document order after the chunks.
   const stray = document.createElement('div');
   bodyEl.childNodes.forEach(n => {
+    // 2026-12-20 — the line above a published response is BD's, not the
+    // author's text: it must never be read back into a save.
+    if (n.nodeType === 1 && n.classList.contains('response-header')) return;
     if (n.nodeType === 1 && (n.classList.contains('chunk-text') ||
                              n.classList.contains('chunk-hint') ||
                              n.querySelector('.chunk-text'))) return;
@@ -4390,9 +4393,57 @@ function getTextNodeLabel(props) {
   if (props.seq !== undefined && props.seq !== null && props.title) {
     return `${props.seq}: ${props.title}`;
   }
+  // 2026-12-20 — a "Responses" HUB shows how many responses hang under it.
+  // The count is kept on the node by the server (response_publish.js).
+  if (props.hub_kind) {
+    const n = Number(props.response_count);
+    return (props.name || 'Responses') + (Number.isFinite(n) ? ' (' + n + ')' : '');
+  }
   if (props.name) return stripBdPrefix(props.name);
   if (props.source_text) return shortText(stripBdPrefix(props.source_text), 4);
   return shortText(props.text, 4);
+}
+
+// 2026-12-20 — IS THIS EDGE THE ONE A RESPONSE (OR A "RESPONSES" HUB) HANGS BY?
+//   e  a cytoscape edge.
+// A response hangs from the text it answers by a CHILD edge, the same type
+// that joins a passage to the NEXT passage of its work. The two must not be
+// confused: a response is not the next thing to read. The edge's own
+// `source` property says which it is; cytoscape takes the name `source` for
+// the edge's start node, so buildEdgeData keeps the property as rel_source.
+function isResponseEdge(e) {
+  const s = e.data('rel_source');
+  return s === 'response' || s === 'response_hub';
+}
+
+// 2026-12-20 — THE LINE ABOVE A PUBLISHED RESPONSE'S TEXT.
+//   node  a cytoscape node.
+// Returns a <div> to put at the top of the card, or null when the node is not
+// a published response. The words come from response_messages.js, the one
+// file a solicitor reads; the date, the note and the address come from the
+// node. In Create mode the card shows the script itself, header lines and
+// all, so the caller does not add this there.
+function responseHeaderEl(node) {
+  if (!node || !node.data || node.data('source') !== 'response') return null;
+  const M = window.BD_RESPONSE_MESSAGES;
+  if (!M || !M.HEADER) return null;
+  const el = document.createElement('div');
+  el.className = 'response-header';
+  el.contentEditable = 'false';       // BD's line, not part of the text
+  const line = (t) => { const d = document.createElement('div'); d.textContent = t; el.appendChild(d); };
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(node.data('published') || ''));
+  if (m) {
+    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+                    'August', 'September', 'October', 'November', 'December'];
+    line(M.HEADER.published.replace('{date}', Number(m[3]) + ' ' + months[Number(m[2]) - 1] + ' ' + m[1]));
+  }
+  if (node.data('note')) line(String(node.data('note')));
+  const uuid = String(node.data('url') || '').split('/n/')[1];
+  if (uuid) {
+    line(M.HEADER.tell.replace('{address}', M.COMPLAINT_ADDRESS)
+                      .replace('{node}', location.host + '/n/' + uuid));
+  }
+  return el.childNodes.length ? el : null;
 }
 
 function buildNodeData(n) {
@@ -5184,6 +5235,41 @@ function buildStyle() {
       }
     },
     {
+      // ── A PUBLISHED RESPONSE (2026-12-20) ─────────────────────────────────
+      // The text rectangle with its corners clipped (the author's choice:
+      // "a text with something taken off"), freed by moving Information to a
+      // hexagon the same day.
+      //
+      // THE BORDER IS NOT DECORATION. At this size (120 x 34) clipped corners
+      // with the text's own hairline border are a couple of pixels of
+      // difference and read as the same silhouette: measured again on
+      // 2026-12-20, and already found on 2026-08-31 when the title node tried
+      // this shape. A 2px light border is what makes the clipped corners
+      // visible. Luminance, not hue: the reader's colour vision is reduced.
+      selector: 'node[type="TextNode"][source="response"]',
+      style: {
+        'shape': 'cut-rectangle',
+        'border-width': 2,
+        'border-color': '#dddddd',
+      }
+    },
+    {
+      // ── A "RESPONSES" HUB (2026-12-20) ────────────────────────────────────
+      // Stands between a node and its responses once there are many. It is
+      // navigation: no text, and no response can be sent to it. A barrel,
+      // and TALLER than a text: at 120 x 34 a barrel's bulge is too slight to
+      // tell from a rectangle (measured 2026-12-20).
+      selector: 'node[type="TextNode"][hub_kind]',
+      style: {
+        'shape': 'barrel',
+        'width': 96,
+        'height': 46,
+        'text-max-width': '88px',
+        'border-width': 1.5,
+        'border-color': '#dddddd',
+      }
+    },
+    {
       selector: 'edge',
       style: {
         'line-color': 'data(colour)',
@@ -5799,6 +5885,7 @@ function applySeqSignals(cy, centralNode) {
   if (centralNode.data('type') !== 'TextNode' || centralNode.data('gateway')) return;
   const fwd = centralNode.connectedEdges('edge[type="CHILD"]').filter(e =>
     e.source().id() === centralNode.id() &&
+    !isResponseEdge(e) &&               // a response is not the next passage
     e.target().data('type') === 'TextNode' &&
     e.visible() && e.target().visible()
   );
@@ -5959,7 +6046,8 @@ function runLayout(cy, parentNode = null) {
   const seqPins = [];
   if (parentNode && parentNode.length &&
       parentNode.data('type') === 'TextNode' && !parentNode.data('gateway')) {
-    const succ = parentNode.outgoers('edge[type="CHILD"]').targets()
+    // Responses and hubs hang by CHILD too; they are not successors.
+    const succ = parentNode.outgoers('edge[type="CHILD"]').filter(e => !isResponseEdge(e)).targets()
       .filter(n => n.data('type') === 'TextNode' && n.visible());
     if (succ.length === 1) {
       const a = cy.container().getBoundingClientRect();
@@ -7442,6 +7530,13 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
 
     const body = card.body;
     renderChunkBody(body, text, hint);
+    // 2026-12-20 — a published response says who published it, when, and how
+    // to tell us about it, above its text. Not in Create mode, where the card
+    // shows the script and the header lines are in it.
+    if (bdViewMode !== 'create' && !chunkIndex) {
+      const head = responseHeaderEl(node);
+      if (head) body.insertBefore(head, body.firstChild);
+    }
     card.text = text + (hint ? '\n' + hint : '');
     // Scroll the chat stack to the top so the newly-inserted chunk is in
     // view. Without this, if the user has scrolled down to read a long
@@ -12075,6 +12170,10 @@ async function init() {
         // from .chunk-text divs, and writing plain text into it would leave
         // readChunkBody with nothing to read back.
         renderChunkBody(card.body, c.body, null);
+        if (bdViewMode !== 'create' && i === 0) {
+          const head = responseHeaderEl(node);
+          if (head) card.body.insertBefore(head, card.body.firstChild);
+        }
         card.text = c.body;
       });
       console.log('[mode] card refreshed for ' + bdViewMode + ': ' +

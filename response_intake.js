@@ -16,6 +16,10 @@
 //               no words) to keep. Optional.
 //     now       a function returning the time in milliseconds. Optional.
 //     minChars, maxChars   the length limits (from response_messages.js).
+//     process   (increment 8) a function given an accepted response,
+//               process({ node, prose }, { curationOk }), returning a promise
+//               of { outcome, reason, published, extra }: what became of it.
+//               Called only while `responses.publishing` is on. Optional.
 //   returns { send, nodeOpened, pendingCount, waitSeconds }
 //
 //   intake.nodeOpened(conn, uuid, accepts)
@@ -57,6 +61,7 @@ function createIntake(opts) {
   const record   = opts.record || (() => {});
   const now      = opts.now || (() => Date.now());
   const minChars = opts.minChars, maxChars = opts.maxChars;
+  const process  = opts.process || null;
 
   // ── State, all of it in memory ───────────────────────────────────────────
   let day = '', dayKey = null;          // the date the counts below belong to
@@ -222,18 +227,39 @@ function createIntake(opts) {
                    received: t, dupKey, conn };
     pending.push(item);
 
-    // INCREMENT 3: nothing reads the queue. A waiting response is dropped at
-    // once, or after `timing.queue_hold_seconds` (so that the limits on what
-    // is waiting can be tried by hand), and its record says it went no further.
+    const res = result(node, 'received', {
+      finds, debug,
+      left: exempt ? L.per_session : Math.max(0, L.per_session - conn.sends),
+    });
+
+    if (process && settings.responses.publishing) {
+      // INCREMENT 8: the response goes on to the later stages. Whatever they
+      // decide, the waiting copy is dropped and one record is written. The
+      // reader's reply does not wait for this and does not change with it;
+      // the caller may wait on `res.processing` (not sent to the page: it is
+      // not an enumerable property) to tell a CURATOR what happened.
+      const failed = { outcome: 'declined', reason: 'publish_failed' };
+      const processing = Promise.resolve()
+        .then(() => process({ node: item.node, prose: item.prose }, { curationOk }))
+        .then((out) => (out && typeof out.outcome === 'string') ? out : failed, () => failed)
+        .then((out) => {
+          drop(item.id, out.outcome, out.reason, Object.assign({ stripped: kinds }, out.extra || {}));
+          return out;
+        });
+      Object.defineProperty(res, 'processing', { value: processing, enumerable: false });
+      return res;
+    }
+
+    // Publishing is off: nothing reads the queue. A waiting response is
+    // dropped at once, or after `timing.queue_hold_seconds` (so that the
+    // limits on what is waiting can be tried by hand), and its record says it
+    // went no further.
     const hold = settings.timing.queue_hold_seconds;
     const finish = () => drop(item.id, 'received-not-processed', 'intake_only', { stripped: kinds });
     if (hold > 0) { const tm = setTimeout(finish, hold * 1000); if (tm.unref) tm.unref(); }
     else finish();
 
-    return result(node, 'received', {
-      finds, debug,
-      left: exempt ? L.per_session : Math.max(0, L.per_session - conn.sends),
-    });
+    return res;
   }
 
   return { send, nodeOpened, pendingCount, waitSeconds };

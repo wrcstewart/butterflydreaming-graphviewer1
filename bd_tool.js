@@ -1205,6 +1205,64 @@ async function cmdBackup(outPath) {
   return { path: target, statements: rows.length, bytes: stat.size };
 }
 
+// ─────────────────────────────────────────────────────────────────────
+// RESPONSES (2026-12-20, increment 8). The rules are in response_publish.js,
+// which the server uses too.
+//
+//   responses                 list every published response and hub.
+//   unpublish <address>       remove a published response (the complaint
+//                             route). <address> is the node's address or
+//                             uuid. Takes the usual backup. Whatever hung
+//                             under the node is re-attached to what the node
+//                             hung from. Writes a decision record `removed`
+//                             (no words in it).
+//   names-allowed <address> on|off
+//                             admit a response node's capitalised words to
+//                             the list the checks leave in (or stop). The
+//                             server rebuilds its list within ten minutes.
+// A page already open keeps showing what it loaded: reload it.
+// ─────────────────────────────────────────────────────────────────────
+async function cmdResponses() {
+  return runSession(async (session) => {
+    const r = await session.run(
+      'MATCH (n:TextNode) WHERE n.source IN ["response", "response_hub"] ' +
+      'OPTIONAL MATCH (up)-[:CHILD]->(n) ' +
+      'RETURN n.url AS url, n.name AS name, n.source AS source, n.published AS published, ' +
+      '       n.responds_to AS responds_to, up.url AS hangs_from, n.names_allowed AS names_allowed, ' +
+      '       n.response_count AS response_count ORDER BY n.created_at');
+    return r.records.map(recordToObject);
+  });
+}
+
+function writeResponseRecord(rec) {
+  const { privateFilePath } = require('./response_settings');
+  const dir = path.dirname(privateFilePath());
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  fs.appendFileSync(path.join(dir, 'decisions.jsonl'), JSON.stringify(rec) + '\n', { mode: 0o600 });
+}
+
+async function cmdUnpublish(address, { noBackup = false } = {}) {
+  const responsePublish = require('./response_publish');
+  if (!responsePublish.toUrl(address)) throw new Error('unpublish: that is not a node address or uuid');
+  if (!noBackup) await preFlightBackup('unpublish', null);
+  const out = await runSession((session) => responsePublish.unpublish(session, address));
+  if (out.ok) {
+    const d = new Date();
+    writeResponseRecord({
+      date: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'),
+      outcome: 'removed', node_parent: out.parent, node_published: out.url,
+      decided_by: 'curator', reason: 'unpublished',
+    });
+  }
+  return out;
+}
+
+async function cmdNamesAllowed(address, onOff) {
+  const responsePublish = require('./response_publish');
+  if (onOff !== 'on' && onOff !== 'off') throw new Error('names-allowed: say on or off');
+  return runSession((session) => responsePublish.setNamesAllowed(session, address, onOff === 'on'));
+}
+
 function printHelp() {
   process.stderr.write(`bd_tool.js — Direct Memgraph read/write for BD dev workflows.
 
@@ -1220,6 +1278,9 @@ Usage:
   node bd_tool.js dump-nav-nodes [<outPath>]
   node bd_tool.js dump-subfamily-candidates [<outPath>]
   node bd_tool.js apply-subfamily-labels <subfamily_candidates.md> [--dry-run] [--no-backup]
+  node bd_tool.js responses
+  node bd_tool.js unpublish <address or uuid> [--no-backup]
+  node bd_tool.js names-allowed <address or uuid> on|off
 
 Every DB-mutating subcommand (write, sync-helpers, backfill-urls,
 apply-subfamily-labels) does a pre-flight auto-backup by default:
@@ -1276,6 +1337,15 @@ async function main() {
   } else if (cmd === 'backup') {
     const outPath = args.find(a => !a.startsWith('--'));
     out = await cmdBackup(outPath);
+  } else if (cmd === 'responses') {
+    out = await cmdResponses();
+  } else if (cmd === 'unpublish') {
+    const address = args.find(a => !a.startsWith('--'));
+    if (!address) { process.stderr.write('unpublish: a node address or uuid is required\n'); process.exit(1); }
+    out = await cmdUnpublish(address, { noBackup: args.includes('--no-backup') });
+  } else if (cmd === 'names-allowed') {
+    if (!args[0]) { process.stderr.write('names-allowed: a node address or uuid is required\n'); process.exit(1); }
+    out = await cmdNamesAllowed(args[0], args[1]);
   } else if (cmd === 'dump-nav-nodes') {
     const outPath = args.find(a => !a.startsWith('--'));
     out = await cmdDumpNavNodes(outPath);

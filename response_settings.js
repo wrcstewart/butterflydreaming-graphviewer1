@@ -68,6 +68,11 @@ const ALL_OFF = Object.freeze({
     system_per_hour:      60,    // sends from everyone, in an hour
     system_per_day:       500,   // and in a day
     pending_per_node:     5,     // responses waiting on one text
+    // PUBLISHING (increment 8).
+    per_branch_per_day:   10,    // new nodes on one branch (a text and all that answers it) in a day
+    // The most responses that hang directly under a node. One more, and a
+    // "Responses" hub is put between the node and all of them.
+    hub_threshold:        6,
     // true: a send with the curation code skips the minimum time and the
     // three counting limits above, so the author can try the stripping over
     // and over. false: the author is limited like any reader.
@@ -85,6 +90,7 @@ const TIMING_RANGE = { notice_pause_seconds: [0, 120], queue_hold_seconds: [0, 6
 const LIMITS_RANGE = {
   min_seconds_on_node: [0, 3600], per_session: [1, 100], per_network_per_day: [1, 1000],
   system_per_hour: [1, 100000], system_per_day: [1, 1000000], pending_per_node: [1, 1000],
+  per_branch_per_day: [1, 10000], hub_threshold: [1, 1000],
 };
 
 function privateFilePath() {
@@ -234,6 +240,7 @@ function describeResponseSettings(loaded) {
          ' pause=' + s.timing.notice_pause_seconds + 's' +
          ' min_on_node=' + s.limits.min_seconds_on_node + 's' +
          ' curator_exempt=' + s.limits.curator_exempt +
+         ' hub_threshold=' + s.limits.hub_threshold +
          ' (from ' + loaded.source + ')' +
          (loaded.problems.length ? ' PROBLEMS: ' + loaded.problems.join('; ') : '');
 }

@@ -6,7 +6,7 @@
 //   settings    the frozen settings from response_settings.js.
 //   curationOk  true when this message carried the right curation code.
 //   node        what the database holds for the address, or null (nothing):
-//               { isText, gateway, sectionTitle, underInformation, hasText },
+//               { isText, gateway, sectionTitle, underInformation, hasText, closed },
 //               all booleans. See buildNodeInfo for what each decides
 //               (hasText is carried but decides nothing since 2026-12-20).
 //   uuid        the node's uuid, already checked for shape by the caller.
@@ -47,8 +47,11 @@ function buildNodeInfo(settings, curationOk, node, uuid) {
   //    which hid the button on 13 of the pages under Methods).
   //    Information itself is navigation and takes none.
   const n = node || {};
+  // 4. A published RESPONSE is a text and takes responses, so a tree can
+  //    grow. A "Responses" HUB is navigation and takes none; nor does a
+  //    support text. (`closed` is true for both.)
   const accepts = n.isText === true
-    ? (n.gateway !== true && n.sectionTitle !== true)
+    ? (n.gateway !== true && n.sectionTitle !== true && n.closed !== true)
     : (n.underInformation === true);
   return {
     type:    'node_info',

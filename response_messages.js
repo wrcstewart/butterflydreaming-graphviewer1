@@ -108,6 +108,9 @@
       debug_result:    'The server\'s result:',
       debug_stripped:  'As it is sent on:',
       debug_composite: 'With each stripped part marked:',
+      // Increment 8: what became of the response (a code from the server).
+      debug_outcome:   'What became of it:',
+      debug_published: 'Published as a test node. Reload the page to see it on the graph:',
     },
 
     // WHAT THE CHECKS FOUND (increment 3, 2026-12-20). Shown under the box as
@@ -159,6 +162,17 @@
       limit_node:         'There are enough responses waiting on this text for now. Your draft is saved on this device.',
       duplicate:          'We already have this response.',
     },
+
+    // THE LINE ABOVE A PUBLISHED RESPONSE (increment 8). {date} is the day it
+    // was published, {address} is COMPLAINT_ADDRESS, {node} is the node's own
+    // address. The node's one-sentence note is shown between the two.
+    HEADER: {
+      published: 'Published by ButterflyDreaming on {date}.',
+      tell:      'To tell us about this node, write to {address} and quote {node}.',
+    },
+    // Where a reader writes to about a published node. The author agreed on
+    // 2026-12-20 to its being shown here.
+    COMPLAINT_ADDRESS: 'wrcstewart@yahoo.co.uk',
 
     // The wording for a code, or the generic one when the code is unknown.
     message: function (code) {

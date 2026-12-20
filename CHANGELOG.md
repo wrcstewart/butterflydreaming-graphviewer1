@@ -6,6 +6,31 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-20 — publishing a response (increment 8), switched off
+
+- **A response can become a node.** `response_publish.js` writes it: a text
+  node with `source: "response"` (always; a test fails otherwise), the
+  header block at the top of its text, `responds_to` (what it answers) and
+  `branch` (the text at the top of its tree).
+- **Where it hangs.** Directly under the node it answers while there are
+  few. One more than `limits.hub_threshold` (6) and a **"Responses (N)"
+  hub** is put between the node and all of them. A hub takes no response.
+  A response takes responses, so a tree can grow.
+- **Limit:** `limits.per_branch_per_day` (10) new nodes on one branch a day.
+- **Only the stand-in rewrite exists,** and it publishes the sender's own
+  (stripped) words, so it is taken only for a send carrying the curation
+  code. A reader's response is never published by it.
+- **On the graph:** a response is the text rectangle with clipped corners
+  and a 2px light border; a hub is a barrel with its count. A response is
+  not marked as the "next passage".
+- **Above a response's text:** "Published by ButterflyDreaming on …", the
+  note, and "To tell us about this node, write to … and quote …".
+- **`bd_tool.js`:** `responses` (list), `unpublish <address>`,
+  `names-allowed <address> on|off`.
+- **Off on the live site:** `responses.publishing` is false. A page must be
+  reloaded to see a new node (there is no live update yet).
+- 70 tests. Canaries RED, build 2026-12-20g.
+
 ## 2026-12-20 — Information becomes a hexagon
 
 - The Information node was a clipped-corner rectangle. It is now a

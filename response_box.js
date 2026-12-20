@@ -736,6 +736,17 @@ function onResult(m) {
     box.appendChild(el('p', { class: 'rs-preview' }, d.stripped));
     box.appendChild(el('p', { class: 'rs-finds-head' }, MSG.LABELS.debug_composite));
     box.appendChild(el('p', { class: 'rs-preview' }, d.composite));
+    // Increment 8: what became of it. Codes and a uuid, never wording.
+    if (typeof d.outcome === 'string') {
+      box.appendChild(el('p', null, MSG.LABELS.debug_outcome + ' ' + d.outcome +
+        (d.reason ? ' (' + d.reason + ')' : '') + (d.placed ? ', ' + d.placed : '')));
+    }
+    if (typeof d.published === 'string' && /^[0-9a-f-]{36}$/.test(d.published)) {
+      const p = el('p', null, MSG.LABELS.debug_published + ' ');
+      const a = el('a', { href: '/n/' + d.published }, location.host + '/n/' + d.published);
+      p.appendChild(a);
+      box.appendChild(p);
+    }
     els.result.appendChild(box);
   }
   els.result.hidden = !els.result.childNodes.length;

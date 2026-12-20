@@ -100,10 +100,43 @@ function refreshResponseAllow() {
   return RESPONSE_ALLOW.building;
 }
 
+// ── Increment 8 (2026-12-20): what becomes of an accepted response ────────
+// Called by the intake only while `responses.publishing` is on. The real
+// stages (screen, rewrite, final screen, similarity) are not built. Until
+// they are there is one path to a published node, THE STAND-IN REWRITE, and
+// it publishes the sender's own words: so it is taken ONLY for a send that
+// carried the curation code. A reader's response is never published by it,
+// whatever the settings say; it is recorded as going no further.
+//   item  { node (the uuid answered), prose (already stripped) }
+//   ctx   { curationOk }
+// Returns { outcome, reason, published (the new uuid), extra (for the record) }.
+const responsePublish    = require('./response_publish');
+const { standInRewrite } = require('./response_stages/stand_in_rewrite');
+async function processResponse(item, ctx) {
+  if (RESPONSE_SETTINGS.rewrite !== 'stand_in' || !ctx || ctx.curationOk !== true) {
+    return { outcome: 'received-not-processed', reason: 'no_rewrite' };
+  }
+  const rewrite = standInRewrite(item.node, item.prose);
+  const s = driver.session({ database: 'memgraph' });
+  try {
+    const out = await responsePublish.publish(s, {
+      parentUrl:       item.node,
+      rewrite:         rewrite,
+      hubThreshold:    RESPONSE_SETTINGS.limits.hub_threshold,
+      perBranchPerDay: RESPONSE_SETTINGS.limits.per_branch_per_day,
+    });
+    if (!out.ok) return { outcome: 'declined', reason: out.reason, extra: { decided_by: 'publish' } };
+    console.log('[responses] published a node (stand-in rewrite, curator), placed ' + out.placed);
+    return { outcome: 'published', reason: 'stand_in', published: out.uuid, placed: out.placed,
+             extra: { decided_by: 'publish', node_published: out.url, ran_on: { rewrite: 'stand_in' } } };
+  } finally { await s.close(); }
+}
+
 const responseIntake = createIntake({
   settings: RESPONSE_SETTINGS,
   allow:    () => RESPONSE_ALLOW.words,
   record:   writeDecisionRecord,
+  process:  processResponse,
   minChars: responseMessages.MIN_CHARS,
   maxChars: responseMessages.MAX_CHARS,
 });
@@ -1946,6 +1979,7 @@ io.on('connection', async (socket) => {
             'MATCH (n) WHERE n.url = $url ' +
             'OPTIONAL MATCH (i:Entry)-[:CONTAINS*1..8]->(n) WHERE i.url = $info ' +
             'RETURN labels(n) AS labels, n.gateway AS gateway, n.section_title AS st, ' +
+            '       n.hub_kind AS hub, n.source AS source, ' +
             '       size(coalesce(n.text, \'\')) AS len, count(i) AS under',
             { url: 'butterflydreaming.org/n/' + uuid, info: INFORMATION_NODE_URL });
           if (r.records.length) {
@@ -1957,6 +1991,9 @@ io.on('connection', async (socket) => {
               sectionTitle:     rec.get('st') === true,
               underInformation: num(rec.get('under')) > 0,
               hasText:          num(rec.get('len')) > 0,
+              // A "Responses" hub, or a support text: no response to these.
+              closed:           !!rec.get('hub') || rec.get('source') === 'support' ||
+                                rec.get('source') === responsePublish.HUB_SOURCE,
             };
           }
         } catch (err) {
@@ -1980,10 +2017,22 @@ io.on('connection', async (socket) => {
         socket.data.responses = socket.data.responses || {};
         try {
           await refreshResponseAllow();
-          socket.emit('msg', responseIntake.send(socket.data.responses, msg, {
-            curationOk: curationCodeOk(msg.code),
+          const curationOk = curationCodeOk(msg.code);
+          const res = responseIntake.send(socket.data.responses, msg, {
+            curationOk: curationOk,
             network:    networkOf(socket),
-          }));
+          });
+          // Increment 8. A CURATOR is told what became of the response (was
+          // it published, and where). A reader's reply never waits for that
+          // and never carries it: "received" promises nothing.
+          if (res.processing && curationOk && res.debug) {
+            const out = await res.processing;
+            res.debug.outcome   = out.outcome;
+            res.debug.reason    = out.reason || null;
+            res.debug.published = out.published || null;
+            res.debug.placed    = out.placed || null;
+          }
+          socket.emit('msg', res);
         } catch (err) {
           console.warn('[responses] response_send failed: ' + (err && err.name || 'error'));
           socket.emit('msg', { type: 'response_result', node: null, code: 'could_not_send' });

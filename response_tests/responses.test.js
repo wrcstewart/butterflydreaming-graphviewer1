@@ -544,3 +544,161 @@ test('names count from every node but a published response, unless the curator a
   assert.strictEqual(countsForNames({ source: 'response', names_allowed: 'yes' }), false);
   assert.strictEqual(countsForNames({ source: 'response', names_allowed: true }), true);
 });
+
+// ── Increment 8: publishing ─────────────────────────────────────────────────
+const PUB = require('../response_publish');
+const { countsForNames } = require('../response_node_info');
+const PARENT = { url: PUB.PREFIX + ID, source: 'seed', source_text: 'Tao Te Ching' };
+const NEW_ID = '11111111-2222-4333-8444-555555555555';
+const T0 = Date.parse('2026-12-20T10:00:00');
+const built = (parent, rewrite) => PUB.buildNode({
+  uuid: NEW_ID, parent: parent || PARENT, now: T0,
+  rewrite: rewrite || { text: 'The river keeps its own counsel.', name: 'The River', note: 'On water.' } });
+
+test('publish: EVERY node it builds has source "response" (the names rule relies on it)', () => {
+  const variants = [PARENT, { url: PARENT.url }, { url: PARENT.url, source: 'response', branch: PARENT.url },
+                    { url: PARENT.url, source: 'editorial' }, { url: PARENT.url, source: null }];
+  variants.forEach((p) => {
+    const n = built(p);
+    assert.strictEqual(n.source, 'response');
+    assert.strictEqual(n.names_allowed, false);
+    assert.strictEqual(countsForNames(n), false);     // so its names do not join the list
+  });
+  // and a rewrite cannot smuggle another source in
+  assert.strictEqual(built(null, { text: 'x y z', name: 'N', note: '', source: 'seed' }).source, 'response');
+});
+
+test('publish: the node records what it answers, and the top of its tree', () => {
+  const n = built();
+  assert.strictEqual(n.url, PUB.PREFIX + NEW_ID);
+  assert.strictEqual(n.responds_to, PARENT.url);
+  assert.strictEqual(n.branch, PARENT.url);            // answering a seed text: the text is the top
+  assert.strictEqual(n.source_text, 'Tao Te Ching');
+  assert.strictEqual(n.published, '2026-12-20');
+  assert.strictEqual(n.gateway, false);
+  assert.ok(!('seq' in n));                            // never a passage of the work
+  // answering a response: the top is the response's own top
+  const top = PUB.PREFIX + 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+  assert.strictEqual(built({ url: PARENT.url, source: 'response', branch: top }).branch, top);
+});
+
+test('publish: the header block is four lines, then the text', () => {
+  const lines = built().text.split('\n');
+  assert.strictEqual(lines[0], '%%bd_node_name The River');
+  assert.strictEqual(lines[1], '%%bd_node_url https://' + PUB.PREFIX + NEW_ID);
+  assert.strictEqual(lines[2], '%%bd_published 2026-12-20');
+  assert.strictEqual(lines[3], '%%bd_note On water.');
+  assert.strictEqual(lines[4], '');
+  assert.strictEqual(lines[5], 'The river keeps its own counsel.');
+});
+
+test('publish: a name or note cannot break the header or start a directive', () => {
+  const n = built(null, { text: 'Some words here.', name: 'A\n%%bd_node_url x', note: 'two\nlines [' });
+  const lines = n.text.split('\n');
+  assert.strictEqual(lines[0], '%%bd_node_name A bd_node_url x');
+  assert.strictEqual(lines[3], '%%bd_note two lines [');
+  assert.strictEqual(lines.filter((l) => /^%%bd_/.test(l)).length, 4);
+});
+
+test('publish: a malformed call throws and builds nothing', () => {
+  assert.throws(() => PUB.buildNode({ uuid: 'x', parent: PARENT, now: T0, rewrite: { text: 'a', name: 'b' } }));
+  assert.throws(() => PUB.buildNode({ uuid: NEW_ID, parent: {}, now: T0, rewrite: { text: 'a', name: 'b' } }));
+  assert.throws(() => PUB.buildNode({ uuid: NEW_ID, parent: PARENT, now: T0, rewrite: { text: '  ', name: 'b' } }));
+  assert.throws(() => PUB.buildNode({ uuid: NEW_ID, parent: PARENT, now: T0, rewrite: { text: 'a', name: '' } }));
+  assert.throws(() => PUB.buildNode({ uuid: NEW_ID, parent: PARENT, rewrite: { text: 'a', name: 'b' } }));
+});
+
+test('publish: responses hang directly while few, then under a hub', () => {
+  assert.strictEqual(PUB.placement(false, 0, 6), 'direct');
+  assert.strictEqual(PUB.placement(false, 5, 6), 'direct');     // the sixth still hangs directly
+  assert.strictEqual(PUB.placement(false, 6, 6), 'new_hub');    // the seventh makes the hub
+  assert.strictEqual(PUB.placement(true, 0, 6), 'hub');         // once there is a hub, always under it
+  assert.strictEqual(PUB.placement(true, 99, 6), 'hub');
+});
+
+test('publish: an address is read from a uuid or any form of address', () => {
+  assert.strictEqual(PUB.toUrl(ID), PUB.PREFIX + ID);
+  assert.strictEqual(PUB.toUrl('https://butterflydreaming.net/n/' + ID.toUpperCase()), PUB.PREFIX + ID);
+  assert.strictEqual(PUB.toUrl('Methods'), null);
+});
+
+test('node_info: a published response takes a response; a hub and a support text do not', () => {
+  const on = settingsWith({ box: true, curator_only: false });
+  assert.strictEqual(buildNodeInfo(on, false, { isText: true }, ID).accepts, true);
+  assert.strictEqual(buildNodeInfo(on, false, { isText: true, closed: true }, ID).accepts, false);
+  assert.strictEqual(buildNodeInfo(on, false, { isText: true, closed: true }, ID).box, false);
+});
+
+test('settings: the publishing numbers are range-checked', () => {
+  assert.strictEqual(ALL_OFF.limits.hub_threshold, 6);
+  assert.strictEqual(ALL_OFF.limits.per_branch_per_day, 10);
+  withFile('module.exports = { limits: { hub_threshold: 3, per_branch_per_day: 2 } };', (f) => {
+    const l = loadResponseSettings(f);
+    assert.strictEqual(l.settings.limits.hub_threshold, 3);
+    assert.strictEqual(l.settings.limits.per_branch_per_day, 2);
+  });
+  withFile('module.exports = { limits: { hub_threshold: 0 } };', (f) => {
+    assert.strictEqual(loadResponseSettings(f).source, 'failed');
+  });
+});
+
+// An intake with a `process` step, as the server gives it one.
+function rigPublishing(responses, process) {
+  const state = { t: T0, records: [], calls: [] };
+  const settings = settingsWith(Object.assign({ box: true, sending: true, curator_only: false }, responses));
+  const intake = createIntake({
+    settings, allow: () => ALLOW, record: (r) => state.records.push(r), now: () => state.t,
+    minChars: MSG.MIN_CHARS, maxChars: MSG.MAX_CHARS,
+    process: (item, ctx) => { state.calls.push({ item, ctx }); return process(item, ctx); } });
+  const c = {};
+  intake.nodeOpened(c, N1, true);
+  state.t += 61000;
+  state.send = (prose, curationOk) => {
+    state.t += 3000;
+    return intake.send(c, { node: N1, prose, settings: [] }, { curationOk: !!curationOk, network: '203.0.113.7' });
+  };
+  state.intake = intake;
+  return state;
+}
+
+test('intake: with publishing off the later stages are never called', async () => {
+  const r = rigPublishing({ publishing: false }, async () => ({ outcome: 'published' }));
+  const res = r.send(GOOD, true);
+  assert.strictEqual(res.code, 'received');
+  assert.strictEqual(res.processing, undefined);
+  assert.strictEqual(r.calls.length, 0);
+  assert.strictEqual(r.records[0].outcome, 'received-not-processed');
+});
+
+test('intake: with publishing on, the stripped text goes on and one record says what became of it', async () => {
+  const r = rigPublishing({ publishing: true }, async () => ({
+    outcome: 'published', reason: 'stand_in', published: NEW_ID,
+    extra: { decided_by: 'publish', node_published: PUB.PREFIX + NEW_ID } }));
+  const res = r.send('My friend Janet read this poem to me years ago by the water.', true);
+  assert.strictEqual(res.code, 'received');
+  // the page is not sent the promise
+  assert.ok(!Object.keys(res).includes('processing'));
+  assert.ok(!JSON.stringify(res).includes('processing'));
+  const out = await res.processing;
+  assert.strictEqual(out.published, NEW_ID);
+  assert.strictEqual(r.calls.length, 1);
+  assert.ok(r.calls[0].item.prose.includes('J****'));      // stripped before it goes on
+  assert.ok(!r.calls[0].item.prose.includes('Janet'));
+  assert.strictEqual(r.calls[0].ctx.curationOk, true);
+  assert.strictEqual(r.records.length, 1);
+  assert.strictEqual(r.records[0].outcome, 'published');
+  assert.strictEqual(r.records[0].decided_by, 'publish');
+  assert.strictEqual(r.records[0].node_published, PUB.PREFIX + NEW_ID);
+  assert.ok(!JSON.stringify(r.records).includes('poem'));  // no words in a record
+  assert.strictEqual(r.intake.pendingCount(), 0);          // nothing left waiting
+});
+
+test('intake: a later stage that fails declines the response and leaves nothing waiting', async () => {
+  const r = rigPublishing({ publishing: true }, async () => { throw new Error('database down'); });
+  const res = r.send(GOOD, true);
+  assert.strictEqual(res.code, 'received');
+  const out = await res.processing;
+  assert.strictEqual(out.outcome, 'declined');
+  assert.strictEqual(r.records[0].reason, 'publish_failed');
+  assert.strictEqual(r.intake.pendingCount(), 0);
+});
