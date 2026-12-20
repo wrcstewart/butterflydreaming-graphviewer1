@@ -14,5 +14,18 @@ module.exports = {
   rewrite: 'off',        // 'off' or 'stand_in' (test only, curation code needed)
   timing: {
     notice_pause_seconds: 0,    // seconds before the notice's button works; 0 = no pause
+    queue_hold_seconds:   0,    // increment 3 only: how long an accepted response waits before it is dropped
+  },
+  limits: {
+    min_seconds_on_node:  60,   // a text must be open this long before a Send is taken
+    per_session:          3,    // sends per visit
+    per_network_per_day:  6,    // sends from one network address in a day
+    system_per_hour:      60,   // sends from everyone, in an hour
+    system_per_day:       500,  // and in a day
+    pending_per_node:     5,    // responses waiting on one text
+    curator_exempt:       false, // true: a send with the curation code skips the time and counting limits
+  },
+  strip: {
+    keep_first_letter: true,    // "Janet" is sent on as "J****"; false: "*****"
   },
 };

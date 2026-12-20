@@ -59,6 +59,16 @@ function buildNodeInfo(settings, curationOk, node, uuid) {
     // The reflective pause, in seconds: how long the notice shows before its
     // confirm button works. A number, never text.
     pause:   settings.timing.notice_pause_seconds,
+    // Increment 3. Numbers and one switch, for the page's own courtesy
+    // checks; the server enforces each of them itself.
+    //   wait         seconds this node must be open before Send works
+    //                (0 for a curator who is exempt from the limits).
+    //   per_visit    sends allowed in one visit.
+    //   keep_letter  whether a stripped stretch keeps its first letter.
+    wait:        (settings.limits.curator_exempt && curationOk === true)
+                   ? 0 : settings.limits.min_seconds_on_node,
+    per_visit:   settings.limits.per_session,
+    keep_letter: settings.strip.keep_first_letter,
   };
 }
 

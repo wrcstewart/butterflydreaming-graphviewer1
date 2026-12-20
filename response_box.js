@@ -1,9 +1,10 @@
 // THE RESPONSE BOX (increment 1, 2026-12-19).
 //
 // A reader writes a response to the text in front of them. This file is the
-// box, its drafts, and (increment 2) the notice shown when Send is pressed,
-// with its reflective pause. SENDING IS NOT BUILT YET: confirming the notice
-// says so.
+// box, its drafts, (increment 2) the notice shown when Send is pressed, and
+// (increment 3, 2026-12-20) the sending itself: the cheap checks run here as
+// the reader types and show what will be taken out, and agreeing to the
+// notice sends the response to the server, which answers with a message code.
 //
 // HOW IT MEETS THE REST OF BD. It knows nothing of viewer.js's insides and
 // viewer.js knows nothing of it. Four seams, all listed here:
@@ -30,16 +31,24 @@
 // of the graph, so the text stays readable above while writing and a phone's
 // keyboard covers the graph and not the box.
 //
-// WHAT THE SERVER IS TOLD. Only `node_opened` with the node's uuid (and the
-// curation code when one is entered, for `curator_only`). The reply,
-// `node_info`, says whether this node has a box at all. NOTHING TYPED HERE
-// LEAVES THE DEVICE in this increment.
+// WHAT THE SERVER IS TOLD. `node_opened` with the node's uuid (and the
+// curation code when one is entered, for `curator_only`); the reply,
+// `node_info`, says whether this node has a box at all. And, only when the
+// reader has pressed Send and agreed to the notice, `response_send` with the
+// node, the words and an empty list of settings; the reply, `response_result`,
+// is a message code. NOTHING TYPED HERE LEAVES THE DEVICE BEFORE THAT.
+//
+//   window.BD_RESPONSE_CHECKS   the cheap checks (response_checks.js), the
+//                               same file the server runs.
+//   /api/response-allowed       the capitalised words in BD's own texts,
+//                               which the checks leave in.
 //
 // NEVER LOG THE TEXT. The page's console is forwarded to the server's log, so
 // no line in this file writes a draft, or any part of one, to the console.
 // Lengths and node ids only.
 
 const MSG = window.BD_RESPONSE_MESSAGES;
+const CHECKS = window.BD_RESPONSE_CHECKS;
 
 const DRAFT_PREFIX = 'bd_response_draft:';   // + the node's uuid
 const SAVE_DELAY_MS = 400;                   // "a moment after each keystroke"
@@ -109,6 +118,9 @@ const state = {
   open:      false,    // is the sheet showing
   canStore:  storageOk(),
   saveTimer: null,
+  infoAt:    0,        // when the server first answered about state.node (ms)
+  allow:     null,     // the allow-list, a Set, once fetched (empty if it failed)
+  sending:   null,     // { node, timer } while a send awaits its answer
 };
 
 let els = null;        // the DOM, built once in build()
@@ -157,8 +169,14 @@ function build() {
   const send = el('button', { type: 'button', class: 'rs-send' }, MSG.LABELS.send);
   const count = el('span', { class: 'rs-count' });
   row.append(send, count);
+  // Why Send is inactive, while it is (the minimum time with the text).
+  const wait = el('p', { class: 'rs-wait', hidden: '' });
 
   const status = el('p', { class: 'rs-status', 'aria-live': 'polite' });
+  // What the checks found, and the response as it will be sent (increment 3).
+  const finds = el('div', { class: 'rs-finds', hidden: '' });
+  // The server's answer to a send.
+  const result = el('div', { class: 'rs-result', hidden: '', 'aria-live': 'polite' });
 
   const drafts = el('details', { class: 'rs-drafts' });
   const draftsSum = el('summary');
@@ -167,7 +185,7 @@ function build() {
 
   // Two faces of the one sheet: writing, and the notice shown on Send.
   const compose = el('div', { class: 'rs-compose' });
-  compose.append(guidance, terms, tools, box, row, status, drafts);
+  compose.append(guidance, terms, tools, box, row, wait, status, result, finds, drafts);
 
   const notice = el('div', { class: 'rs-notice', hidden: '' });
   notice.appendChild(el('h3', null, MSG.NOTICE_HEADING));
@@ -190,7 +208,7 @@ function build() {
   document.body.appendChild(sheet);
 
   els = { btn, sheet, title, close, box, send, count, status, drafts, draftsSum, draftsList,
-          mic, bring, compose, notice, noticeWait, confirm, back };
+          mic, bring, compose, notice, noticeWait, confirm, back, finds, result, wait };
   return true;
 }
 
@@ -278,6 +296,9 @@ function loadDraftIntoBox() {
   els.box.value = d ? d.text : '';
   els.title.textContent = MSG.LABELS.heading + ' ' + (state.node ? state.node.name : '');
   paintCount();
+  clearResult();
+  paintFinds();
+  paintSendReady();
   if (!state.canStore) setStatus(MSG.LABELS.draft_unsaved, true);
   else setStatus(d ? MSG.LABELS.draft_saved : MSG.LABELS.draft_empty);
 }
@@ -285,6 +306,7 @@ function loadDraftIntoBox() {
 function openSheet() {
   if (!state.node) return;
   state.open = true;
+  loadAllow();
   loadDraftIntoBox();
   paintDrafts();
   els.sheet.hidden = false;
@@ -348,11 +370,21 @@ function tellServer() {
 }
 
 function onServerMessage(m) {
-  if (!m || m.type !== 'node_info') return;
+  if (!m) return;
+  if (m.type === 'response_result') { onResult(m); return; }
+  if (m.type !== 'node_info') return;
   // An answer about a node the reader has since left is not about this one.
   if (!state.node || m.node !== state.node.uuid) return;
-  state.info = { box: m.box === true, sending: m.sending === true, pause: m.pause };
+  const num = (v, d) => (Number.isInteger(v) && v >= 0 ? v : d);
+  state.info = { box: m.box === true, sending: m.sending === true, pause: m.pause,
+                 wait: num(m.wait, 60), perVisit: num(m.per_visit, 3),
+                 keepLetter: m.keep_letter !== false };
+  // The minimum time runs from the FIRST answer about this node: asking
+  // again (the curation code changed, a reconnect) does not restart it, here
+  // or on the server.
+  if (!state.infoAt) state.infoAt = Date.now();
   paintButton();
+  if (state.open) { paintSendReady(); paintFinds(); }
 }
 
 // ── A node was opened ──────────────────────────────────────────────────────
@@ -364,6 +396,12 @@ function onNodeRead(e) {
   saveNow();                                            // the draft we are leaving
   state.node = uuid ? { uuid, name: String(d.name || '') } : null;
   state.info = null;                                    // unknown until the server answers
+  state.infoAt = 0;
+  if (state.sending) {                                  // its answer is no longer for this node
+    clearTimeout(state.sending.timer);
+    state.sending = null;
+    els.confirm.textContent = MSG.LABELS.notice_confirm;
+  }
   hideNotice();                                         // a notice is for one node
   if (state.open) {
     if (state.node) { loadDraftIntoBox(); paintDrafts(); }
@@ -411,6 +449,7 @@ function insertAtCursor(words) {
   b.selectionStart = b.selectionEnd = (before + lead + words).length;
   paintCount();
   saveSoon();
+  paintFindsSoon();
 }
 
 // PASTING. A textarea pastes plain text by nature. The one thing done here is
@@ -486,12 +525,109 @@ function heard(text) {
   insertAtCursor(words);
 }
 
-// ── Send (not built yet) ───────────────────────────────────────────────────
+// ── What the checks find, as the reader types (increment 3) ───────────────
+//
+// The same file the server runs. Whatever it finds will be TAKEN OUT, not
+// refused: the reader is shown what kind of thing was found and the response
+// as it will be sent, each stripped stretch keeping its first letter. The
+// words go into the page and nowhere else; nothing here is logged.
+
+// The capitalised words in BD's own texts, fetched once, the first time the
+// sheet opens. If it cannot be fetched the checks run with no list, which
+// only makes them stricter; the server decides in any case.
+function loadAllow() {
+  if (state.allow || loadAllow.asked) return;
+  loadAllow.asked = true;
+  fetch('/api/response-allowed')
+    .then((r) => (r.ok ? r.json() : { words: [] }))
+    .then((j) => { state.allow = new Set(Array.isArray(j.words) ? j.words : []); })
+    .catch(() => { state.allow = new Set(); })
+    .then(() => { if (state.open) paintFinds(); });
+}
+
+function checked() {
+  if (!CHECKS || !state.allow) return null;
+  return CHECKS.check(CHECKS.normalise(els.box.value), state.allow, {
+    keepFirstLetter: !(state.info && state.info.keepLetter === false),
+    minChars: MSG.MIN_CHARS,
+  });
+}
+
+function paintFinds() {
+  const r = checked();
+  els.finds.replaceChildren();
+  if (!r || !r.finds.length) { els.finds.hidden = true; return; }
+  els.finds.hidden = false;
+  els.finds.appendChild(el('p', { class: 'rs-finds-head' }, MSG.FINDS_HEADING));
+  const ul = el('ul');
+  const seen = {};
+  r.finds.forEach((f) => {
+    if (seen[f.kind] || !MSG.FINDS[f.kind]) return;
+    seen[f.kind] = true;
+    ul.appendChild(el('li', null, MSG.FINDS[f.kind]));
+  });
+  els.finds.appendChild(ul);
+  els.finds.appendChild(el('p', { class: 'rs-finds-note' }, MSG.FINDS_NOTE));
+  els.finds.appendChild(el('p', { class: 'rs-finds-head' }, MSG.PREVIEW_HEADING));
+  els.finds.appendChild(el('p', { class: 'rs-preview' }, r.stripped));
+  if (r.refuse) els.finds.appendChild(el('p', { class: 'rs-status strong' }, MSG.message(r.refuse)));
+}
+
+let findsTimer = null;
+function paintFindsSoon() {
+  clearTimeout(findsTimer);
+  findsTimer = setTimeout(paintFinds, 250);
+}
+
+// ── The minimum time with the text ────────────────────────────────────────
+// Send is inactive, with the reason beside it, until the node has been open
+// for the time the server asks. The server keeps its own clock and decides.
+let readyTimer = null;
+function waitLeft() {
+  if (!state.info || !state.infoAt) return 0;
+  return Math.max(0, state.info.wait - (Date.now() - state.infoAt) / 1000);
+}
+function paintSendReady() {
+  clearTimeout(readyTimer);
+  const left = waitLeft();
+  els.send.disabled = left > 0;
+  els.wait.hidden = !(left > 0);
+  els.wait.textContent = left > 0 ? MSG.LABELS.send_wait : '';
+  if (left > 0) readyTimer = setTimeout(paintSendReady, Math.ceil(left * 1000) + 50);
+}
+
+// ── Sends left this visit ─────────────────────────────────────────────────
+// A courtesy only: the server counts for itself. Kept with the tab, and tied
+// to the visit's start, so that a new visit begins with a fresh count.
+const SENDS_KEY = 'bd_response_sends';
+function visitId() {
+  try { return sessionStorage.getItem('bd_visit_started') || ''; } catch (_) { return ''; }
+}
+function sendsLeft() {
+  try {
+    const d = JSON.parse(sessionStorage.getItem(SENDS_KEY) || 'null');
+    if (d && d.visit === visitId() && Number.isInteger(d.left)) return d.left;
+  } catch (_) {}
+  return null;                                  // not known: the server will say
+}
+function rememberSendsLeft(left) {
+  try { sessionStorage.setItem(SENDS_KEY, JSON.stringify({ visit: visitId(), left })); } catch (_) {}
+}
+
+// ── Send ───────────────────────────────────────────────────────────────────
+// Send shows the notice; agreeing to the notice is what sends.
 function onSend() {
   saveNow();
+  clearResult();
   const n = els.box.value.trim().length;
   if (n < MSG.MIN_CHARS) { setStatus(MSG.message('too_short'), true); return; }
   if (n > MSG.MAX_CHARS) { setStatus(MSG.message('too_long'), true); return; }
+  if (waitLeft() > 0) { setStatus(MSG.message('too_soon'), true); return; }
+  if (state.info && state.info.sending && sendsLeft() === 0) {
+    setStatus(MSG.message('limit_session'), true); return;
+  }
+  const r = checked();
+  if (r && r.refuse) { setStatus(MSG.message(r.refuse), true); return; }
   showNotice();
 }
 
@@ -539,11 +675,77 @@ function hideNotice() {
   els.confirm.disabled = true;
 }
 
-// Confirmed. Sending arrives in increment 3; until then, say so.
+// AGREED: the response is sent. The node, the words and an empty list of
+// settings go to the server (and the curation code when one is entered). The
+// answer is a message code; if none comes in fifteen seconds the reader is
+// told it could not be sent. The draft stays where it is throughout.
 function onConfirm() {
-  if (els.confirm.disabled) return;
+  if (els.confirm.disabled || state.sending) return;
+  if (!state.node || !state.info || !state.info.sending) {
+    hideNotice();
+    setStatus(MSG.message('not_open'), true);
+    return;
+  }
+  const ws = socket();
+  if (!ws) { hideNotice(); setStatus(MSG.message('could_not_send'), true); return; }
+  const node = state.node.uuid;
+  const m = { type: 'response_send', node,
+              prose: CHECKS ? CHECKS.normalise(els.box.value) : els.box.value.trim(),
+              settings: [] };
+  const code = curationCode();
+  if (code) m.code = code;
+  els.confirm.disabled = true;
+  els.confirm.textContent = MSG.LABELS.sending;
+  state.sending = { node, timer: setTimeout(() => onResult({ node, code: 'could_not_send' }), 15000) };
+  try { ws.emit('msg', m); }
+  catch (_) { onResult({ node, code: 'could_not_send' }); }
+}
+
+// The server's answer. A code, some numbers and, for the curator only, the
+// two debugging versions of the text.
+function onResult(m) {
+  if (!state.sending) return;                       // not waiting for one
+  if (m.node && m.node !== state.sending.node) return;
+  clearTimeout(state.sending.timer);
+  state.sending = null;
+  els.confirm.textContent = MSG.LABELS.notice_confirm;
   hideNotice();
-  setStatus(MSG.message('not_open'), true);
+  const code = typeof m.code === 'string' ? m.code : 'could_not_send';
+  if (Number.isInteger(m.left)) rememberSendsLeft(m.left);
+
+  els.result.replaceChildren();
+  if (code === 'received') {
+    MSG.RECEIVED.forEach((para) => els.result.appendChild(el('p', null, para)));
+    if (Number.isInteger(m.left)) {
+      els.result.appendChild(el('p', { class: 'rs-left' }, MSG.LABELS.sends_left + ' ' + m.left));
+    }
+    setStatus('');
+  } else {
+    setStatus(MSG.message(code), true);
+    if (code === 'too_soon') paintSendReady();
+  }
+  // THE CURATOR'S DEBUGGING VIEW (the author, 2026-12-20): what the server
+  // decided, the text as it is sent on, and the whole text with *** round
+  // each stripped stretch. The server sends this only with the curation code.
+  const d = m.debug;
+  if (d && typeof d.stripped === 'string' && typeof d.composite === 'string') {
+    const box = el('div', { class: 'rs-debug' });
+    box.appendChild(el('p', { class: 'rs-finds-head' }, MSG.LABELS.debug_heading));
+    box.appendChild(el('p', null, MSG.LABELS.debug_result + ' ' + code));
+    box.appendChild(el('p', { class: 'rs-finds-head' }, MSG.LABELS.debug_stripped));
+    box.appendChild(el('p', { class: 'rs-preview' }, d.stripped));
+    box.appendChild(el('p', { class: 'rs-finds-head' }, MSG.LABELS.debug_composite));
+    box.appendChild(el('p', { class: 'rs-preview' }, d.composite));
+    els.result.appendChild(box);
+  }
+  els.result.hidden = !els.result.childNodes.length;
+  if (!els.result.hidden) els.result.scrollIntoView({ block: 'nearest' });
+}
+
+function clearResult() {
+  if (!els) return;
+  els.result.replaceChildren();
+  els.result.hidden = true;
 }
 
 // ── Start ──────────────────────────────────────────────────────────────────
@@ -551,13 +753,14 @@ function onConfirm() {
 function start() {
   if (!MSG) { console.warn('[responses] the wordings file did not load; no response box'); return; }
   if (!build()) { console.warn('[responses] no Respond button in the page; no response box'); return; }
+  if (!CHECKS) console.warn('[responses] the checks file did not load; the server will still check');
 
   els.btn.addEventListener('click', () => (state.open ? closeSheet() : openSheet()));
   els.close.addEventListener('click', closeSheet);
   els.send.addEventListener('click', onSend);
   els.confirm.addEventListener('click', onConfirm);
   els.back.addEventListener('click', hideNotice);
-  els.box.addEventListener('input', () => { paintCount(); saveSoon(); });
+  els.box.addEventListener('input', () => { paintCount(); saveSoon(); paintFindsSoon(); });
   els.box.addEventListener('paste', onPaste);
 
   els.bring.addEventListener('pointerdown', readCardSelection);

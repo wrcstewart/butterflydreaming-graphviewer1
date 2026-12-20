@@ -82,9 +82,11 @@ const { buildNodeInfo, isUuid } = require('../response_node_info');
 const MSG = require('../response_messages');
 
 const ID = '884a9847-b15a-4ff9-994d-80a1c303c5d1';
-const settingsWith = (responses) => ({
+const settingsWith = (responses, limits, timing) => ({
   responses: Object.assign({}, ALL_OFF.responses, responses), rewrite: 'off',
-  timing: ALL_OFF.timing });
+  timing: Object.assign({}, ALL_OFF.timing, timing),
+  limits: Object.assign({}, ALL_OFF.limits, limits),
+  strip:  ALL_OFF.strip });
 
 test('curator_only is on unless the file says otherwise', () => {
   assert.strictEqual(ALL_OFF.responses.curator_only, true);
@@ -139,7 +141,8 @@ test('the length limit is 5,000 and the wording says so', () => {
 
 test('node_info carries switches only', () => {
   const info = buildNodeInfo(settingsWith({ box: true }), true, { isText: true, gateway: false }, ID);
-  assert.deepStrictEqual(Object.keys(info).sort(), ['accepts', 'box', 'node', 'pause', 'sending', 'type']);
+  assert.deepStrictEqual(Object.keys(info).sort(), ['accepts', 'box', 'keep_letter', 'node', 'pause', 'per_visit', 'sending', 'type', 'wait']);
+  Object.keys(info).forEach((k) => assert.notStrictEqual(typeof info[k], 'object'));
   assert.strictEqual(info.pause, 0);
 });
 
@@ -192,4 +195,297 @@ test('the notice has the brief\'s four paragraphs and the origin sentence', () =
 test('the notice button states agreement and has no countdown wording', () => {
   assert.ok(/happy with the conditions above/.test(MSG.LABELS.notice_confirm));
   assert.ok(!/second/i.test(MSG.LABELS.notice_wait));
+});
+
+// ── increment 3: the cheap checks ────────────────────────────────────────
+const C = require('../response_checks');
+const { createIntake } = require('../response_intake');
+const ALLOW = new Set(['Hardy', 'Zhuangzi', 'Elsie', 'The', 'Water']);
+const chk = (t, o) => C.check(C.normalise(t), ALLOW, o);
+const kindsOf = (t) => chk(t).finds.map((f) => f.kind);
+
+test('checks: a name is stripped to its first letter and asterisks', () => {
+  const r = chk('I read this with Janet at the hospice and it helped.');
+  assert.deepStrictEqual(kindsOf('I read this with Janet at the hospice and it helped.'), ['name_listed']);
+  assert.strictEqual(r.stripped, 'I read this with J**** at the hospice and it helped.');
+  assert.strictEqual(r.composite, 'I read this with ***Janet*** at the hospice and it helped.');
+  assert.strictEqual(r.refuse, null);
+});
+
+test('checks: asterisks only, when the letter is switched off', () => {
+  const r = chk('I read this with Janet at the hospice and it helped.', { keepFirstLetter: false });
+  assert.strictEqual(r.stripped, 'I read this with ***** at the hospice and it helped.');
+});
+
+test('checks: a name in BD\'s own texts is left in; an unknown capitalised word is not', () => {
+  assert.deepStrictEqual(kindsOf('I think Hardy and Zhuangzi would have agreed about this.'), []);
+  assert.deepStrictEqual(kindsOf('I think Hardy and Keats would have agreed about this.'), ['unknown_capitalised_word']);
+  assert.deepStrictEqual(kindsOf("Surely Elsie's the only one in the house who thinks ahead."), []);
+});
+
+test('checks: two names side by side are one stretch', () => {
+  const r = chk('It reminded me of how Sarah Whitcombe used to read aloud.');
+  assert.strictEqual(r.finds.length, 1);
+  assert.strictEqual(r.stripped, 'It reminded me of how S************** used to read aloud.');
+});
+
+test('checks: a name in lower case, and at the start of a sentence', () => {
+  assert.deepStrictEqual(kindsOf('i showed this to sarah and she cried a little'), ['name_listed']);
+  assert.deepStrictEqual(kindsOf('Something moved. Janet said so too, and meant it.'), ['name_listed']);
+  // An ordinary word that is also a name, starting a sentence, is left alone.
+  assert.deepStrictEqual(kindsOf('Will this ever make sense to me? Grace is a hard thing.'), []);
+});
+
+test('checks: contact details', () => {
+  for (const t of ['ring me on 07700 900123 when you can please',
+                   'write to someone@example.com about this poem',
+                   'someone at example dot com is where to write',
+                   'see https://example.com/x for the whole thing',
+                   'it is all on example.co.uk if you look',
+                   'find it under @some_handle these days okay',
+                   'oh seven seven double oh nine is the start',
+                   'we were at SW1A 1AA when I first read this']) {
+    assert.ok(kindsOf(t).includes('contact_detail'), t);
+  }
+});
+
+test('checks: times and meeting dates, but not ordinary words or years', () => {
+  assert.ok(kindsOf('we could talk about it at 9pm if you like').includes('clock_time'));
+  assert.ok(kindsOf('the reading is on the 12th March I believe').includes('clock_time'));
+  assert.ok(kindsOf('come along on tuesday at seven and bring it').includes('clock_time'));
+  assert.deepStrictEqual(kindsOf('chapter 8 may be the best of them, written 1914-1918'), []);
+  assert.deepStrictEqual(kindsOf('she used to call me in from the garden last Tuesday'), []);
+});
+
+test('checks: saying who or where you are', () => {
+  assert.ok(kindsOf('my name is nobody you would know, truly').includes('identity_phrase'));
+  assert.ok(kindsOf('I live in Leeds and this is how the river looks').includes('identity_phrase'));
+  assert.deepStrictEqual(kindsOf('I live in hope that this poem is right about it'), []);
+});
+
+test('checks: hidden characters go; text that is mostly not words is refused', () => {
+  const r = chk('water does​n\'t argue and I needed that');
+  assert.deepStrictEqual(r.finds.map((f) => f.kind), ['hidden_text']);
+  assert.strictEqual(r.stripped, 'water doesn\'t argue and I needed that');
+  assert.strictEqual(chk('!!!! 1234 ---- //// **** 5555 ???? ####').refuse, 'hidden_text');
+});
+
+test('checks: too little left after stripping is refused', () => {
+  const r = chk('Sarah Whitcombe, Leeds, 07700 900123');
+  assert.strictEqual(r.refuse, 'stripped_too_short');
+});
+
+test('checks: plain responses from the design\'s examples pass untouched', () => {
+  for (const t of ["water doesn't argue. i needed that today",
+                   'this made me think of my mum. she used to call me in from the garden',
+                   "I don't buy it. Water also floods villages."]) {
+    const r = chk(t);
+    assert.deepStrictEqual(r.finds, [], t);
+    assert.strictEqual(r.stripped, C.normalise(t));
+  }
+});
+
+test('checks: the allow-list is built from capitalised words, skipping directive lines', () => {
+  const set = C.capitalisedWords("%%bd_node_url Secret\nThomas Hardy's voice, and WATER.");
+  assert.deepStrictEqual(Array.from(set).sort(), ['Hardy', 'Thomas', 'Water']);
+});
+
+// ── increment 3: the intake ──────────────────────────────────────────────
+const N1 = '884a9847-b15a-4ff9-994d-80a1c303c5d1';
+const N2 = '732fbcf0-1fb7-4ef0-9e06-897243ff3f05';
+const GOOD = 'water does not argue and I needed that today';
+
+function rig(responses, limits, timing) {
+  const state = { t: Date.parse('2026-12-20T10:00:00'), records: [] };
+  const intake = createIntake({
+    settings: settingsWith(Object.assign({ box: true, sending: true, curator_only: false }, responses), limits, timing),
+    allow: () => ALLOW, record: (r) => state.records.push(r), now: () => state.t,
+    minChars: MSG.MIN_CHARS, maxChars: MSG.MAX_CHARS });
+  state.intake = intake;
+  // A connection that opened `node` and has waited `secs`.
+  state.conn = (node, secs) => {
+    const c = {};
+    intake.nodeOpened(c, node || N1, true);
+    state.t += (secs == null ? 61 : secs) * 1000;
+    return c;
+  };
+  state.send = (c, prose, extra) => {
+    state.t += 3000;       // past the flood guard
+    return intake.send(c, Object.assign({ node: N1, prose: prose, settings: [] }, extra && extra.msg),
+                       Object.assign({ curationOk: false, network: '203.0.113.7' }, extra && extra.ctx));
+  };
+  return state;
+}
+
+test('intake: sending off says not open; curator_only needs the code', () => {
+  let r = rig({ sending: false });
+  assert.strictEqual(r.send(r.conn(), GOOD).code, 'not_open');
+  r = rig({ curator_only: true });
+  const c = r.conn();
+  assert.strictEqual(r.send(c, GOOD).code, 'not_open');
+  assert.strictEqual(r.send(c, GOOD, { ctx: { curationOk: true } }).code, 'received');
+});
+
+test('intake: a good response is received, counted, dropped and recorded without words', () => {
+  const r = rig();
+  const out = r.send(r.conn(), GOOD);
+  assert.strictEqual(out.code, 'received');
+  assert.strictEqual(out.left, 2);
+  assert.strictEqual(out.debug, undefined);
+  assert.strictEqual(r.intake.pendingCount(), 0);
+  assert.strictEqual(r.records.length, 1);
+  assert.strictEqual(r.records[0].outcome, 'received-not-processed');
+  assert.strictEqual(r.records[0].date, '2026-12-20');
+  assert.ok(!JSON.stringify(r.records).includes('argue'));
+  assert.ok(!JSON.stringify(r.records).includes('203.0.113'));
+});
+
+test('intake: before the minimum time the send is refused, and not counted', () => {
+  const r = rig();
+  const c = r.conn(N1, 20);
+  const out = r.send(c, GOOD);
+  assert.strictEqual(out.code, 'too_soon');
+  assert.ok(out.wait > 0 && out.wait <= 60);
+  r.t += 60000;
+  assert.strictEqual(r.send(c, GOOD).left, 2);
+});
+
+test('intake: opening the same node again does not restart the clock; another node does', () => {
+  const r = rig();
+  const c = r.conn();
+  r.intake.nodeOpened(c, N1, true);
+  assert.strictEqual(r.send(c, GOOD).code, 'received');
+  r.intake.nodeOpened(c, N2, true);
+  assert.strictEqual(r.send(c, GOOD + ' again', { msg: { node: N2 } }).code, 'too_soon');
+  // And a node that was never opened on this connection.
+  assert.strictEqual(r.send(c, GOOD, { msg: { node: N1 } }).code, 'too_soon');
+});
+
+test('intake: malformed sends, a node that takes no responses, settings', () => {
+  const r = rig();
+  const c = r.conn();
+  assert.strictEqual(r.send(c, 12345).code, 'could_not_send');
+  assert.strictEqual(r.send(c, GOOD, { msg: { settings: 'x' } }).code, 'could_not_send');
+  assert.strictEqual(r.send(c, GOOD, { msg: { node: 'not-a-node' } }).code, 'could_not_send');
+  assert.strictEqual(r.send(c, GOOD, { msg: { settings: [{ name: 'symmetry', value: 12 }] } }).code, 'setting_not_permitted');
+  const c2 = {};
+  r.intake.nodeOpened(c2, N1, false);
+  r.t += 61000;
+  assert.strictEqual(r.send(c2, GOOD).code, 'could_not_send');
+});
+
+test('intake: length', () => {
+  const r = rig();
+  const c = r.conn();
+  assert.strictEqual(r.send(c, 'lol').code, 'too_short');
+  assert.strictEqual(r.send(c, 'word '.repeat(1001)).code, 'too_long');
+  assert.strictEqual(r.records.length, 0);
+});
+
+test('intake: three sends a visit, and the fourth is refused', () => {
+  const r = rig();
+  const c = r.conn();
+  for (let i = 0; i < 3; i++) assert.strictEqual(r.send(c, GOOD + ' number ' + 'abc'[i]).code, 'received');
+  const out = r.send(c, GOOD + ' number d');
+  assert.strictEqual(out.code, 'limit_session');
+  assert.strictEqual(out.left, 0);
+});
+
+test('intake: six a day from one network, however many connections; a new day starts afresh', () => {
+  const r = rig();
+  for (let i = 0; i < 6; i++) assert.strictEqual(r.send(r.conn(), GOOD + ' ' + 'abcdef'[i]).code, 'received');
+  assert.strictEqual(r.send(r.conn(), GOOD + ' g').code, 'limit_network');
+  // Another network is not affected.
+  assert.strictEqual(r.send(r.conn(), GOOD + ' h', { ctx: { network: '198.51.100.9' } }).code, 'received');
+  r.t += 24 * 3600 * 1000;
+  assert.strictEqual(r.send(r.conn(), GOOD + ' i').code, 'received');
+});
+
+test('intake: the whole system per hour', () => {
+  const r = rig({}, { system_per_hour: 2 });
+  assert.strictEqual(r.send(r.conn(), GOOD + ' a', { ctx: { network: 'a' } }).code, 'received');
+  assert.strictEqual(r.send(r.conn(), GOOD + ' b', { ctx: { network: 'b' } }).code, 'received');
+  assert.strictEqual(r.send(r.conn(), GOOD + ' c', { ctx: { network: 'c' } }).code, 'limit_system');
+});
+
+test('intake: stripping happens on the server, and only the curator gets the two versions', () => {
+  const r = rig();
+  const text = 'I read this with Janet at the hospice and it helped.';
+  let out = r.send(r.conn(), text);
+  assert.strictEqual(out.code, 'received');
+  assert.deepStrictEqual(out.finds.map((f) => f.kind), ['name_listed']);
+  assert.strictEqual(out.debug, undefined);
+  assert.ok(!JSON.stringify(out).includes('Janet'));
+  out = r.send(r.conn(), text + ' Truly.', { ctx: { curationOk: true, network: 'x' } });
+  assert.strictEqual(out.debug.stripped, 'I read this with J**** at the hospice and it helped. Truly.');
+  assert.strictEqual(out.debug.composite, 'I read this with ***Janet*** at the hospice and it helped. Truly.');
+  assert.deepStrictEqual(r.records[0].stripped, { name_listed: 1 });
+  assert.ok(!JSON.stringify(r.records).includes('Janet'));
+});
+
+test('intake: too little left after stripping is stopped, recorded, and not counted', () => {
+  const r = rig();
+  const c = r.conn();
+  const out = r.send(c, 'Sarah Whitcombe, Leeds, 07700 900123');
+  assert.strictEqual(out.code, 'stripped_too_short');
+  assert.strictEqual(r.records[0].outcome, 'stopped-before-queue');
+  assert.strictEqual(r.records[0].reason, 'stripped_too_short');
+  assert.strictEqual(r.send(c, GOOD).left, 2);
+});
+
+test('intake: while responses wait, duplicates and a full node are refused, and a sender\'s new one replaces their old', () => {
+  const r = rig({}, { pending_per_node: 2, per_session: 10 }, { queue_hold_seconds: 600 });
+  const a = r.conn(), b = r.conn(), c = r.conn();
+  assert.strictEqual(r.send(a, GOOD, { ctx: { network: 'a' } }).code, 'received');
+  assert.strictEqual(r.send(b, GOOD.toUpperCase() + '!', { ctx: { network: 'b' } }).code, 'duplicate');
+  assert.strictEqual(r.send(b, GOOD + ' as well', { ctx: { network: 'b' } }).code, 'received');
+  assert.strictEqual(r.intake.pendingCount(N1), 2);
+  assert.strictEqual(r.send(c, GOOD + ' third', { ctx: { network: 'c' } }).code, 'limit_node');
+  // The first sender sends again: it replaces theirs, so the node is not fuller.
+  assert.strictEqual(r.send(a, GOOD + ' revised', { ctx: { network: 'a' } }).code, 'received');
+  assert.strictEqual(r.intake.pendingCount(N1), 2);
+  assert.ok(r.records.some((x) => x.outcome === 'replaced'));
+});
+
+test('intake: a curator who is exempt skips the time and the counts', () => {
+  const r = rig({}, { curator_exempt: true });
+  const c = r.conn(N1, 0);
+  for (let i = 0; i < 8; i++) {
+    assert.strictEqual(r.send(c, GOOD + ' ' + i, { ctx: { curationOk: true } }).code, 'received');
+  }
+  // A reader on the same settings is not exempt.
+  assert.strictEqual(r.send(r.conn(N1, 0), GOOD).code, 'too_soon');
+});
+
+test('intake: two sends within two seconds on one connection', () => {
+  const r = rig();
+  const c = r.conn();
+  assert.strictEqual(r.send(c, GOOD).code, 'received');
+  r.t -= 2500;
+  assert.strictEqual(r.send(c, GOOD + ' more').code, 'could_not_send');
+});
+
+test('settings: limits and strip are read and range-checked', () => {
+  assert.strictEqual(ALL_OFF.limits.per_session, 3);
+  assert.strictEqual(ALL_OFF.strip.keep_first_letter, true);
+  withFile('module.exports = { limits: { per_session: 5, curator_exempt: true }, strip: { keep_first_letter: false } };', (f) => {
+    const s = loadResponseSettings(f).settings;
+    assert.strictEqual(s.limits.per_session, 5);
+    assert.strictEqual(s.limits.curator_exempt, true);
+    assert.strictEqual(s.limits.per_network_per_day, 6);
+    assert.strictEqual(s.strip.keep_first_letter, false);
+  });
+  withFile('module.exports = { responses: { box: true }, limits: { per_session: 0 } };', (f) => {
+    const r = loadResponseSettings(f);
+    assert.strictEqual(r.source, 'failed');
+    assert.strictEqual(r.settings.responses.box, false);
+  });
+});
+
+test('every code the intake can return has a wording', () => {
+  for (const code of ['received', 'too_soon', 'too_short', 'too_long', 'stripped_too_short', 'hidden_text',
+                      'limit_session', 'limit_network', 'limit_system', 'limit_node', 'duplicate', 'not_open']) {
+    assert.ok(Object.prototype.hasOwnProperty.call(MSG.MESSAGES, code), code);
+  }
+  for (const k of C.KINDS) assert.ok(MSG.FINDS[k], k);
 });

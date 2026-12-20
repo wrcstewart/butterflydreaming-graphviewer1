@@ -264,6 +264,18 @@ Z: &lt;ZZZ&gt;-</textarea>
 <script src="/lib/lindenmayer-1.5.4.js"></script>
 
 <script>
+// 2026-12-20 — /api/bench-log needs the curation code now (it used to let
+// anyone write into the server log). Asked for once per tab, kept for the tab.
+function benchCode() {
+  let c = '';
+  try { c = sessionStorage.getItem('bd_bench_code') || ''; } catch (_) {}
+  if (!c) {
+    c = (window.prompt('Curation code, to send results to the server log (leave empty to keep them on screen only)') || '').trim();
+    try { if (c) sessionStorage.setItem('bd_bench_code', c); } catch (_) {}
+  }
+  return c;
+}
+
 'use strict';
 const $ = id => document.getElementById(id);
 
@@ -969,7 +981,7 @@ function probeAt(ev) {
   panel.style.display = 'block';
   $('hint3d').textContent = 'probe ' + clickNo + ' — cell (' + cx + ',' + cy + ') — posting…';
   fetch('/api/bench-log', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-bd-curation-code': benchCode() },
     body: JSON.stringify({ tag: 'terrain3d probe', log: text })
   }).then(r => {
     $('hint3d').textContent = r.ok

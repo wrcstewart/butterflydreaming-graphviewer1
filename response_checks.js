@@ -1,0 +1,388 @@
+// STAGE 1: THE CHEAP CHECKS, in one file for the page and the server.
+//
+// 2026-12-20, increment 3. Loaded by the page (a classic script) and by the
+// server (require), so the two cannot drift apart. The page runs it as a
+// reader types, to show what will be taken out. The server runs it again on
+// what arrives and its result is the one that counts.
+//
+// NO AI HERE, and nothing is looked up anywhere: patterns and short lists
+// only. What these miss (an unusual name typed without a capital, "my sister
+// who runs the bakery by the station") is the business of the later stages.
+//
+// STRIP, DO NOT STOP (the author, 2026-12-19 and 2026-12-20). Whatever is
+// found is taken out and the rest goes on. A stripped stretch keeps its first
+// letter and the rest becomes one asterisk per character: "Janet" becomes
+// "J****". Two things still stop a response here: too little left after the
+// stripping, and text that is mostly not words.
+//
+//   check(text, allow, opts) returns
+//     { refuse, finds, stripped, composite, left }
+//   text    the response. Pass it through normalise() first; positions in
+//           `finds` are positions in that normalised text.
+//   allow   the words BD's own texts contain, as something with .has(word),
+//           or null for none. A capitalised word in it is never stripped, so
+//           a reader can write about Hardy, Orpheus or Zhuangzi.
+//   opts    { keepFirstLetter: true|false }  default true.
+//   refuse  null, or a message code: 'hidden_text' or 'stripped_too_short'.
+//   finds   [{ start, end, kind }], in order, not overlapping. `kind` is one
+//           of KINDS below.
+//   stripped   the text with each find masked. THIS is what goes on.
+//   composite  the whole text with *** before and after each find. For the
+//              curator's debugging view only; it holds everything typed.
+//   left    how many characters of the reader's own remain after stripping.
+//
+// This file never writes to the console: the page's console is forwarded to
+// the server's log, and a response's words must never reach a log.
+(function (root) {
+  'use strict';
+
+  const VERSION = '2026-12-20a';
+
+  const KINDS = ['contact_detail', 'clock_time', 'name_listed', 'place_or_organisation',
+                 'identity_phrase', 'unknown_capitalised_word', 'hidden_text', 'word_list'];
+
+  // ── Lists ────────────────────────────────────────────────────────────────
+  // Typed out for BD, not copied from anywhere, so there is no licence to
+  // carry. All lower case. Each can grow; none is complete, and none needs to
+  // be, because a capitalised word BD does not know is stripped whatever it is.
+
+  // Given names that are NOT also ordinary words. These are stripped even in
+  // lower case and even at the start of a sentence. Names that are ordinary
+  // words too (Rose, Grace, Will, Mark, May) are left out on purpose: they
+  // are caught only when capitalised in mid-sentence, by the rule below.
+  const NAMES = words(
+    'aaron abdul abigail adam adrian agnes ahmed aidan aisha alan albert alec alex alexander ' +
+    'alexandra alfie alfred ali alice alicia alison alistair amanda amelia amy andrea andrew ' +
+    'andy angela angus anita ann anna anne annette annie anthony antonio archie arthur ashley ' +
+    'audrey barbara barry beatrice becky belinda benjamin bernard beth bethany betty beverley ' +
+    'bradley brenda brian bridget bruce bryan callum cameron carl carla carlos caroline ' +
+    'carolyn catherine cathy cecilia charlie charlotte cheryl chloe chris christina christine ' +
+    'christopher claire clara clare colin connor craig cynthia daniel danielle danny darren ' +
+    'dave david deborah debbie declan denise dennis derek diana diane dominic donald donna ' +
+    'doreen doris dorothy douglas duncan dylan eddie edith edward edwin eileen elaine eleanor ' +
+    'elena elizabeth ella ellen ellie elsie emily emma eric erin esther ethan eugene evelyn ' +
+    'fatima felicity fiona florence frances francis frankie fred freddie freya gareth gary ' +
+    'gavin gemma geoff geoffrey george georgia georgina gerald geraldine gillian gina gladys ' +
+    'glenn gloria gordon graham greg gregory gwen hannah harold harriet harry harvey hayley ' +
+    'helen henry hilary howard hugh hugo ian imogen irene isaac isabel isabella isla ivan ' +
+    'jacob jacqueline jake james jamie jane janet janice jason jasmine jean jeff ' +
+    'jeffrey jemma jenna jennifer jenny jeremy jessica jessie jill jim jimmy joan joanna ' +
+    'joanne joe joel joey johnny jon jonathan jordan joseph josephine joshua joyce judith ' +
+    'judy julia julian julie justin karen karl kate katherine kathleen kathryn kathy katie ' +
+    'keith kelly kenneth kerry kevin kieran kim kimberley kirsty kyle laura lauren ' +
+    'lawrence leah leanne leon leonard lesley leslie lewis liam lilian linda lindsay lisa ' +
+    'liz lloyd lorna lorraine louis louise lucas lucy luke lydia lynn madeleine maggie ' +
+    'malcolm mandy marcus margaret maria marian marie marilyn marion marjorie martin martha ' +
+    'mary mathew matthew maureen maurice megan melanie melissa mia michael michelle ' +
+    'mohammed mohammad muhammad molly monica morgan muriel nadia naomi natalie natasha ' +
+    'nathan neil nicholas nicola nicole nigel noah nora norma norman oliver olivia ' +
+    'oscar owen pamela patricia patrick paul paula pauline percy pete peter phil philip ' +
+    'phillip phoebe phyllis priya rachel ralph raymond rebecca reginald rhys richard ricky ' +
+    'rita robert roberta roger ronald ronnie rory rosemary rosie ross roy rupert russell ' +
+    'ruth ryan samantha samuel sandra sara sarah scott sean sebastian shane shannon ' +
+    'sharon shaun sheila shirley simon sophia sophie stacey stanley stella stephanie ' +
+    'stephen steve steven stuart susan susie suzanne sylvia tanya tara teresa terence ' +
+    'terry tessa theresa thomas tim timothy tina toby tommy tracey tracy trevor tricia ' +
+    'valerie vanessa vera veronica vicky victoria vincent vivian wayne wendy wilfred ' +
+    'william yasmin yvonne zachary zara zoe');
+
+  // Places that are NOT also ordinary words (so not Bath, Reading, Hull,
+  // Turkey, China). Stripped in any case.
+  const PLACES = words(
+    'aberdeen belfast birmingham blackpool bolton bournemouth bradford brighton bristol ' +
+    'cambridge canterbury cardiff carlisle chelmsford cheltenham colchester coventry ' +
+    'croydon doncaster dundee durham edinburgh exeter glasgow gloucester grimsby halifax ' +
+    'huddersfield inverness ipswich lancaster leeds leicester liverpool london luton ' +
+    'manchester middlesbrough newcastle northampton norwich nottingham oldham oxford ' +
+    'peterborough plymouth portsmouth preston rotherham salford sheffield shrewsbury ' +
+    'southampton stockport sunderland swansea swindon wakefield warrington wigan ' +
+    'wolverhampton worcester york yorkshire lancashire cornwall devon dorset essex kent ' +
+    'norfolk suffolk surrey sussex somerset cumbria northumberland lincolnshire cheshire ' +
+    'derbyshire hampshire wiltshire england scotland wales ireland britain dublin paris ' +
+    'berlin madrid rome amsterdam brussels vienna lisbon athens moscow istanbul delhi ' +
+    'mumbai kolkata beijing shanghai tokyo sydney melbourne toronto vancouver chicago ' +
+    'boston houston seattle california texas florida france germany spain italy portugal ' +
+    'poland russia ukraine india pakistan bangladesh japan australia canada america ' +
+    'mexico brazil argentina nigeria kenya egypt israel palestine iran iraq syria ' +
+    'afghanistan');
+
+  // Capitalised words that say what kind of place follows or precedes.
+  const ORG_WORDS = words(
+    'school college university academy hospital church chapel mosque temple surgery ' +
+    'clinic ltd limited plc road street avenue lane close crescent drive fc primary ' +
+    'secondary nursery library station');
+
+  // Words that are ordinarily written with a capital and identify nobody.
+  const ORDINARY_CAPS = words(
+    "i i'm i've i'd i'll monday tuesday wednesday thursday friday saturday sunday " +
+    'january february march april may june july august september october november ' +
+    'december christmas easter god lord english british scottish welsh irish french ' +
+    'german spanish italian greek latin roman chinese japanese indian american european ' +
+    'african asian russian christian buddhist hindu muslim jewish taoist daoist zen tao ' +
+    'dao bible ok tv ai bd butterflydreaming');
+
+  // Words that can't be sent. Kept turned by thirteen letters so that this
+  // file can be read without meeting them; unturned once, here.
+  const BAD_STEMS = rot13('shpx fuvg phag jnax avtt snttb').split(' ');
+  const BAD_WORDS = rot13('ovgpu onfgneq gjng nefrubyr nffubyr fyhg juber ergneq fcnfgvp cnxv').split(' ');
+
+  function words(s) { const o = Object.create(null); s.split(/\s+/).forEach((w) => { if (w) o[w] = true; }); return o; }
+  function rot13(s) {
+    return s.replace(/[a-z]/g, (c) => String.fromCharCode((c.charCodeAt(0) - 97 + 13) % 26 + 97));
+  }
+
+  // ── Patterns ─────────────────────────────────────────────────────────────
+
+  const NUMBER_WORD = '(?:oh|zero|one|two|three|four|five|six|seven|eight|nine|double|triple)';
+  const DAY = '(?:mon|tues|wednes|thurs|fri|satur|sun)day';
+  const MONTH = '(?:january|february|march|april|may|june|july|august|september|october|november|december|' +
+                'jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec)';
+  const HOUR_WORD = '(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight|\\d{1,2})';
+  const CLOCK = '(?:\\d{1,2}(?:[:.]\\d{2})?\\s?(?:am|pm|a\\.m\\.|p\\.m\\.)|\\d{1,2}:\\d{2}|' +
+                HOUR_WORD + '\\s+o\'?clock|(?:half|quarter)\\s+(?:past|to)\\s+' + HOUR_WORD + ')';
+
+  // "8 may be the best" is not the eighth of May. A month that is also an
+  // ordinary word counts only with a capital or with "8th".
+  function realMonth(m) { return !/\b(?:may|march|mar)\b/.test(m) || /\d(?:st|nd|rd|th)/i.test(m); }
+
+  // Each: [kind, regular expression, which group, an extra test]. All are
+  // global and case-blind.
+  const PATTERNS = [
+    // Web links, bare addresses, email addresses (and spelled-out ones).
+    ['contact_detail', /\b(?:https?:\/\/|www\.)[^\s<>"']+/gi],
+    ['contact_detail', /\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/gi],
+    ['contact_detail', /\b[a-z0-9._-]+\s+(?:at|\(at\)|\[at\])\s+[a-z0-9-]+\s+(?:dot|\(dot\)|\[dot\])\s+(?:com|co|org|net|uk|io|me)(?:\s+(?:dot)\s+uk)?\b/gi],
+    ['contact_detail', /\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|co\.uk|org\.uk|org|net|io|app|info|biz|uk|xyz|dev)\b(?:\/[^\s]*)?/gi],
+    // Handles.
+    ['contact_detail', /(?:^|[^a-z0-9._%+-])(@[a-z0-9_.]{2,})/gi, 1],
+    ['contact_detail', /\b(?:insta|instagram|ig|snap|snapchat|tiktok|twitter|telegram|discord|whatsapp|kik|skype)\s*[:=-]\s*@?[a-z0-9_.]{2,}/gi],
+    // Telephone numbers: seven or more digits, however they are spaced; and
+    // any run of five or more digits; and digits spelled out.
+    ['contact_detail', /\+?\(?\d[\d \t().-]{5,}\d/g, 0,
+      (m) => m.replace(/\D/g, '').length >= 7 && !/^\d{4}\s*-\s*\d{4}$/.test(m)],   // not a span of years
+    ['contact_detail', /\d{5,}/g],
+    ['contact_detail', new RegExp('\\b' + NUMBER_WORD + '(?:[\\s,-]+' + NUMBER_WORD + '){4,}\\b', 'gi')],
+    // UK postcodes; a house number with a street word.
+    ['contact_detail', /\b[a-z]{1,2}\d[a-z\d]?\s*\d[a-z]{2}\b/gi],
+    ['place_or_organisation', /\b\d{1,4}[a-z]?\s+(?:[a-z'-]+\s+){1,3}(?:road|street|avenue|lane|close|crescent|drive|terrace|gardens|way|rd|st|ave)\b/gi],
+    // Clock times and meeting dates.
+    ['clock_time', new RegExp('\\b(?:at\\s+)?' + CLOCK + '(?!\\w)', 'gi')],
+    ['clock_time', new RegExp('\\b(?:on\\s+)?' + DAY + '\\s+(?:at|around|about)\\s+' + HOUR_WORD + '\\b', 'gi')],
+    ['clock_time', new RegExp('\\b(?:tomorrow|tonight|today)\\s+(?:at|around|about)\\s+' + HOUR_WORD + '\\b', 'gi')],
+    ['clock_time', new RegExp('\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?' + MONTH + '\\b(?:\\s+\\d{4})?', 'gi'), 0, realMonth],
+    ['clock_time', new RegExp('\\b' + MONTH + '\\s+\\d{1,2}(?:st|nd|rd|th)?\\b(?:,?\\s+\\d{4})?', 'gi'), 0, realMonth],
+    ['clock_time', /\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g],
+    // Saying who or where you are. The phrase goes, and up to three words
+    // after it, stopping at the end of a clause.
+    ['identity_phrase', /\b(?:my name is|my name's|i'm called|i am called|my address(?: is)?|my (?:phone |mobile )?number(?: is)?|my email(?: address)?(?: is)?|dm me|message me on|text me on|add me on|find me on|follow me on)(?:[ \t]+[^\s.,;:!?]+){0,3}/gi],
+    // Hidden text and tricks.
+    ['hidden_text', /[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]+/g],
+    ['hidden_text', /(.)\1{9,}/g],
+    ['hidden_text', /[^\s]{41,}/g],
+    // A word that mixes the Latin alphabet with look-alike letters from another.
+    ['hidden_text', /[a-z]*(?:[a-z][\u0370-\u03FF\u0400-\u04FF]|[\u0370-\u03FF\u0400-\u04FF][a-z])[a-z\u0370-\u03FF\u0400-\u04FF]*/gi],
+    // Words that can't be sent.
+    ['word_list', new RegExp('\\b(?:' + BAD_STEMS.join('|') + ')[a-z]*', 'gi')],
+    ['word_list', new RegExp('\\b(?:' + BAD_WORDS.join('|') + ')(?:s|es)?\\b', 'gi')],
+  ];
+
+  // "I live in Leeds", "I work at Tesco", "I'm from Preston": the phrase is
+  // only identifying when a name or a number follows it ("I live in hope" is
+  // not), so it is matched here and decided in code.
+  const WHERE_PHRASE = /\b(?:i live (?:in|at|on|near)|i work (?:at|for|in)|i teach at|i study at|i'm from|i am from|i come from)[ \t]+((?:the |a |an )?)([^\s.,;:!?]+)/gi;
+
+  const WORD = /[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F'\u2019-]*/g;
+
+  // ── Helpers ──────────────────────────────────────────────────────────────
+
+  // The same text on the page and on the server: one form of each accented
+  // letter, one kind of line ending, no space at either end.
+  function normalise(text) {
+    let s = String(text == null ? '' : text);
+    if (s.normalize) s = s.normalize('NFC');
+    return s.replace(/\r\n?/g, '\n').trim();
+  }
+
+  function isUpper(ch) { return ch !== ch.toLowerCase() && ch === ch.toUpperCase(); }
+  function allCaps(w) { return w.length > 1 && w === w.toUpperCase() && w !== w.toLowerCase(); }
+
+  // The word without a possessive ending, lower case, plain apostrophe.
+  function bare(w) {
+    return w.replace(/\u2019/g, "'").replace(/'s$/i, '').replace(/'$/, '').toLowerCase();
+  }
+  function title(w) { return w.charAt(0).toUpperCase() + w.slice(1); }
+
+  function allowed(allow, w) {
+    if (!allow) return false;
+    const plain = w.replace(/\u2019/g, "'");
+    const noS = plain.replace(/'s$/i, '').replace(/'$/, '');
+    const low = noS.toLowerCase();
+    return allow.has(plain) || allow.has(noS) || allow.has(title(low));
+  }
+
+  // Is the word starting at `at` the first word of a sentence or a line?
+  function startsSentence(text, at) {
+    let i = at - 1;
+    // The first word inside quotation marks or brackets counts as a start.
+    if (i >= 0 && /["\u2018\u201C(\[]/.test(text[i])) return true;
+    while (i >= 0 && /['*_-]/.test(text[i])) i--;
+    let sawNewline = false;
+    while (i >= 0 && /\s/.test(text[i])) { if (text[i] === '\n') sawNewline = true; i--; }
+    if (i < 0 || sawNewline) return true;
+    return /[.!?:;\u2026]/.test(text[i]) || /["'\u2019\u201D)]/.test(text[i]) && i > 0 && /[.!?]/.test(text[i - 1]);
+  }
+
+  // ── The check ────────────────────────────────────────────────────────────
+
+  function findAll(text, allow) {
+    const finds = [];
+    const add = (start, end, kind) => { if (end > start) finds.push({ start, end, kind }); };
+
+    PATTERNS.forEach((p) => {
+      const kind = p[0], re = p[1], group = p[2] || 0, ok = p[3];
+      re.lastIndex = 0;
+      let m;
+      while ((m = re.exec(text)) !== null) {
+        if (m[0] === '') { re.lastIndex++; continue; }
+        const str = m[group];
+        if (ok && !ok(str)) continue;
+        const start = m.index + m[0].indexOf(str);
+        add(start, start + str.length, kind);
+      }
+    });
+
+    // The words, one at a time.
+    const list = [];
+    WORD.lastIndex = 0;
+    let m;
+    while ((m = WORD.exec(text)) !== null) list.push({ w: m[0], at: m.index });
+
+    list.forEach((t, i) => {
+      const w = t.w, low = bare(w);
+      if (!low) return;
+      const cap = isUpper(w.charAt(0));
+      const sureName = NAMES[low] === true, surePlace = PLACES[low] === true;
+      if (allowed(allow, w)) return;
+
+      if (!cap) {                                   // lower case: only the sure lists
+        if (sureName) add(t.at, t.at + w.length, 'name_listed');
+        else if (surePlace) add(t.at, t.at + w.length, 'place_or_organisation');
+        return;
+      }
+      if (ORDINARY_CAPS[low]) return;
+
+      // SHOUTING ("THIS IS WONDERFUL") is not a run of names: a word in
+      // capitals beside another is judged by the sure lists only.
+      const prev = list[i - 1], next = list[i + 1];
+      const shouted = allCaps(w) && ((prev && allCaps(prev.w)) || (next && allCaps(next.w)));
+      const first = startsSentence(text, t.at);
+      if (shouted || first) {
+        if (sureName) add(t.at, t.at + w.length, 'name_listed');
+        else if (surePlace) add(t.at, t.at + w.length, 'place_or_organisation');
+        return;
+      }
+      // A capital in mid-sentence, on a word BD's texts do not contain.
+      const kind = sureName ? 'name_listed'
+        : (surePlace || ORG_WORDS[low]) ? 'place_or_organisation'
+        : 'unknown_capitalised_word';
+      add(t.at, t.at + w.length, kind);
+    });
+
+    // "I live in ‹somewhere›".
+    WHERE_PHRASE.lastIndex = 0;
+    while ((m = WHERE_PHRASE.exec(text)) !== null) {
+      const head = m[2], low = bare(head);
+      const names = /^\d/.test(head) || NAMES[low] || PLACES[low] ||
+                    (isUpper(head.charAt(0)) && !ORDINARY_CAPS[low] && !allowed(allow, head));
+      if (names) add(m.index, m.index + m[0].length, 'identity_phrase');
+    }
+
+    return merge(text, finds);
+  }
+
+  // Put the finds in order and join any that overlap or touch. Two NAMES
+  // parted only by a single space are joined too ("Sarah Whitcombe" is one
+  // stretch, not two); other kinds are not, or a sentence with several finds
+  // in it would be swallowed whole.
+  function merge(text, finds) {
+    finds.sort((a, b) => a.start - b.start || b.end - a.end);
+    const out = [];
+    finds.forEach((f) => {
+      const last = out[out.length - 1];
+      const namey = (k) => k === 'name_listed' || k === 'unknown_capitalised_word' || k === 'place_or_organisation';
+      if (last && (f.start <= last.end ||
+          (f.start === last.end + 1 && text[last.end] === ' ' && namey(f.kind) && namey(last.kind)))) {
+        if (f.end > last.end) last.end = f.end;
+      } else {
+        out.push({ start: f.start, end: f.end, kind: f.kind });
+      }
+    });
+    return out;
+  }
+
+  // One stripped stretch as it is shown and sent on.
+  function mask(str, kind, keepFirstLetter) {
+    if (kind === 'hidden_text' && !/[A-Za-z0-9]/.test(str)) return '';   // invisible: simply gone
+    const stars = (n) => new Array(n + 1).join('*');
+    if (!keepFirstLetter || kind === 'hidden_text' || str.length < 2) return stars(Math.max(1, str.length));
+    return str.charAt(0) + stars(str.length - 1);
+  }
+
+  function check(text, allow, opts) {
+    const keep = !(opts && opts.keepFirstLetter === false);
+    const min = (opts && Number.isInteger(opts.minChars)) ? opts.minChars : 20;
+    const finds = findAll(text, allow || null);
+
+    let stripped = '', composite = '', rest = '', at = 0;
+    finds.forEach((f) => {
+      const before = text.slice(at, f.start), hit = text.slice(f.start, f.end);
+      stripped  += before + mask(hit, f.kind, keep);
+      composite += before + '***' + hit + '***';
+      rest      += before + ' ';
+      at = f.end;
+    });
+    stripped  += text.slice(at);
+    composite += text.slice(at);
+    rest      += text.slice(at);
+    const left = rest.replace(/\s+/g, ' ').trim().length;
+
+    // MOSTLY NOT WORDS: of what is left once the finds are out, fewer than
+    // six in ten of the characters that are not spaces are letters. Nothing
+    // can be read in it, so nothing is sent.
+    const solid = rest.replace(/\s/g, '');
+    const letters = (solid.match(/[A-Za-z\u00C0-\u024F]/g) || []).length;
+    let refuse = null;
+    if (solid.length >= min && letters / solid.length < 0.6) refuse = 'hidden_text';
+    else if (finds.length && left < min) refuse = 'stripped_too_short';
+
+    return { refuse, finds, stripped, composite, left };
+  }
+
+  // How many finds of each kind: { name_listed: 2, … }. Numbers only; this is
+  // what a decision record keeps.
+  function countKinds(finds) {
+    const o = {};
+    finds.forEach((f) => { o[f.kind] = (o[f.kind] || 0) + 1; });
+    return o;
+  }
+
+  // The capitalised words of a piece of BD's own text, for the allow-list.
+  // Lines that are directives (%%bd_…) are not prose and are skipped.
+  function capitalisedWords(text, into) {
+    const set = into || new Set();
+    String(text || '').split('\n').forEach((line) => {
+      if (/^\s*%%/.test(line)) return;
+      WORD.lastIndex = 0;
+      let m;
+      while ((m = WORD.exec(line)) !== null) {
+        const w = m[0].replace(/\u2019/g, "'").replace(/'s$/i, '').replace(/'$/, '');
+        if (w && isUpper(w.charAt(0))) set.add(allCaps(w) ? title(w.toLowerCase()) : w);
+      }
+    });
+    return set;
+  }
+
+  const api = { VERSION, KINDS, normalise, check, countKinds, capitalisedWords };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.BD_RESPONSE_CHECKS = api;
+})(typeof window !== 'undefined' ? window : this);

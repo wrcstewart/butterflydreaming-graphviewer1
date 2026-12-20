@@ -168,11 +168,22 @@ document.getElementById('clear').addEventListener('click', clear);
 
 // Ship the numbers back. Reading them off a phone screen and retyping them is
 // exactly the sort of transcription that quietly corrupts a measurement.
+// 2026-12-20 — /api/bench-log needs the curation code now (it used to let
+// anyone write into the server log). Asked for once per tab, kept for the tab.
+function benchCode() {
+  let c = '';
+  try { c = sessionStorage.getItem('bd_bench_code') || ''; } catch (_) {}
+  if (!c) {
+    c = (window.prompt('Curation code, to send results to the server log (leave empty to keep them on screen only)') || '').trim();
+    try { if (c) sessionStorage.setItem('bd_bench_code', c); } catch (_) {}
+  }
+  return c;
+}
 async function sendLog(tag) {
   try {
     await fetch('/api/bench-log', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-bd-curation-code': benchCode() },
       body: JSON.stringify({ tag, log: outEl.textContent }),
     });
     log('  (log sent to server)');
@@ -246,9 +257,17 @@ document.getElementById('send').addEventListener('click', () => sendLog('manual'
 // regardless, so each stage leaves a mark and the LAST mark names where it died.
 function beacon(stage, extra) {
   try {
-    const body = new Blob([JSON.stringify({ tag: 'stage:' + stage, log: (extra || '') + '\n' + outEl.textContent.slice(-1200) })],
-                          { type: 'application/json' });
-    navigator.sendBeacon('/api/bench-log', body);
+    // keepalive, like a beacon, is delivered even if the tab dies; unlike a
+    // beacon it can carry the curation code. Only if the code is already
+    // known: a stage mark must never stop to ask for it.
+    let code = '';
+    try { code = sessionStorage.getItem('bd_bench_code') || ''; } catch (_) {}
+    if (!code) return;
+    fetch('/api/bench-log', {
+      method: 'POST', keepalive: true,
+      headers: { 'Content-Type': 'application/json', 'x-bd-curation-code': code },
+      body: JSON.stringify({ tag: 'stage:' + stage, log: (extra || '') + '\n' + outEl.textContent.slice(-1200) }),
+    }).catch(() => {});
   } catch (_) {}
 }
 

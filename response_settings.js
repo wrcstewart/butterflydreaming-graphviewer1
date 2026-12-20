@@ -52,11 +52,40 @@ const ALL_OFF = Object.freeze({
     // notice, so reaching it is the pause. The mechanism is kept in case a
     // solicitor asks for a timed one.
     notice_pause_seconds: 0,
+    // INCREMENT 3 ONLY: how long an accepted response waits before it is
+    // dropped. Nothing reads the queue yet, so at 0 it is dropped at once.
+    // Raise it to try by hand the limits on what is waiting (five per text,
+    // no duplicates). 0 to 600.
+    queue_hold_seconds: 0,
+  }),
+  // THE LIMITS ON SENDING (design A4). Numbers, not switches, so "all off"
+  // leaves them at the brief's values. The length limits are not here: they
+  // are in response_messages.js, beside the words that state them.
+  limits: Object.freeze({
+    min_seconds_on_node:  60,    // a text must be open this long before a Send is taken
+    per_session:          3,     // sends per visit (per connection, on the server)
+    per_network_per_day:  6,     // sends from one network address in a day
+    system_per_hour:      60,    // sends from everyone, in an hour
+    system_per_day:       500,   // and in a day
+    pending_per_node:     5,     // responses waiting on one text
+    // true: a send with the curation code skips the minimum time and the
+    // three counting limits above, so the author can try the stripping over
+    // and over. false: the author is limited like any reader.
+    curator_exempt:       false,
+  }),
+  // HOW A STRIPPED STRETCH LOOKS (the author, 2026-12-20). true: its first
+  // letter is kept and the rest is asterisks, "J****". false: asterisks only.
+  strip: Object.freeze({
+    keep_first_letter: true,
   }),
 });
 
-// The allowed range of each time, [least, most].
-const TIMING_RANGE = { notice_pause_seconds: [0, 120] };
+// The allowed range of each number, [least, most].
+const TIMING_RANGE = { notice_pause_seconds: [0, 120], queue_hold_seconds: [0, 600] };
+const LIMITS_RANGE = {
+  min_seconds_on_node: [0, 3600], per_session: [1, 100], per_network_per_day: [1, 1000],
+  system_per_hour: [1, 100000], system_per_day: [1, 1000000], pending_per_node: [1, 1000],
+};
 
 function privateFilePath() {
   return process.env.BD_RESPONSE_CONFIG ||
@@ -135,6 +164,45 @@ function loadResponseSettings(filePath) {
     }
   }
 
+  // The limits: whole numbers in range, and one true-or-false.
+  const limits = Object.assign({}, ALL_OFF.limits);
+  if ('limits' in raw) {
+    if (!raw.limits || typeof raw.limits !== 'object') {
+      bad = true; problems.push('limits must be a group of numbers');
+    } else {
+      Object.keys(raw.limits).forEach((k) => {
+        if (!(k in ALL_OFF.limits)) { problems.push('unknown name ignored: limits.' + k); return; }
+        const v = raw.limits[k];
+        if (k === 'curator_exempt') {
+          if (typeof v !== 'boolean') { bad = true; problems.push('limits.' + k + ' must be true or false'); return; }
+          limits[k] = v; return;
+        }
+        const range = LIMITS_RANGE[k];
+        if (!Number.isInteger(v) || v < range[0] || v > range[1]) {
+          bad = true;
+          problems.push('limits.' + k + ' must be a whole number from ' + range[0] + ' to ' + range[1]);
+          return;
+        }
+        limits[k] = v;
+      });
+    }
+  }
+
+  const strip = Object.assign({}, ALL_OFF.strip);
+  if ('strip' in raw) {
+    if (!raw.strip || typeof raw.strip !== 'object') {
+      bad = true; problems.push('strip must be a group of switches');
+    } else {
+      Object.keys(raw.strip).forEach((k) => {
+        if (!(k in ALL_OFF.strip)) { problems.push('unknown name ignored: strip.' + k); return; }
+        if (typeof raw.strip[k] !== 'boolean') {
+          bad = true; problems.push('strip.' + k + ' must be true or false'); return;
+        }
+        strip[k] = raw.strip[k];
+      });
+    }
+  }
+
   // A SWITCH THAT NEEDS ANOTHER. Publishing with nothing to rewrite, or with
   // sending off, cannot mean anything, so it is treated as a mistake in the
   // file and not quietly accepted.
@@ -148,7 +216,9 @@ function loadResponseSettings(filePath) {
   if (bad) return { settings: ALL_OFF, source: 'failed', problems };
   return {
     settings: Object.freeze({ responses: Object.freeze(responses), rewrite,
-                              timing: Object.freeze(timing) }),
+                              timing: Object.freeze(timing),
+                              limits: Object.freeze(limits),
+                              strip:  Object.freeze(strip) }),
     source: 'file',
     problems,
   };
@@ -162,6 +232,8 @@ function describeResponseSettings(loaded) {
          ' suggestions=' + r.suggestions + ' curator_only=' + r.curator_only +
          ' rewrite=' + s.rewrite +
          ' pause=' + s.timing.notice_pause_seconds + 's' +
+         ' min_on_node=' + s.limits.min_seconds_on_node + 's' +
+         ' curator_exempt=' + s.limits.curator_exempt +
          ' (from ' + loaded.source + ')' +
          (loaded.problems.length ? ' PROBLEMS: ' + loaded.problems.join('; ') : '');
 }

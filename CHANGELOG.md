@@ -6,6 +6,43 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-20 — sending a response: the server's intake (increment 3)
+
+Curator only. Nothing is published and nothing leaves this machine: an
+accepted response is counted, recorded without its words, and dropped.
+
+- **Send now sends.** Agreeing to the notice sends the node, the words and an
+  empty list of settings. The server answers with a message code; the page
+  looks the wording up in `response_messages.js`.
+- **The cheap checks** (`response_checks.js`, one file run by the page and the
+  server): contact details, times and meeting dates, names, places and
+  organisations, "my name is…" phrases, capitalised words BD's own texts do
+  not contain, hidden characters, and a word list. **What is found is taken
+  out, not refused.** A stripped stretch keeps its first letter and the rest
+  becomes asterisks ("Janet" becomes "J****"); `strip.keep_first_letter`
+  switches the letter off. The window shows what will be taken out and the
+  response as it will be sent, as the reader types.
+- **Names in BD's own texts are left in.** The server builds the list from
+  the database; the page fetches it from `/api/response-allowed`.
+- **The limits** (`response_intake.js`): 60 seconds with the text, 20 to
+  5,000 characters, three sends a visit, six a day from one network (the
+  address is scrambled with a key that changes daily and is never stored),
+  60 an hour and 500 a day for everyone, five waiting on one text, no
+  duplicates. All are settings, under `limits`.
+- **Decision records:** one line per response in
+  `~/BD_response_data/decisions.jsonl`: the date, the node, the outcome, a
+  reason code and how many stretches of each kind were stripped. No words.
+- **The curator's view.** With the curation code the server's answer also
+  shows the text as it is sent on, and the whole text with `***` round each
+  stripped stretch. `limits.curator_exempt` lets the curator send without
+  the waiting and counting limits.
+- **Not in this step:** settings responses (the directive table); the server
+  refuses any send that carries settings. The monthly spending limit and the
+  cap on new nodes per branch arrive with the stages they belong to.
+- `/api/bench-log` now needs the curation code; the two bench pages ask for it.
+- 51 tests: `node --test response_tests/responses.test.js`.
+- Canaries GREEN, build 2026-12-20b.
+
 ## 2026-12-20 — every page under Information takes a response
 
 - The Respond button was missing on 13 of the pages under Methods (Public

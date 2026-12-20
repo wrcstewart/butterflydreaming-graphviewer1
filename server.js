@@ -2,6 +2,7 @@
 
 const crypto  = require('crypto');
 const fs      = require('fs');
+const path    = require('path');
 const express = require('express');
 const { Server: SocketIOServer } = require('socket.io');
 const neo4j = require('neo4j-driver');
@@ -27,7 +28,7 @@ try {
 // THE RESPONSE SYSTEM'S SWITCHES (2026-12-19, groundwork). Read once at start,
 // from a private file OUTSIDE this folder; absent or unusable means everything
 // off. Nothing reads RESPONSE_SETTINGS yet. See response_settings.js.
-const { loadResponseSettings, describeResponseSettings } = require('./response_settings');
+const { loadResponseSettings, describeResponseSettings, privateFilePath } = require('./response_settings');
 const responseNodeInfo = require('./response_node_info');
 // The "Information" node, by its permanent address and not its name, so a
 // rename does not change which pages take responses. The Entry nodes that come
@@ -36,6 +37,77 @@ const INFORMATION_NODE_URL = 'butterflydreaming.org/n/69217cc2-2bb8-4098-a8b2-4e
 const RESPONSE_SETTINGS_LOADED = loadResponseSettings();
 const RESPONSE_SETTINGS = RESPONSE_SETTINGS_LOADED.settings;
 console.log('[responses] ' + describeResponseSettings(RESPONSE_SETTINGS_LOADED));
+
+// ── Increment 3 (2026-12-20): the server's intake ─────────────────────────
+// A sent response is tested against the limits, stripped by the cheap checks
+// and, in this increment, counted and dropped. See response_intake.js.
+const responseChecks   = require('./response_checks');
+const responseMessages = require('./response_messages');
+const { createIntake } = require('./response_intake');
+
+// DECISION RECORDS: one line per response, holding NO WORDS, in the private
+// folder beside the settings file and outside the served folder.
+const RESPONSE_DATA_DIR = path.dirname(privateFilePath());
+function writeDecisionRecord(rec) {
+  try {
+    fs.mkdirSync(RESPONSE_DATA_DIR, { recursive: true, mode: 0o700 });
+    fs.appendFileSync(path.join(RESPONSE_DATA_DIR, 'decisions.jsonl'),
+                      JSON.stringify(rec) + '\n', { mode: 0o600 });
+  } catch (err) {
+    console.warn('[responses] a decision record could not be written (' + (err && err.code || 'error') + ')');
+  }
+}
+
+// THE ALLOW-LIST: every capitalised word in BD's own texts and node names. A
+// word on it is never stripped from a response, so a reader can write about
+// Hardy, Orpheus or Zhuangzi. Built from the database on first use and again
+// when it is more than ten minutes old; the page fetches the same list from
+// /api/response-allowed so its checks agree with the server's.
+let RESPONSE_ALLOW = { words: new Set(), at: 0, building: null };
+async function buildResponseAllow() {
+  const s = driver.session({ database: 'memgraph' });
+  try {
+    const r = await s.run(
+      'MATCH (n) WHERE n.url IS NOT NULL ' +
+      'RETURN n.text AS text, n.name AS name, n.title AS title, n.display_name AS dn, n.source_text AS st');
+    const set = new Set();
+    r.records.forEach((rec) => {
+      ['text', 'name', 'title', 'dn', 'st'].forEach((k) => {
+        const v = rec.get(k);
+        if (typeof v === 'string' && v) responseChecks.capitalisedWords(v, set);
+      });
+    });
+    RESPONSE_ALLOW = { words: set, at: Date.now(), building: null };
+    console.log('[responses] allow-list built: ' + set.size + ' capitalised words from BD\'s texts');
+  } catch (err) {
+    // Fail closed: with no list, every capitalised word is stripped.
+    RESPONSE_ALLOW.building = null;
+    console.warn('[responses] the allow-list could not be built: ' + (err && err.message));
+  } finally { await s.close(); }
+}
+function refreshResponseAllow() {
+  if (RESPONSE_ALLOW.building) return RESPONSE_ALLOW.building;
+  if (RESPONSE_ALLOW.at && Date.now() - RESPONSE_ALLOW.at < 10 * 60 * 1000) return Promise.resolve();
+  RESPONSE_ALLOW.building = buildResponseAllow();
+  return RESPONSE_ALLOW.building;
+}
+
+const responseIntake = createIntake({
+  settings: RESPONSE_SETTINGS,
+  allow:    () => RESPONSE_ALLOW.words,
+  record:   writeDecisionRecord,
+  minChars: responseMessages.MIN_CHARS,
+  maxChars: responseMessages.MAX_CHARS,
+});
+
+// The sender's network address, for the daily cap only. Behind the tunnel the
+// real address is in a header; the socket's own address is the tunnel. It is
+// handed straight to the intake, which scrambles it; it is never logged.
+function networkOf(socket) {
+  const h = (socket.handshake && socket.handshake.headers) || {};
+  const fwd = h['cf-connecting-ip'] || String(h['x-forwarded-for'] || '').split(',')[0].trim();
+  return fwd || (socket.handshake && socket.handshake.address) || 'unknown';
+}
 
 
 // The CURATION code — write access to the corpus.
@@ -944,7 +1016,20 @@ app.get('/api/voice-status', voiceGate, (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-app.post('/api/bench-log', (req, res) => {
+// THE ALLOW-LIST FOR THE PAGE'S OWN CHECKS (increment 3). Capitalised words
+// from BD's published texts: nothing here that is not already public.
+app.get('/api/response-allowed', async (req, res) => {
+  if (!RESPONSE_SETTINGS.responses.box) return res.status(404).json({ error: 'not found' });
+  try { await refreshResponseAllow(); } catch (_) {}
+  res.set('Cache-Control', 'public, max-age=600');
+  res.json({ version: responseChecks.VERSION, words: Array.from(RESPONSE_ALLOW.words) });
+});
+
+// 2026-12-20 — CURATION CODE REQUIRED. This wrote up to 8,000 characters from
+// any caller on the internet into the server log. The two bench pages that
+// use it (speech_bench.html, terrain3d_bench.html) ask for the code once and
+// send it in the header; without it their results stay on the screen.
+app.post('/api/bench-log', requireCuration, (req, res) => {
   const body = (req.body && typeof req.body.log === 'string') ? req.body.log : '';
   const tag  = (req.body && typeof req.body.tag === 'string') ? req.body.tag : 'bench';
   console.log('\n===== SPEECH BENCH [' + tag + '] =====\n' + body.slice(0, 8000) + '\n===== end =====\n');
@@ -1870,9 +1955,31 @@ io.on('connection', async (socket) => {
           console.warn('[responses] node_opened lookup failed: ' + (err && err.message));
           return;                                // fail closed: no box
         } finally { await s.close(); }
-        socket.data.nodeOpened = { uuid, at: nowMs };
-        socket.emit('msg', responseNodeInfo.buildNodeInfo(
-          RESPONSE_SETTINGS, curationCodeOk(msg.code), node, uuid));
+        const info = responseNodeInfo.buildNodeInfo(
+          RESPONSE_SETTINGS, curationCodeOk(msg.code), node, uuid);
+        // Start this connection's minimum-time clock for the node (the same
+        // node asked about again does not restart it).
+        socket.data.responses = socket.data.responses || {};
+        responseIntake.nodeOpened(socket.data.responses, uuid, info.accepts);
+        if (info.box) refreshResponseAllow();     // have the list ready before a Send
+        socket.emit('msg', info);
+        return;
+      }
+      // A RESPONSE IS SENT (increment 3). Everything is decided in
+      // response_intake.js; the reply is a message code and numbers. The
+      // prose is never logged, here or there.
+      if (msg.type === 'response_send') {
+        socket.data.responses = socket.data.responses || {};
+        try {
+          await refreshResponseAllow();
+          socket.emit('msg', responseIntake.send(socket.data.responses, msg, {
+            curationOk: curationCodeOk(msg.code),
+            network:    networkOf(socket),
+          }));
+        } catch (err) {
+          console.warn('[responses] response_send failed: ' + (err && err.name || 'error'));
+          socket.emit('msg', { type: 'response_result', node: null, code: 'could_not_send' });
+        }
         return;
       }
       // The reader's page is ready: answer, and the client opens Root's reading

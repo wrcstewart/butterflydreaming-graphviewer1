@@ -15,8 +15,8 @@
   'use strict';
 
   const M = {
-    // The limits the box shows. The server holds its own copy of these in its
-    // settings when sending is built; these two are only what the page says.
+    // The length limits, for the page and the server alike (the server reads
+    // this file too), so they are written once.
     MIN_CHARS: 20,
     MAX_CHARS: 5000,     // the author, 2026-12-19: 600 was too short
 
@@ -98,7 +98,43 @@
       mic_recording:  '🎤 Listening… release to finish',
       mic_processing: '🎤 Turning speech into words…',
       mic_error:      '🎤 Microphone not available. Press to try again',
+      // Increment 3.
+      send_wait:      'Send will be ready when you have had a little longer with the text.',
+      sending:        'Sending…',
+      sends_left:     'Sends left this visit:',
+      // The curator's debugging view: shown only with the curation code.
+      debug_heading:   'Curator view (only with the curation code)',
+      debug_result:    'The server\'s result:',
+      debug_stripped:  'As it is sent on:',
+      debug_composite: 'With each stripped part marked:',
     },
+
+    // WHAT THE CHECKS FOUND (increment 3, 2026-12-20). Shown under the box as
+    // the reader types. Found parts are TAKEN OUT, not refused (the author,
+    // 2026-12-19): each keeps its first letter and the rest becomes asterisks.
+    FINDS_HEADING: 'Before this is sent, these will be taken out and replaced by asterisks:',
+    FINDS: {
+      contact_detail:           'a phone number, an email address, a web link or a handle',
+      clock_time:               'a time or a date',
+      name_listed:              'a person\'s name',
+      place_or_organisation:    'the name of a place, a school, a workplace or an organisation',
+      identity_phrase:          'words that tell us who or where you are',
+      unknown_capitalised_word: 'a word we don\'t recognise, which may be a name',
+      hidden_text:              'characters or patterns we can\'t accept',
+      word_list:                'words that can\'t be sent',
+    },
+    FINDS_NOTE: 'Names that appear in ButterflyDreaming\'s own texts are left in.',
+    PREVIEW_HEADING: 'Your response as it will be sent:',
+
+    // Shown when a response has been received: two paragraphs.
+    RECEIVED: [
+      'Thank you. We have received your response. We read every response, and ' +
+      'we publish only some, reshaped in our own words. You won\'t hear from us ' +
+      'about this one.',
+
+      'If anything here has troubled you, support is available: in the UK, ' +
+      'Samaritans on 116 123; elsewhere, Befrienders Worldwide.',
+    ],
 
     // Fixed messages, by code.
     MESSAGES: {
@@ -106,6 +142,16 @@
       too_long:         'A response can be up to 5,000 characters. This one is longer.',
       not_open:         'Sending is not open yet. Your draft is saved on this device.',
       could_not_send:   'This could not be sent. Your draft is saved on this device. Please try again later.',
+      // Increment 3.
+      received:           'Thank you. We have received your response.',
+      too_soon:           'Please take a little longer with the text. Send will be ready shortly.',
+      stripped_too_short: 'Once those parts are taken out, fewer than 20 characters are left. Please add to your response.',
+      hidden_text:        'This contains characters or patterns we can\'t accept. Please retype it in plain words.',
+      limit_session:      'You have used all your sends for this visit.',
+      limit_network:      'The limit for today has been reached from this network. Please come back tomorrow.',
+      limit_system:       'Sending is paused for everyone at the moment. Your draft is saved on this device. Please try again later.',
+      limit_node:         'There are enough responses waiting on this text for now. Your draft is saved on this device.',
+      duplicate:          'We already have this response.',
     },
 
     // The wording for a code, or the generic one when the code is unknown.
