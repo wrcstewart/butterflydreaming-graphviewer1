@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Referrals</title>
+<!--
+  THE REFERRAL PAGE (increment 7, 2026-12-21). For the curator only. This
+  file holds nothing private: every request it makes carries the curation
+  code in a header and the server refuses it without one. Not linked from
+  anywhere a reader goes.
+
+  Each waiting response shows: the text it answers, the response (already
+  stripped; the words as typed were never kept), why it was referred, and the
+  rewrite proposed for publishing, which can be edited. Two choices: Publish
+  what the fields hold, or Decline. An edited text is checked again by the
+  server before it goes out. There is no control that publishes the
+  response itself.
+
+  The code is kept for this tab only (sessionStorage) and never printed.
+-->
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0b0b0f; color: #e6e6e6; font: 17px/1.5 -apple-system, system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px 14px 60px; }
+  h1 { font-size: 1.3em; margin: 0 0 4px; }
+  h2 { font-size: 1.05em; margin: 0 0 8px; }
+  .sub { color: #a8a8b0; margin: 0 0 16px; }
+  label { display: block; font-size: 0.85em; color: #b8b8c0; margin: 12px 0 3px; }
+  input, textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px;
+    background: #15151b; color: #f2f2f2; border: 1px solid #6a6a74; border-radius: 4px; padding: 8px; }
+  textarea { min-height: 9em; resize: vertical; }
+  #gate { display: flex; gap: 8px; align-items: end; margin-bottom: 14px; }
+  #gate div { flex: 1; }
+  button { font: inherit; font-weight: 600; padding: 9px 16px; border-radius: 4px; cursor: pointer;
+    background: #1c1c24; color: #f2f2f2; border: 2px solid #9a9aa4; }
+  button.go { background: #f2f2f2; color: #0b0b0f; border-color: #f2f2f2; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  .ref { border: 2px solid #5a5a64; border-radius: 6px; padding: 12px 12px 14px; margin: 0 0 22px; background: #101014; }
+  .meta { color: #a8a8b0; font-size: 0.85em; margin: 0 0 8px; }
+  .quote { white-space: pre-wrap; background: #17171d; border-left: 4px solid #8a8a94; padding: 8px 10px; margin: 4px 0 0; }
+  details { margin: 6px 0 0; }
+  summary { cursor: pointer; color: #cfcfd6; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  .msg { margin: 10px 0 0; font-weight: 600; }
+  .msg.bad::before { content: "✖ "; }
+  .msg.ok::before  { content: "✔ "; }
+  #status { font-weight: 600; margin: 0 0 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Referrals</h1>
+  <p class="sub">Responses set aside for your decision. Nothing here is published until you publish it.</p>
+
+  <div id="gate">
+    <div>
+      <label for="code">Curation code</label>
+      <input id="code" type="password" autocomplete="off" inputmode="numeric" maxlength="8">
+    </div>
+    <button id="load" type="button">Show</button>
+  </div>
+
+  <p id="status"></p>
+  <div id="list"></div>
+</main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const codeEl = $('code'), statusEl = $('status'), listEl = $('list');
+  const REASONS = {
+    test_refer: 'A test: the setting that refers every send carrying the curation code is on.',
+  };
+
+  try { codeEl.value = sessionStorage.getItem('bd_ref_code') || ''; } catch (_) {}
+
+  function el(tag, attrs, text) {
+    const e = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach((k) => e.setAttribute(k, attrs[k]));
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  async function call(method, url, body) {
+    const r = await fetch(url, {
+      method, cache: 'no-store',
+      headers: Object.assign({ 'X-BD-Curation-Code': codeEl.value },
+                             body ? { 'Content-Type': 'application/json' } : {}),
+      body: body ? JSON.stringify(body) : undefined });
+    let data = null;
+    try { data = await r.json(); } catch (_) {}
+    return { status: r.status, data: data || {} };
+  }
+
+  // The parent's stored text can begin with BD's own directive lines; they
+  // are not part of what a reader read.
+  function plain(text) {
+    return String(text || '').split('\n').filter((l) => !/^\s*%%bd_/.test(l)).join('\n').trim();
+  }
+
+  function card(r) {
+    const box = el('section', { class: 'ref' });
+    const parentName = r.parent && r.parent.name != null ? r.parent.name : '(this node no longer exists)';
+    box.appendChild(el('h2', null, 'In answer to: ' + parentName));
+    box.appendChild(el('p', { class: 'meta' },
+      'Referred ' + r.date + '. Why: ' + (REASONS[r.reason] || r.reason)));
+
+    if (r.parent && r.parent.text != null) {
+      const d = el('details');
+      d.appendChild(el('summary', null, 'The text it answers'));
+      d.appendChild(el('div', { class: 'quote' }, plain(r.parent.text) || '(no text)'));
+      box.appendChild(d);
+    }
+
+    box.appendChild(el('label', null, 'The response, with identifying details already removed'));
+    box.appendChild(el('div', { class: 'quote' }, r.text));
+
+    const mk = (labelText, node) => { box.appendChild(el('label', null, labelText)); box.appendChild(node); return node; };
+    const name = mk('Name of the new node', el('input', { type: 'text', maxlength: '120' }));
+    name.value = r.rewrite.name;
+    const note = mk('One-sentence note shown under it', el('input', { type: 'text', maxlength: '300' }));
+    note.value = r.rewrite.note;
+    const text = mk('The text to be published (you may edit it; an edited text is checked again)', el('textarea'));
+    text.value = r.rewrite.text;
+
+    const row = el('div', { class: 'row' });
+    const pub = el('button', { type: 'button', class: 'go' }, 'Publish this');
+    const dec = el('button', { type: 'button' }, 'Decline');
+    row.append(pub, dec);
+    box.appendChild(row);
+    const msg = el('p', { class: 'msg' });
+    box.appendChild(msg);
+    const say = (t, ok) => { msg.textContent = t; msg.className = 'msg ' + (ok ? 'ok' : 'bad'); };
+    const busy = (on) => { pub.disabled = dec.disabled = on; };
+
+    pub.addEventListener('click', async () => {
+      busy(true); msg.textContent = ''; msg.className = 'msg';
+      const out = await call('POST', '/api/referrals/' + encodeURIComponent(r.id) + '/publish',
+                             { name: name.value, note: note.value, text: text.value }).catch(() => null);
+      if (!out) { busy(false); return say('Not published: the server could not be reached.'); }
+      if (out.status === 200) {
+        box.replaceChildren(el('p', { class: 'msg ok' }, 'Published: ' + name.value));
+        const a = el('a', { href: '/n/' + out.data.published }, 'Open the new node');
+        a.style.color = '#f2f2f2';
+        box.appendChild(a);
+        return setCount(out.data.waiting);
+      }
+      busy(false);
+      if (out.status === 422) {
+        const kinds = Object.keys(out.data.kinds || {}).map((k) => k.replace(/_/g, ' '));
+        say('Not published. The checks found ' + (kinds.length ? kinds.join(', ') : 'a problem') +
+            ' in your edited text' + (out.data.refuse ? ' (' + out.data.refuse + ')' : '') +
+            '. Change it and publish again.');
+      } else if (out.status === 400) say('Not published: the name, the note and the text must each be filled in; the name and note on one line.');
+      else if (out.status === 403) say('Not published: the curation code was refused.');
+      else if (out.status === 404) { box.replaceChildren(el('p', { class: 'msg' }, 'This one has already been decided.')); }
+      else if (out.status === 409) say('Not published: ' + (out.data.error || 'the node could not be added') + '.');
+      else say('Not published: something went wrong on the server.');
+    });
+
+    dec.addEventListener('click', async () => {
+      if (!confirm('Decline this response? It is removed from this page and cannot be brought back.')) return;
+      busy(true);
+      const out = await call('POST', '/api/referrals/' + encodeURIComponent(r.id) + '/decline').catch(() => null);
+      if (out && (out.status === 200 || out.status === 404)) {
+        box.replaceChildren(el('p', { class: 'msg ok' }, 'Declined.'));
+        if (out.status === 200) setCount(out.data.waiting);
+        return;
+      }
+      busy(false);
+      say(out && out.status === 403 ? 'Not declined: the curation code was refused.'
+                                    : 'Not declined: something went wrong.');
+    });
+    return box;
+  }
+
+  function setCount(n) {
+    statusEl.textContent = n === 0 ? 'None waiting.' : 'Waiting: ' + n;
+  }
+
+  async function load() {
+    listEl.replaceChildren();
+    statusEl.textContent = 'Loading…';
+    const out = await call('GET', '/api/referrals').catch(() => null);
+    if (!out) { statusEl.textContent = 'The server could not be reached.'; return; }
+    if (out.status === 403) { statusEl.textContent = 'The curation code was refused.'; return; }
+    if (out.status !== 200) { statusEl.textContent = 'The list could not be read (' + (out.data.error || out.status) + ').'; return; }
+    try { sessionStorage.setItem('bd_ref_code', codeEl.value); } catch (_) {}
+    const list = out.data.referrals || [];
+    setCount(list.length);
+    list.forEach((r) => listEl.appendChild(card(r)));
+  }
+
+  $('load').addEventListener('click', load);
+  codeEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') load(); });
+  if (codeEl.value) load();
+})();
+</script>
+</body>
+</html>

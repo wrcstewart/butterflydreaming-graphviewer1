@@ -37,4 +37,19 @@ module.exports = {
     declined:  true,            // false: keep only those that were published
     days:      0,               // delete a kept response after this many days; 0 = no limit
   },
+  refer: {
+    curator_sends: false,       // TEST ONLY: a send with the curation code is referred, not published
+  },
+  // An email to the curator when a response is referred. It holds no response
+  // text. `pass` is an app password from the mail provider, not the account's
+  // own password. Never commit a real one: this file's real twin lives
+  // outside the project folder.
+  mail: {
+    enabled: false,
+    host:    'smtp.example.com',
+    port:    465,
+    user:    'sender@example.com',
+    pass:    '',
+    to:      'curator@example.com',
+  },
 };

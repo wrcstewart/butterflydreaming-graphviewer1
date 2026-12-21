@@ -723,6 +723,7 @@ function onResult(m) {
   hideNotice();
   const code = typeof m.code === 'string' ? m.code : 'could_not_send';
   if (Number.isInteger(m.left)) rememberSendsLeft(m.left);
+  if (m.debug) askReferrals();                      // the curator's own send may have been referred
 
   els.result.replaceChildren();
   if (code === 'received') {
@@ -782,6 +783,39 @@ function clearResult() {
   els.result.hidden = true;
 }
 
+// ── Referrals waiting (increment 7) ────────────────────────────────────────
+// FOR THE CURATOR ONLY. A small button, "Rf 2", beside Sv / Wr / Re, shown
+// while responses are waiting on the referral page, so they are not
+// forgotten. It asks the server for a NUMBER, with the curation code; without
+// a valid code the server refuses and the button stays hidden. Asked at
+// start, when the code changes, after a send, and every two minutes.
+let refBtn = null;
+function paintReferrals(n) {
+  if (!refBtn) {
+    const panel = document.getElementById('dev-panel');
+    if (!panel) return;
+    refBtn = el('button', { type: 'button', class: 'dev-btn', id: 'dev-referrals', hidden: '' });
+    refBtn.addEventListener('click', () => window.open('/referrals', '_blank'));
+    panel.insertBefore(refBtn, document.getElementById('dev-status'));
+  }
+  const show = Number.isInteger(n) && n > 0;
+  refBtn.hidden = !show;
+  if (show) {
+    refBtn.textContent = 'Rf ' + n;
+    refBtn.title = 'Responses waiting for your decision: ' + n + '. Opens the referral page.';
+  }
+}
+async function askReferrals() {
+  const code = curationCode();
+  if (!code) return paintReferrals(0);
+  try {
+    const r = await fetch('/api/referrals/count', { cache: 'no-store', headers: { 'X-BD-Curation-Code': code } });
+    if (!r.ok) return paintReferrals(0);
+    const d = await r.json();
+    paintReferrals(d && d.waiting);
+  } catch (_) { /* leave it as it is */ }
+}
+
 // ── Start ──────────────────────────────────────────────────────────────────
 
 function start() {
@@ -831,9 +865,13 @@ function start() {
     let t = null;
     code.addEventListener('input', () => {
       clearTimeout(t);
-      t = setTimeout(() => { state.info = null; paintButton(); tellServer(); }, 600);
+      t = setTimeout(() => { state.info = null; paintButton(); tellServer(); askReferrals(); }, 600);
     });
   }
+  askReferrals();
+  setInterval(askReferrals, 120000);
+  // Coming back from the referral page (another tab): the number may have changed.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) askReferrals(); });
   console.log('[responses] response box ready (drafts ' +
               (state.canStore ? 'can' : 'cannot') + ' be saved in this window)');
 }

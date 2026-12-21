@@ -97,6 +97,25 @@ const ALL_OFF = Object.freeze({
     declined:  true,    // ... including one that was not published (needs `responses`)
     days:      0,       // delete a kept response after this many days; 0 = no limit
   }),
+  // REFERRALS (increment 7, 2026-12-21).
+  refer: Object.freeze({
+    // TEST ONLY: every send that carries the curation code is REFERRED to
+    // the referral page and not published, so the page can be tried before
+    // the stages that would refer a response exist. Never applies to a
+    // reader. It goes when those stages are built.
+    curator_sends: false,
+  }),
+  // EMAIL TO THE CURATOR when a response is referred (response_mail.js). The
+  // message holds no response text. `pass` is an app password from the mail
+  // provider: it is a secret and is never logged; neither are the addresses.
+  mail: Object.freeze({
+    enabled: false,
+    host:    '',        // the provider's sending server, e.g. smtp.mail.yahoo.com
+    port:    465,
+    user:    '',        // the account that sends
+    pass:    '',        // its app password
+    to:      '',        // where the notice goes
+  }),
 });
 
 // The allowed range of each number, [least, most].
@@ -246,6 +265,43 @@ function loadResponseSettings(filePath) {
     }
   }
 
+  const refer = Object.assign({}, ALL_OFF.refer);
+  if ('refer' in raw) {
+    if (!raw.refer || typeof raw.refer !== 'object') {
+      bad = true; problems.push('refer must be a group of switches');
+    } else {
+      Object.keys(raw.refer).forEach((k) => {
+        if (!(k in ALL_OFF.refer)) { problems.push('unknown name ignored: refer.' + k); return; }
+        if (typeof raw.refer[k] !== 'boolean') { bad = true; problems.push('refer.' + k + ' must be true or false'); return; }
+        refer[k] = raw.refer[k];
+      });
+    }
+  }
+
+  // Names only in any problem: `pass` is a secret and the rest are addresses.
+  const mail = Object.assign({}, ALL_OFF.mail);
+  if ('mail' in raw) {
+    if (!raw.mail || typeof raw.mail !== 'object') {
+      bad = true; problems.push('mail must be a group of settings');
+    } else {
+      Object.keys(raw.mail).forEach((k) => {
+        if (!(k in ALL_OFF.mail)) { problems.push('unknown name ignored: mail.' + k); return; }
+        const v = raw.mail[k];
+        if (k === 'enabled') {
+          if (typeof v !== 'boolean') { bad = true; problems.push('mail.enabled must be true or false'); return; }
+        } else if (k === 'port') {
+          if (!Number.isInteger(v) || v < 1 || v > 65535) { bad = true; problems.push('mail.port must be a port number'); return; }
+        } else if (typeof v !== 'string' || v.length > 300 || /[\r\n]/.test(v)) {
+          bad = true; problems.push('mail.' + k + ' must be one line of text'); return;
+        }
+        mail[k] = v;
+      });
+      if (!bad && mail.enabled && !(mail.host && mail.user && mail.pass && mail.to)) {
+        bad = true; problems.push('mail is on but host, user, pass or to is empty');
+      }
+    }
+  }
+
   // A SWITCH THAT NEEDS ANOTHER. Publishing with nothing to rewrite, or with
   // sending off, cannot mean anything, so it is treated as a mistake in the
   // file and not quietly accepted.
@@ -262,7 +318,9 @@ function loadResponseSettings(filePath) {
                               timing: Object.freeze(timing),
                               limits: Object.freeze(limits),
                               strip:  Object.freeze(strip),
-                              keep:   Object.freeze(keep) }),
+                              keep:   Object.freeze(keep),
+                              refer:  Object.freeze(refer),
+                              mail:   Object.freeze(mail) }),
     source: 'file',
     problems,
   };
@@ -281,6 +339,8 @@ function describeResponseSettings(loaded) {
          ' hub_threshold=' + s.limits.hub_threshold +
          ' keep=' + (s.keep.responses ? (s.keep.declined ? 'all' : 'published') +
                      (s.keep.days ? '/' + s.keep.days + 'd' : '') : 'no') +
+         ' refer_curator_sends=' + s.refer.curator_sends +
+         ' mail=' + (s.mail.enabled ? 'on' : 'off') +
          ' (from ' + loaded.source + ')' +
          (loaded.problems.length ? ' PROBLEMS: ' + loaded.problems.join('; ') : '');
 }

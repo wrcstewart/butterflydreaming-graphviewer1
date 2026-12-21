@@ -6,6 +6,26 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-21 — the referral page (increment 7)
+
+- `/referrals`, for the curator only (every request carries the curation
+  code). Each waiting response shows the text it answers, the response as
+  stripped, why it was referred, and the proposed name, note and text, which
+  can be edited. Two choices: Publish this, or Decline. An edited text is
+  checked again by the server; if the checks find anything it is not
+  published and the page says what was found.
+- A referred response waits in a file of its own outside the served folder,
+  the database and the backups, and leaves it the moment it is decided. A
+  damaged file is never overwritten.
+- "Rf N" beside Sv / Wr / Re shows the curator how many are waiting.
+- An email to the curator on each referral (`response_mail.js`, nodemailer):
+  a count and a link, no response text. Off until the account's details are
+  in the private settings file.
+- Test setting `refer.curator_sends`: a send with the curation code is
+  referred instead of published, so the page can be tried before the stages
+  that refer exist.
+- Canaries BLUE, build 2026-12-21b.
+
 ## 2026-12-21 — a response's stripped text is kept, privately
 
 - The author's decision, replacing "BD does not keep a reader's original

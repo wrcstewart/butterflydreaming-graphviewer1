@@ -147,6 +147,8 @@ function refreshResponseAllow() {
 // Returns { outcome, reason, published (the new uuid), extra (for the record) }.
 const responsePublish    = require('./response_publish');
 const { standInRewrite } = require('./response_stages/stand_in_rewrite');
+const { createReferrals } = require('./response_referrals');
+const { createMailer }    = require('./response_mail');
 
 // ── LIVE UPDATE (2026-12-20) ──────────────────────────────────────────────
 // The author: a new node not showing until the page is reloaded "is serious".
@@ -208,6 +210,13 @@ function nextStandInNumber() {
   try { fs.writeFileSync(file, String(n), { mode: 0o600 }); } catch (_) { /* the number still serves this once */ }
   return n;
 }
+// THE REFERRAL FILE and THE EMAIL (increment 7, 2026-12-21). A referred
+// response waits in the file, unpublished, until the curator decides on the
+// referral page. The email says one is waiting and holds no response text.
+const responseReferrals = createReferrals({ file: path.join(RESPONSE_DATA_DIR, 'referrals.json') });
+const responseMailer = createMailer(RESPONSE_SETTINGS.mail);
+function referralCount() { try { return responseReferrals.count(); } catch (_) { return -1; } }
+
 async function processResponse(item, ctx) {
   if (RESPONSE_SETTINGS.rewrite !== 'stand_in' || !ctx || ctx.curationOk !== true) {
     return { outcome: 'received-not-processed', reason: 'no_rewrite' };
@@ -220,6 +229,33 @@ async function processResponse(item, ctx) {
   // unpublish. It goes when the real rewrite, which names its own nodes,
   // replaces the stand-in.
   rewrite.name = rewrite.name + ' (' + nextStandInNumber() + ')';
+  // TEST ONLY (`refer.curator_sends`): the curator's send is REFERRED and not
+  // published, so the referral page can be tried before the stages that
+  // would refer a response exist. If it cannot be put in the file it goes no
+  // further: declined, never published.
+  if (RESPONSE_SETTINGS.refer.curator_sends) {
+    try {
+      responseReferrals.add({ node: item.node, text: item.prose, reason: 'test_refer', rewrite });
+    } catch (err) {
+      console.warn('[responses] a referral could not be stored (' + (err && err.name || 'error') + ')');
+      return { outcome: 'declined', reason: 'refer_failed', extra: { decided_by: 'refer' } };
+    }
+    console.log('[responses] a response was referred (test setting); waiting: ' + referralCount());
+    responseMailer.notify(referralCount());            // not awaited: the file already has it
+    return { outcome: 'referred', reason: 'test_refer', extra: { decided_by: 'refer' } };
+  }
+  return publishRewrite(item.node, rewrite, 'stand_in',
+                        { decided_by: 'publish', ran_on: { rewrite: 'stand_in' } });
+}
+
+// Publish one rewrite under the node it answers, and tell every open page.
+//   node     the uuid of the node answered.
+//   rewrite  { text, name, note }.
+//   reason   the reason code for the record.
+//   extra    more for the decision record.
+// Returns what the intake's `process` returns.
+async function publishRewrite(node, rewrite, reason, extra) {
+  const item = { node };
   const s = driver.session({ database: 'memgraph' });
   try {
     const out = await responsePublish.publish(s, {
@@ -229,10 +265,10 @@ async function processResponse(item, ctx) {
       perBranchPerDay: RESPONSE_SETTINGS.limits.per_branch_per_day,
     });
     if (!out.ok) return { outcome: 'declined', reason: out.reason, extra: { decided_by: 'publish' } };
-    console.log('[responses] published a node (stand-in rewrite, curator), placed ' + out.placed);
+    console.log('[responses] published a node (' + reason + '), placed ' + out.placed);
     announceCorpus([out.url, responsePublish.toUrl(item.node), out.hub]);
-    return { outcome: 'published', reason: 'stand_in', published: out.uuid, placed: out.placed,
-             extra: { decided_by: 'publish', node_published: out.url, ran_on: { rewrite: 'stand_in' } } };
+    return { outcome: 'published', reason: reason, published: out.uuid, placed: out.placed,
+             extra: Object.assign({ node_published: out.url }, extra || {}) };
   } finally { await s.close(); }
 }
 
@@ -1461,6 +1497,118 @@ app.post('/api/corpus-poke', requireCuration, (req, res) => {
   if (!urls.length) return res.status(400).json({ error: 'no addresses' });
   announceCorpus(urls, !!(req.body && req.body.removed));
   res.json({ ok: true, told: urls.length });
+});
+
+// ── THE REFERRAL PAGE (increment 7, 2026-12-21) ───────────────────────────
+// A page for the curator only. The page itself holds nothing private; every
+// request it makes carries the curation code and is refused without it.
+//
+// THE RULE THAT KEEPS A REFERRAL UNPUBLISHED: a referred response is in the
+// referral file and nowhere else, and the only code that publishes from that
+// file is the `publish` route below, behind requireCuration.
+app.get('/referrals', (req, res) => {
+  res.sendFile(require('path').join(__dirname, 'referrals.html'));
+});
+
+// GET /api/referrals/count   → { waiting }
+app.get('/api/referrals/count', requireCuration, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ waiting: Math.max(0, referralCount()) });
+});
+
+// GET /api/referrals   → { referrals: [ { id, date, reason, text, rewrite,
+//   scores, parent: { uuid, name, text } } ] }, oldest first.
+app.get('/api/referrals', requireCuration, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  let list;
+  try { list = responseReferrals.list(); }
+  catch (err) { return res.status(500).json({ error: 'referral_file_unreadable' }); }
+  const s = driver.session({ database: 'memgraph' });
+  try {
+    const urls = Array.from(new Set(list.map((e) => responsePublish.toUrl(e.node))));
+    const r = urls.length
+      ? await s.run('MATCH (n) WHERE n.url IN $urls RETURN n.url AS url, n.name AS name, n.title AS title, ' +
+                    'n.seq AS seq, n.source_text AS st, n.text AS text', { urls })
+      : { records: [] };
+    // A text is named as the graph labels it: its name, else "seq: title",
+    // else its title or source.
+    const nameOf = (x) => {
+      const name = x.get('name'), title = x.get('title'), seq = x.get('seq');
+      if (name) return String(name);
+      if (title) return (seq !== null && seq !== undefined ? String(seq) + ': ' : '') + String(title);
+      return String(x.get('st') || '(a text with no name)');
+    };
+    const byUrl = new Map(r.records.map((x) => [x.get('url'), { name: nameOf(x), text: x.get('text') }]));
+    res.json({ referrals: list.map((e) => {
+      const p = byUrl.get(responsePublish.toUrl(e.node));
+      return { id: e.id, date: e.date, reason: e.reason, text: e.text, rewrite: e.rewrite,
+               scores: e.scores || {},
+               parent: { uuid: e.node, name: p ? String(p.name || '') : null,
+                         text: p ? String(p.text || '') : null } };
+    }) });
+  } catch (err) {
+    console.warn('[responses] the referral list failed (' + (err && err.name || 'error') + ')');
+    res.status(500).json({ error: 'failed' });
+  } finally { await s.close(); }
+});
+
+// POST /api/referrals/:id/publish   Body: { text, name, note }
+// What is published is what the body holds: the proposed rewrite, or the
+// curator's edit of it. AN EDITED TEXT IS CHECKED AGAIN by the same checks a
+// reader's send gets; if they find anything, nothing is published and the
+// curator is shown what was found. (Only stage 1 exists; the later stages
+// join this when they are built.) The entry leaves the file only once the
+// node is published.
+app.post('/api/referrals/:id/publish', requireCuration, async (req, res) => {
+  let entry;
+  try { entry = responseReferrals.get(String(req.params.id)); }
+  catch (_) { return res.status(500).json({ error: 'referral_file_unreadable' }); }
+  if (!entry) return res.status(404).json({ error: 'not_waiting' });
+  const b = req.body || {};
+  const oneLine = (v, max) => (typeof v === 'string' && v.trim() && v.length <= max && !/[\r\n]/.test(v)) ? v.trim() : null;
+  const name = oneLine(b.name, 120), note = oneLine(b.note, 300);
+  const text = (typeof b.text === 'string') ? responseChecks.normalise(b.text) : '';
+  if (!name || !note || !text || text.length > responseMessages.MAX_CHARS * 2) {
+    return res.status(400).json({ error: 'bad_fields' });
+  }
+  const edited = text !== responseChecks.normalise(entry.rewrite.text);
+  if (edited) {
+    try { await refreshResponseAllow(); } catch (_) {}
+    const found = responseChecks.check(text, RESPONSE_ALLOW.words, {
+      keepFirstLetter: RESPONSE_SETTINGS.strip.keep_first_letter, minChars: responseMessages.MIN_CHARS });
+    if (found.refuse || found.finds.length) {
+      return res.status(422).json({ error: 'checks', refuse: found.refuse || null,
+                                    kinds: responseChecks.countKinds(found.finds),
+                                    composite: found.composite });
+    }
+  }
+  try {
+    const out = await publishRewrite(entry.node, { text, name, note }, 'referral',
+                                     { decided_by: 'editor', edited: edited });
+    if (out.outcome !== 'published') return res.status(409).json({ error: out.reason || 'not_published' });
+    responseReferrals.remove(entry.id);
+    writeDecisionRecord(Object.assign({
+      date: entry.date, outcome: 'published_by_editor',
+      node_parent: responsePublish.toUrl(entry.node), reason: entry.reason,
+      versions: { checks: responseChecks.VERSION } }, out.extra));
+    res.json({ ok: true, published: out.published, placed: out.placed, waiting: Math.max(0, referralCount()) });
+  } catch (err) {
+    console.warn('[responses] publishing a referral failed (' + (err && err.name || 'error') + ')');
+    res.status(500).json({ error: 'failed' });
+  }
+});
+
+// POST /api/referrals/:id/decline
+app.post('/api/referrals/:id/decline', requireCuration, (req, res) => {
+  try {
+    const entry = responseReferrals.get(String(req.params.id));
+    if (!entry) return res.status(404).json({ error: 'not_waiting' });
+    responseReferrals.remove(entry.id);
+    writeDecisionRecord({ date: entry.date, outcome: 'declined_by_editor',
+      node_parent: responsePublish.toUrl(entry.node), decided_by: 'editor', reason: entry.reason,
+      versions: { checks: responseChecks.VERSION } });
+    res.json({ ok: true, waiting: Math.max(0, referralCount()) });
+  } catch (_) { res.status(500).json({ error: 'referral_file_unreadable' }); }
 });
 
 // POST /api/create-subfamily

@@ -781,3 +781,96 @@ test('keep: the settings file is checked', () => {
 test('notice: says a stripped copy is kept', () => {
   assert.ok(MSG.NOTICE[2].includes('keeps a private copy'));
 });
+
+// ── increment 7: the referral file, the email, their settings ────────────
+const os7 = require('os'), fs7 = require('fs'), path7 = require('path');
+const { createReferrals } = require('../response_referrals');
+const { createMailer, bodyFor } = require('../response_mail');
+function tmpRefFile() {
+  return path7.join(fs7.mkdtempSync(path7.join(os7.tmpdir(), 'bdref-')), 'referrals.json');
+}
+const RW = { text: 'A rewritten text.', name: 'A name', note: 'A note.' };
+
+test('referrals: add, list, get, remove; the file is private and holds what was given', () => {
+  const file = tmpRefFile();
+  let n = 0;
+  const R = createReferrals({ file, now: () => Date.parse('2026-12-21T09:00:00'), newId: () => 'id-' + (++n) });
+  assert.strictEqual(R.count(), 0);
+  const a = R.add({ node: N1, text: 'my friend J**** said so', reason: 'test_refer', rewrite: RW });
+  R.add({ node: N2, text: 'another one entirely', reason: 'test_refer', rewrite: RW, scores: { related: 0.7 } });
+  assert.strictEqual(a.id, 'id-1');
+  assert.strictEqual(a.date, '2026-12-21');
+  assert.strictEqual(R.count(), 2);
+  assert.deepStrictEqual(R.list().map((e) => e.id), ['id-1', 'id-2']);       // oldest first
+  assert.strictEqual(R.get('id-2').scores.related, 0.7);
+  assert.strictEqual(R.get('nope'), null);
+  assert.strictEqual(fs7.statSync(file).mode & 0o777, 0o600);
+  assert.strictEqual(R.remove('id-1'), true);
+  assert.strictEqual(R.remove('id-1'), false);
+  assert.strictEqual(R.count(), 1);
+  // no time of day, no address, nothing but the fields above
+  assert.deepStrictEqual(Object.keys(R.get('id-2')).sort(),
+                         ['date', 'id', 'node', 'reason', 'rewrite', 'scores', 'text']);
+});
+
+test('referrals: a malformed entry is refused', () => {
+  const R = createReferrals({ file: tmpRefFile() });
+  assert.throws(() => R.add({ node: 'x', text: 'words here', rewrite: RW }));
+  assert.throws(() => R.add({ node: N1, text: '  ', rewrite: RW }));
+  assert.throws(() => R.add({ node: N1, text: 'words here' }));
+  assert.strictEqual(R.count(), 0);
+});
+
+test('referrals: a damaged file is never replaced by an empty list', () => {
+  const file = tmpRefFile();
+  fs7.writeFileSync(file, '[{"id":"keep me"');
+  const R = createReferrals({ file });
+  assert.throws(() => R.count());
+  assert.throws(() => R.add({ node: N1, text: 'words here', rewrite: RW }));
+  assert.strictEqual(fs7.readFileSync(file, 'utf8'), '[{"id":"keep me"');
+});
+
+test('mail: off unless every detail is given; the message holds a number and a link, no words', async () => {
+  const sent = [];
+  const transport = { sendMail: async (m) => { sent.push(m); } };
+  assert.strictEqual(await createMailer(ALL_OFF.mail, { transport }).notify(2), false);
+  assert.strictEqual(sent.length, 0);
+  const on = { enabled: true, host: 'smtp.example.com', port: 465, user: 'a@example.com', pass: 'p', to: 'b@example.com' };
+  const M = createMailer(on, { transport, pageUrl: 'https://example.org/referrals' });
+  assert.strictEqual(M.enabled, true);
+  assert.strictEqual(await M.notify(3), true);
+  assert.strictEqual(sent[0].to, 'b@example.com');
+  assert.ok(sent[0].text.includes('Waiting now: 3'));
+  assert.ok(sent[0].text.includes('https://example.org/referrals'));
+  assert.strictEqual(M.notify.length, 1);                 // a number is all it takes
+  assert.ok(bodyFor(0, 'u').includes('Waiting now: 1'));
+});
+
+test('mail: a failure to send is reported as false and never thrown', async () => {
+  const on = { enabled: true, host: 'h', port: 465, user: 'u', pass: 'p', to: 't' };
+  const M = createMailer(on, { transport: { sendMail: async () => { throw new Error('refused'); } } });
+  assert.strictEqual(await M.notify(1), false);
+});
+
+test('settings: refer and mail are checked, and off by default', () => {
+  assert.strictEqual(ALL_OFF.refer.curator_sends, false);
+  assert.strictEqual(ALL_OFF.mail.enabled, false);
+  withFile('module.exports = { refer: { curator_sends: true } };', (f) => {
+    assert.strictEqual(loadResponseSettings(f).settings.refer.curator_sends, true);
+  });
+  withFile('module.exports = { mail: { enabled: true, host: "h" } };', (f) => {
+    assert.strictEqual(loadResponseSettings(f).source, 'failed');      // on, but details missing
+  });
+  withFile('module.exports = { mail: { enabled: true, host: "h", port: 465, user: "u", pass: "secret-pass", to: "t" } };', (f) => {
+    const l = loadResponseSettings(f);
+    assert.strictEqual(l.settings.mail.enabled, true);
+    const { describeResponseSettings } = require('../response_settings');
+    assert.ok(!describeResponseSettings(l).includes('secret-pass'));
+    assert.ok(describeResponseSettings(l).includes('mail=on'));
+  });
+  withFile('module.exports = { mail: { pass: 5 } };', (f) => {
+    const l = loadResponseSettings(f);
+    assert.strictEqual(l.source, 'failed');
+    assert.ok(!l.problems.join(' ').includes('5'));
+  });
+});
