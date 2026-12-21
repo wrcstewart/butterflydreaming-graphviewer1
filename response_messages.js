@@ -59,12 +59,17 @@
       'hidden messages being passed through the graph. Music and image ' +
       'settings are choices among variations we have designed.',
 
+      // 2026-12-21: "a response that contains it is not sent on" was the
+      // brief's wording from before the author chose stripping; it now says
+      // what happens. "our own server looks for" and not "checks ... look
+      // for": the author read "checks" as a verb ("it sees, it checks").
+      // "looks for", not "finds": the checks cannot catch everything.
       'Screening and rewriting use an outside AI service. Before it sees a ' +
-      'response, checks on our own server look for anything that could ' +
-      'identify you or another person, and a response that contains it is not ' +
-      'sent on. Nothing about you or your device is sent. ButterflyDreaming ' +
-      'keeps a private copy of your response, with identifying details ' +
-      'removed, to improve how responses are reviewed.',
+      'response, our own server looks for anything that could identify you ' +
+      'or another person, and removes it. Nothing about you or your device ' +
+      'is sent. ButterflyDreaming keeps a private copy of your response, ' +
+      'with identifying details removed, to improve how responses are ' +
+      'reviewed.',
 
       'You are free to keep or share your own words elsewhere. If you do, ' +
       'others may connect them with you.',

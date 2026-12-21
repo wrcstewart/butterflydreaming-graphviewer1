@@ -6,6 +6,13 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-21 — the notice says identifying material is removed
+
+- The notice's third paragraph said a response containing identifying
+  material "is not sent on", the wording from before stripping was chosen.
+  It now reads "our own server looks for anything that could identify you or
+  another person, and removes it". Canaries BLUE, build 2026-12-21e.
+
 ## 2026-12-21 — the referral email says when it was sent
 
 - The message now has a line "Sent: 21 December 2026, 14:58 (UK time)". A
