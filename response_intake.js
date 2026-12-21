@@ -20,6 +20,14 @@
 //               process({ node, prose }, { curationOk }), returning a promise
 //               of { outcome, reason, published, extra }: what became of it.
 //               Called only while `responses.publishing` is on. Optional.
+//     keep      (2026-12-21) a function given one KEPT RESPONSE: the decision
+//               record with `text` added, the STRIPPED text of a response
+//               that was accepted and then decided. Called only while
+//               `keep.responses` is on, and for one not published only while
+//               `keep.declined` is on. Never given the words as typed, a
+//               response the sender replaced, or one refused before the
+//               queue (the sender is told to change that one and send again;
+//               it was not submitted). Optional.
 //   returns { send, nodeOpened, pendingCount, waitSeconds }
 //
 //   intake.nodeOpened(conn, uuid, accepts)
@@ -44,7 +52,9 @@
 // "purpose help me debugging"). That is the one place the server returns a
 // sender's words, and it returns them only to the sender who is the curator.
 //
-// NEVER LOGGED. No line here writes prose, or any part of it, anywhere.
+// NEVER LOGGED. No line here writes prose, or any part of it, to a log. The
+// one place prose leaves this file other than to the later stages is `keep`,
+// above: the stripped text, by the author's decision of 2026-12-21.
 'use strict';
 
 const crypto = require('crypto');
@@ -62,6 +72,7 @@ function createIntake(opts) {
   const now      = opts.now || (() => Date.now());
   const minChars = opts.minChars, maxChars = opts.maxChars;
   const process  = opts.process || null;
+  const keep     = opts.keep || null;
 
   // ── State, all of it in memory ───────────────────────────────────────────
   let day = '', dayKey = null;          // the date the counts below belong to
@@ -106,20 +117,32 @@ function createIntake(opts) {
     if (i === -1) return;
     const p = pending[i];
     pending.splice(i, 1);
-    if (outcome) writeRecord(p.node, outcome, 'intake', reason, extra);
+    if (!outcome) return;
+    const rec = writeRecord(p.node, outcome, 'intake', reason, extra);
+    // KEPT (2026-12-21): the stripped text, with the record of what was
+    // decided and why. Not one the sender replaced with another.
+    const K = settings.keep;
+    if (keep && rec && K && K.responses && outcome !== 'replaced' &&
+        (outcome === 'published' || K.declined)) {
+      try { keep(Object.assign({}, rec, { text: p.prose })); }
+      catch (_) { /* a copy that cannot be kept must not stop the reply */ }
+    }
   }
 
   function writeRecord(node, outcome, decidedBy, reason, extra) {
+    let rec = null;
     try {
-      record(Object.assign({
+      rec = Object.assign({
         date:        roll(),                            // the date only, no time
         outcome:     outcome,
         node_parent: 'butterflydreaming.org/n/' + node,
         decided_by:  decidedBy,
         reason:      reason,
         versions:    { checks: checks.VERSION },
-      }, extra || {}));
+      }, extra || {});
+      record(rec);
     } catch (_) { /* a record that cannot be written must not stop the reply */ }
+    return rec;
   }
 
   // How long a reader must have had the node open before Send works.

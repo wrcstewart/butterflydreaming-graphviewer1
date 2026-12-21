@@ -62,7 +62,9 @@
       'Screening and rewriting use an outside AI service. Before it sees a ' +
       'response, checks on our own server look for anything that could ' +
       'identify you or another person, and a response that contains it is not ' +
-      'sent on. Nothing about you or your device is sent.',
+      'sent on. Nothing about you or your device is sent. ButterflyDreaming ' +
+      'keeps a private copy of your response, with identifying details ' +
+      'removed, to improve how responses are reviewed.',
 
       'You are free to keep or share your own words elsewhere. If you do, ' +
       'others may connect them with you.',

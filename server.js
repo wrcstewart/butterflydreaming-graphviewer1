@@ -58,6 +58,41 @@ function writeDecisionRecord(rec) {
   }
 }
 
+// KEPT RESPONSES (the author, 2026-12-21): the STRIPPED text of each response
+// that was accepted and decided, with its decision record, one line each, in
+// a file of its own beside the decision records. Outside the served folder,
+// outside Memgraph (which is dumped to backups/ and Dropbox) and readable
+// only by this user. Written only while `keep.responses` is on. A plain file
+// for now; a disc database "can be considered later" (the author).
+const KEPT_FILE = path.join(RESPONSE_DATA_DIR, 'kept_responses.jsonl');
+function writeKeptResponse(entry) {
+  try {
+    fs.mkdirSync(RESPONSE_DATA_DIR, { recursive: true, mode: 0o700 });
+    fs.appendFileSync(KEPT_FILE, JSON.stringify(entry) + '\n', { mode: 0o600 });
+  } catch (err) {
+    console.warn('[responses] a response could not be kept (' + (err && err.code || 'error') + ')');
+  }
+}
+// `keep.days`: a kept response older than that many days is deleted. Run at
+// start and once a day. Each line carries its date (the date only).
+function pruneKeptResponses() {
+  const days = RESPONSE_SETTINGS.keep.days;
+  if (!days || !fs.existsSync(KEPT_FILE)) return;
+  try {
+    const cut = new Date(Date.now() - days * 86400000);
+    const cutDay = cut.getFullYear() + '-' + String(cut.getMonth() + 1).padStart(2, '0') + '-' +
+                   String(cut.getDate()).padStart(2, '0');
+    const lines = fs.readFileSync(KEPT_FILE, 'utf8').split('\n').filter(Boolean);
+    const kept = lines.filter((l) => { try { return String(JSON.parse(l).date) >= cutDay; } catch (_) { return false; } });
+    if (kept.length !== lines.length) {
+      fs.writeFileSync(KEPT_FILE, kept.map((l) => l + '\n').join(''), { mode: 0o600 });
+      console.log('[responses] kept responses past ' + days + ' days deleted: ' + (lines.length - kept.length));
+    }
+  } catch (err) {
+    console.warn('[responses] kept responses could not be pruned (' + (err && err.code || 'error') + ')');
+  }
+}
+
 // THE ALLOW-LIST: every capitalised word in BD's own texts and node names. A
 // word on it is never stripped from a response, so a reader can write about
 // Hardy, Orpheus or Zhuangzi. A PUBLISHED RESPONSE does not add to it unless
@@ -206,9 +241,12 @@ const responseIntake = createIntake({
   allow:    () => RESPONSE_ALLOW.words,
   record:   writeDecisionRecord,
   process:  processResponse,
+  keep:     writeKeptResponse,
   minChars: responseMessages.MIN_CHARS,
   maxChars: responseMessages.MAX_CHARS,
 });
+pruneKeptResponses();
+setInterval(pruneKeptResponses, 24 * 3600 * 1000).unref();
 
 // The sender's network address, for the daily cap only. Behind the tunnel the
 // real address is in a header; the socket's own address is the tunnel. It is

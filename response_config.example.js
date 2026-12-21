@@ -30,4 +30,11 @@ module.exports = {
   strip: {
     keep_first_letter: true,    // "Janet" is sent on as "J****"; false: "*****"
   },
+  // What is kept of a response once it is decided. Only ever the STRIPPED
+  // text, in kept_responses.jsonl beside this file. Off if left out.
+  keep: {
+    responses: false,           // true: keep the stripped text with its decision record
+    declined:  true,            // false: keep only those that were published
+    days:      0,               // delete a kept response after this many days; 0 = no limit
+  },
 };

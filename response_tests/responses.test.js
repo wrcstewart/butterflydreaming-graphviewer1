@@ -702,3 +702,82 @@ test('intake: a later stage that fails declines the response and leaves nothing 
   assert.strictEqual(r.records[0].reason, 'publish_failed');
   assert.strictEqual(r.intake.pendingCount(), 0);
 });
+
+// ── 2026-12-21: what is kept of a response ───────────────────────────────
+function rigKeep(keep, process) {
+  const state = { t: T0, records: [], kept: [] };
+  const settings = Object.assign(
+    settingsWith({ box: true, sending: true, publishing: !!process, curator_only: false }),
+    { keep: Object.assign({}, ALL_OFF.keep, keep) });
+  const intake = createIntake({
+    settings, allow: () => ALLOW, record: (r) => state.records.push(r), now: () => state.t,
+    keep: (e) => state.kept.push(e),
+    minChars: MSG.MIN_CHARS, maxChars: MSG.MAX_CHARS, process: process || undefined });
+  const c = {};
+  intake.nodeOpened(c, N1, true);
+  state.t += 61000;
+  state.send = (prose) => {
+    state.t += 3000;
+    return intake.send(c, { node: N1, prose, settings: [] }, { curationOk: false, network: '203.0.113.7' });
+  };
+  return state;
+}
+const NAMED = 'My friend Janet read this poem to me years ago by the water.';
+
+test('keep: off by default, and nothing is kept', () => {
+  assert.strictEqual(ALL_OFF.keep.responses, false);
+  const r = rigKeep({});
+  assert.strictEqual(r.send(NAMED).code, 'received');
+  assert.strictEqual(r.kept.length, 0);
+});
+
+test('keep: on, the STRIPPED text is kept with its record, never the words as typed', async () => {
+  const r = rigKeep({ responses: true }, async () => ({ outcome: 'declined', reason: 'test_reason',
+                                                        extra: { decided_by: 'screen', score: 0.4 } }));
+  await r.send(NAMED).processing;
+  assert.strictEqual(r.kept.length, 1);
+  const k = r.kept[0];
+  assert.ok(k.text.includes('J****'));
+  assert.ok(!JSON.stringify(k).includes('Janet'));
+  assert.strictEqual(k.outcome, 'declined');
+  assert.strictEqual(k.reason, 'test_reason');
+  assert.strictEqual(k.score, 0.4);
+  assert.ok(!JSON.stringify(k).includes('203.0.113'));     // no network address
+  // the decision record itself still holds no words
+  assert.ok(!('text' in r.records[0]));
+  assert.ok(!JSON.stringify(r.records).includes('poem'));
+});
+
+test('keep: declined off keeps only what was published', async () => {
+  let r = rigKeep({ responses: true, declined: false }, async () => ({ outcome: 'declined', reason: 'x' }));
+  await r.send(GOOD).processing;
+  assert.strictEqual(r.kept.length, 0);
+  r = rigKeep({ responses: true, declined: false }, async () => ({ outcome: 'published', reason: 'x' }));
+  await r.send(GOOD).processing;
+  assert.strictEqual(r.kept.length, 1);
+});
+
+test('keep: a send refused before the queue is not kept', () => {
+  const r = rigKeep({ responses: true });
+  assert.notStrictEqual(r.send('Janet Smith').code, 'received');
+  assert.strictEqual(r.kept.length, 0);
+});
+
+test('keep: the settings file is checked', () => {
+  withFile('module.exports = { keep: { responses: true, days: 90 } };', (f) => {
+    const s = loadResponseSettings(f).settings;
+    assert.strictEqual(s.keep.responses, true);
+    assert.strictEqual(s.keep.declined, true);
+    assert.strictEqual(s.keep.days, 90);
+  });
+  withFile('module.exports = { keep: { responses: "yes" } };', (f) => {
+    assert.strictEqual(loadResponseSettings(f).source, 'failed');
+  });
+  withFile('module.exports = { keep: { days: -1 } };', (f) => {
+    assert.strictEqual(loadResponseSettings(f).source, 'failed');
+  });
+});
+
+test('notice: says a stripped copy is kept', () => {
+  assert.ok(MSG.NOTICE[2].includes('keeps a private copy'));
+});

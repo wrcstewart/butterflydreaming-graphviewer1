@@ -6,6 +6,25 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-21 — a response's stripped text is kept, privately
+
+- The author's decision, replacing "BD does not keep a reader's original
+  words": a response as accepted has had identifying details stripped and
+  is released as CC0, so BD keeps it; what was declined, with what decided
+  it, is "potentially very valuable information".
+- Only the STRIPPED text is kept, never the words as typed, with the
+  decision record (date, node answered, outcome, stage, reason, scores). No
+  network address, nothing about the device. It goes to a file of its own
+  outside the served folder, the database and the backups. A plain file for
+  now.
+- Settings `keep.responses` (off unless the private file says so),
+  `keep.declined`, `keep.days` (a time limit; 0 = none).
+- A send refused before the queue is not kept: the sender is told to change
+  it and send again.
+- The notice gains a sentence saying a private copy is kept with identifying
+  details removed (a draft for the author and his solicitor).
+- Canaries GREEN, build 2026-12-21a.
+
 ## 2026-12-20 — the response window closes when a response is sent
 
 - The author: after a send "the send button remains the same as does the

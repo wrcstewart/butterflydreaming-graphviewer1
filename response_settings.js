@@ -83,10 +83,25 @@ const ALL_OFF = Object.freeze({
   strip: Object.freeze({
     keep_first_letter: true,
   }),
+  // WHAT IS KEPT OF A RESPONSE (the author, 2026-12-21). This replaces the
+  // brief's "BD does not keep a reader's original words". His reasoning: a
+  // response as accepted has had identifying details stripped and is released
+  // as CC0, so BD may keep it, privately; and what was declined, with what
+  // decided it, is "potentially very valuable information".
+  //   - Only the STRIPPED text is ever kept. The words as typed are not.
+  //   - It goes to a file of its own beside the decision records, outside
+  //     the served folder, the database and the backups (server.js).
+  //   - Off unless the private file says so, like every switch here.
+  keep: Object.freeze({
+    responses: false,   // keep the stripped text of a response once it is decided
+    declined:  true,    // ... including one that was not published (needs `responses`)
+    days:      0,       // delete a kept response after this many days; 0 = no limit
+  }),
 });
 
 // The allowed range of each number, [least, most].
 const TIMING_RANGE = { notice_pause_seconds: [0, 120], queue_hold_seconds: [0, 600] };
+const KEEP_DAYS_RANGE = [0, 36500];
 const LIMITS_RANGE = {
   min_seconds_on_node: [0, 3600], per_session: [1, 100], per_network_per_day: [1, 1000],
   system_per_hour: [1, 100000], system_per_day: [1, 1000000], pending_per_node: [1, 1000],
@@ -209,6 +224,28 @@ function loadResponseSettings(filePath) {
     }
   }
 
+  const keep = Object.assign({}, ALL_OFF.keep);
+  if ('keep' in raw) {
+    if (!raw.keep || typeof raw.keep !== 'object') {
+      bad = true; problems.push('keep must be a group of settings');
+    } else {
+      Object.keys(raw.keep).forEach((k) => {
+        if (!(k in ALL_OFF.keep)) { problems.push('unknown name ignored: keep.' + k); return; }
+        const v = raw.keep[k];
+        if (k === 'days') {
+          if (!Number.isInteger(v) || v < KEEP_DAYS_RANGE[0] || v > KEEP_DAYS_RANGE[1]) {
+            bad = true;
+            problems.push('keep.days must be a whole number from ' + KEEP_DAYS_RANGE[0] + ' to ' + KEEP_DAYS_RANGE[1]);
+            return;
+          }
+          keep[k] = v; return;
+        }
+        if (typeof v !== 'boolean') { bad = true; problems.push('keep.' + k + ' must be true or false'); return; }
+        keep[k] = v;
+      });
+    }
+  }
+
   // A SWITCH THAT NEEDS ANOTHER. Publishing with nothing to rewrite, or with
   // sending off, cannot mean anything, so it is treated as a mistake in the
   // file and not quietly accepted.
@@ -224,7 +261,8 @@ function loadResponseSettings(filePath) {
     settings: Object.freeze({ responses: Object.freeze(responses), rewrite,
                               timing: Object.freeze(timing),
                               limits: Object.freeze(limits),
-                              strip:  Object.freeze(strip) }),
+                              strip:  Object.freeze(strip),
+                              keep:   Object.freeze(keep) }),
     source: 'file',
     problems,
   };
@@ -241,6 +279,8 @@ function describeResponseSettings(loaded) {
          ' min_on_node=' + s.limits.min_seconds_on_node + 's' +
          ' curator_exempt=' + s.limits.curator_exempt +
          ' hub_threshold=' + s.limits.hub_threshold +
+         ' keep=' + (s.keep.responses ? (s.keep.declined ? 'all' : 'published') +
+                     (s.keep.days ? '/' + s.keep.days + 'd' : '') : 'no') +
          ' (from ' + loaded.source + ')' +
          (loaded.problems.length ? ' PROBLEMS: ' + loaded.problems.join('; ') : '');
 }
