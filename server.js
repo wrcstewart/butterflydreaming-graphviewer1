@@ -149,6 +149,8 @@ const responsePublish    = require('./response_publish');
 const { standInRewrite } = require('./response_stages/stand_in_rewrite');
 const { createReferrals } = require('./response_referrals');
 const { createMailer }    = require('./response_mail');
+const { createEntityStage }     = require('./response_stages/entity_model');
+const { createLocalModelStage } = require('./response_stages/local_model');
 
 // ── LIVE UPDATE (2026-12-20) ──────────────────────────────────────────────
 // The author: a new node not showing until the page is reloaded "is serious".
@@ -216,6 +218,17 @@ function nextStandInNumber() {
 const responseReferrals = createReferrals({ file: path.join(RESPONSE_DATA_DIR, 'referrals.json') });
 const responseMailer = createMailer(RESPONSE_SETTINGS.mail);
 function referralCount() { try { return responseReferrals.count(); } catch (_) { return -1; } }
+
+// THE LOCAL LAYERS (increment 4, 2026-12-21). Made only when their switch is
+// 'trial'; null otherwise. In trial they answer the trial page and decide
+// nothing about any response: processResponse does not call them.
+const responseEntityStage = RESPONSE_SETTINGS.stages.entity_model === 'trial'
+  ? createEntityStage({ model: RESPONSE_SETTINGS.stages.entity_name,
+                        threshold: RESPONSE_SETTINGS.stages.entity_threshold })
+  : null;
+const responseLocalStage = RESPONSE_SETTINGS.stages.local_model === 'trial'
+  ? createLocalModelStage({ model: RESPONSE_SETTINGS.stages.local_name })
+  : null;
 
 async function processResponse(item, ctx) {
   if (RESPONSE_SETTINGS.rewrite !== 'stand_in' || !ctx || ctx.curationOk !== true) {
@@ -1609,6 +1622,55 @@ app.post('/api/referrals/:id/decline', requireCuration, (req, res) => {
       versions: { checks: responseChecks.VERSION } });
     res.json({ ok: true, waiting: Math.max(0, referralCount()) });
   } catch (_) { res.status(500).json({ error: 'referral_file_unreadable' }); }
+});
+
+// THE TRIAL PAGE (increment 4, 2026-12-21). For the curator only: type an
+// INVENTED sentence and see what each stage would do with it. Nothing is
+// stored, nothing is published and NOTHING IS LOGGED: the text, the stripped
+// text and the model's answers go back to the page and nowhere else. This is
+// the curator's debugging view, the one place the server returns free text.
+//
+// POST /api/response-trial   body { text }   (text at most 2000 characters)
+//   -> { stage1: { refuse, kinds, stripped },
+//        stage2: null | { verdict, reason, kinds, stripped, ms, version },
+//        stage3: null | { verdict, reason, detail, ms, version } }
+//   stage2 is null when its switch is off; stage3 likewise, and also when
+//   stage 1 or 2 stopped the text (a later stage never reads what an earlier
+//   one stopped).
+app.get('/response-trial', (req, res) => {
+  res.sendFile(require('path').join(__dirname, 'response_trial.html'));
+});
+
+app.post('/api/response-trial', requireCuration, async (req, res) => {
+  const typed = req.body && req.body.text;
+  if (typeof typed !== 'string' || !typed.trim() || typed.length > 2000) {
+    return res.status(400).json({ error: 'bad_text' });
+  }
+  try {
+    try { await refreshResponseAllow(); } catch (_) {}
+    const text = responseChecks.normalise(typed);
+    const one = responseChecks.check(text, RESPONSE_ALLOW.words);
+    const out = { stage1: { refuse: one.refuse, kinds: responseChecks.countKinds(one.finds), stripped: one.stripped },
+                  stage2: null, stage3: null,
+                  switches: { entity_model: RESPONSE_SETTINGS.stages.entity_model,
+                              local_model: RESPONSE_SETTINGS.stages.local_model } };
+    let current = one.stripped;
+    let stopped = !!one.refuse;
+    if (!stopped && responseEntityStage) {
+      const two = await responseEntityStage.run(text, RESPONSE_ALLOW.words, one.stripped);
+      out.stage2 = { verdict: two.verdict, reason: two.reason, kinds: responseChecks.countKinds(two.finds),
+                     stripped: two.stripped, ms: two.ms, version: two.version };
+      if (two.verdict === 'pass') current = two.stripped; else stopped = true;
+    }
+    if (!stopped && responseLocalStage) {
+      const three = await responseLocalStage.run(current);
+      out.stage3 = { verdict: three.verdict, reason: three.reason, detail: three.detail,
+                     ms: three.ms, version: three.version };
+    }
+    res.json(out);
+  } catch (_) {
+    res.status(500).json({ error: 'trial_failed' });
+  }
 });
 
 // POST /api/create-subfamily

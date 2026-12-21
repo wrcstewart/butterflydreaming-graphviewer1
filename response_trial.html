@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Response trial</title>
+<!--
+  THE TRIAL PAGE (increment 4, 2026-12-21). For the curator only. Type an
+  INVENTED sentence and see what each checking stage would do with it:
+
+    stage 1  the pattern checks (the same ones a reader's page runs)
+    stage 2  the small entity model on this machine (names, places)
+    stage 3  the large local model (indirect identifiers, distress, abuse)
+
+  Nothing typed here is stored, published or logged. This file holds nothing
+  private: the one request it makes carries the curation code in a header and
+  the server refuses it without one. Not linked from anywhere a reader goes.
+
+  The code is kept for this tab only (sessionStorage) and never printed.
+-->
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0b0b0f; color: #e6e6e6; font: 17px/1.5 -apple-system, system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px 14px 60px; }
+  h1 { font-size: 1.3em; margin: 0 0 4px; }
+  h2 { font-size: 1.05em; margin: 0 0 6px; }
+  .sub { color: #a8a8b0; margin: 0 0 16px; }
+  label { display: block; font-size: 0.85em; color: #b8b8c0; margin: 12px 0 3px; }
+  input, textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px;
+    background: #15151b; color: #f2f2f2; border: 1px solid #6a6a74; border-radius: 4px; padding: 8px; }
+  textarea { min-height: 7em; resize: vertical; }
+  button { font: inherit; font-weight: 600; padding: 9px 16px; border-radius: 4px; cursor: pointer;
+    background: #f2f2f2; color: #0b0b0f; border: 2px solid #f2f2f2; margin-top: 12px; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  .stage { border: 2px solid #5a5a64; border-radius: 6px; padding: 10px 12px 12px; margin: 18px 0 0; background: #101014; }
+  .stage.stop { border-style: dashed; border-color: #f2f2f2; }
+  .verdict { font-weight: 700; margin: 0 0 6px; }
+  .quote { white-space: pre-wrap; background: #17171d; border-left: 4px solid #8a8a94; padding: 8px 10px; margin: 6px 0 0; font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; }
+  .meta { color: #a8a8b0; font-size: 0.85em; margin: 6px 0 0; }
+  #status { font-weight: 600; margin: 12px 0 0; }
+  table { border-collapse: collapse; margin: 6px 0 0; }
+  td { padding: 2px 14px 2px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Response trial</h1>
+  <p class="sub">Type an invented sentence to see what each checking stage would do with it. Nothing typed here is stored, published or logged. Please do not paste a real reader's words.</p>
+
+  <label for="code">Curation code</label>
+  <input id="code" type="password" autocomplete="off" inputmode="numeric" maxlength="8">
+
+  <label for="text">An invented response</label>
+  <textarea id="text" maxlength="2000" spellcheck="false"></textarea>
+
+  <button id="go" type="button">Try it</button>
+  <p id="status" role="status"></p>
+
+  <div id="out"></div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  const codeEl = document.getElementById('code');
+  const textEl = document.getElementById('text');
+  const goEl = document.getElementById('go');
+  const statusEl = document.getElementById('status');
+  const outEl = document.getElementById('out');
+  try { codeEl.value = sessionStorage.getItem('bd_ref_code') || ''; } catch (_) {}
+
+  // What each code means, in plain words.
+  const KIND = {
+    contact_detail: 'contact detail', clock_time: 'time or date', name_listed: 'name (from the lists)',
+    place_or_organisation: 'place or organisation', identity_phrase: 'identity phrase',
+    unknown_capitalised_word: 'capitalised word not in BD\'s texts', hidden_text: 'hidden text',
+    word_list: 'word-list signal', other_script: 'another script',
+    model_person: 'person', model_nickname: 'nickname', model_place: 'place',
+    model_organisation: 'organisation', model_address: 'address', model_contact: 'contact detail',
+    model_other: 'other detail',
+  };
+  const REASON = {
+    not_english: 'not in English', hidden_text: 'mostly not words', stripped_too_short: 'too little left after stripping',
+    stage_failed: 'the stage did not answer (treated as stop)', indirect_identifier: 'an indirect identifier',
+    distress: 'distress', abuse: 'abuse',
+  };
+
+  // el(tag, cls, text): a new element. Text is always set as text, never as HTML.
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function kindsLine(kinds) {
+    const keys = Object.keys(kinds || {});
+    if (!keys.length) return 'Nothing taken out.';
+    return 'Taken out: ' + keys.map((k) => kinds[k] + ' × ' + (KIND[k] || k)).join(', ') + '.';
+  }
+  function box(title, stopped, verdictText) {
+    const b = el('div', 'stage' + (stopped ? ' stop' : ''));
+    b.appendChild(el('h2', '', title));
+    b.appendChild(el('p', 'verdict', (stopped ? '✖ STOP: ' : '✔ ') + verdictText));
+    outEl.appendChild(b);
+    return b;
+  }
+  function off(title, why) {
+    const b = el('div', 'stage');
+    b.appendChild(el('h2', '', title));
+    b.appendChild(el('p', 'meta', why));
+    outEl.appendChild(b);
+  }
+
+  function show(r) {
+    outEl.textContent = '';
+    const one = r.stage1;
+    let b = box('Stage 1: the pattern checks', !!one.refuse, one.refuse ? (REASON[one.refuse] || one.refuse) : 'goes on');
+    b.appendChild(el('p', 'meta', kindsLine(one.kinds)));
+    b.appendChild(el('div', 'quote', one.stripped));
+
+    if (r.stage2) {
+      const two = r.stage2;
+      const stop = two.verdict !== 'pass';
+      b = box('Stage 2: the small entity model', stop, stop ? (REASON[two.reason] || two.reason) : 'goes on');
+      if (!stop) {
+        b.appendChild(el('p', 'meta', kindsLine(two.kinds)));
+        b.appendChild(el('div', 'quote', two.stripped));
+      }
+      b.appendChild(el('p', 'meta', 'Model time ' + two.ms + ' ms. ' + two.version));
+    } else {
+      off('Stage 2: the small entity model', one.refuse ? 'Not run: stage 1 stopped the text.' :
+        'Switched off (stages.entity_model is "' + r.switches.entity_model + '").');
+    }
+
+    if (r.stage3) {
+      const three = r.stage3;
+      const stop = three.verdict !== 'pass';
+      b = box('Stage 3: the large local model', stop, stop ? (REASON[three.reason] || three.reason) : 'passes');
+      if (three.detail) {
+        const t = el('table');
+        [['Indirect identifier', three.detail.indirect_identifier], ['Distress', three.detail.distress], ['Abuse', three.detail.abuse]]
+          .forEach((row) => { const tr = el('tr'); tr.appendChild(el('td', '', row[0])); tr.appendChild(el('td', '', row[1])); t.appendChild(tr); });
+        b.appendChild(t);
+      }
+      b.appendChild(el('p', 'meta', 'Time ' + (three.ms / 1000).toFixed(1) + ' s. ' + three.version));
+    } else {
+      const earlier = one.refuse || (r.stage2 && r.stage2.verdict !== 'pass');
+      off('Stage 3: the large local model', earlier ? 'Not run: an earlier stage stopped the text.' :
+        'Switched off (stages.local_model is "' + r.switches.local_model + '").');
+    }
+  }
+
+  async function run() {
+    const text = textEl.value;
+    if (!text.trim()) { statusEl.textContent = 'Type a sentence first.'; return; }
+    try { sessionStorage.setItem('bd_ref_code', codeEl.value); } catch (_) {}
+    goEl.disabled = true;
+    statusEl.textContent = 'Working… the large model can take up to a minute the first time.';
+    try {
+      const res = await fetch('/api/response-trial', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-BD-Curation-Code': codeEl.value },
+        body: JSON.stringify({ text }),
+      });
+      if (res.status === 403) { statusEl.textContent = '✖ The curation code was not accepted.'; outEl.textContent = ''; return; }
+      if (!res.ok) { statusEl.textContent = '✖ The trial could not be run (' + res.status + ').'; outEl.textContent = ''; return; }
+      show(await res.json());
+      statusEl.textContent = '';
+    } catch (_) {
+      statusEl.textContent = '✖ The server could not be reached.';
+    } finally {
+      goEl.disabled = false;
+    }
+  }
+  goEl.addEventListener('click', run);
+})();
+</script>
+</body>
+</html>

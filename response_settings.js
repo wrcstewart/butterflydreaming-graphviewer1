@@ -116,7 +116,22 @@ const ALL_OFF = Object.freeze({
     pass:    '',        // its app password
     to:      '',        // where the notice goes
   }),
+  // THE LOCAL LAYERS (increment 4, 2026-12-21). Each stage has its own
+  // switch: 'off', or 'trial'. In trial a stage can be tried on the trial
+  // page (/response-trial, curator only) and decides nothing about any
+  // response. There is no 'on' yet: nothing that acts on a real response
+  // has been built, so the word is refused here.
+  stages: Object.freeze({
+    entity_model:     'off',     // stage 2, the small entity model
+    entity_name:      'gliner',  // which one the entity service is asked for
+    entity_threshold: 0.5,       // how sure it must be, above 0 and below 1
+    local_model:      'off',     // stage 3, the large local model
+    local_name:       '',        // its Ollama name, e.g. gpt-oss-safeguard:20b
+  }),
 });
+
+const STAGE_MODES = ['off', 'trial'];
+const ENTITY_NAMES = ['gliner', 'gliner2', 'opf'];
 
 // The allowed range of each number, [least, most].
 const TIMING_RANGE = { notice_pause_seconds: [0, 120], queue_hold_seconds: [0, 600] };
@@ -302,6 +317,31 @@ function loadResponseSettings(filePath) {
     }
   }
 
+  const stages = Object.assign({}, ALL_OFF.stages);
+  if ('stages' in raw) {
+    if (!raw.stages || typeof raw.stages !== 'object') {
+      bad = true; problems.push('stages must be a group of settings');
+    } else {
+      Object.keys(raw.stages).forEach((k) => {
+        if (!(k in ALL_OFF.stages)) { problems.push('unknown name ignored: stages.' + k); return; }
+        const v = raw.stages[k];
+        if (k === 'entity_model' || k === 'local_model') {
+          if (STAGE_MODES.indexOf(v) === -1) { bad = true; problems.push('stages.' + k + ' must be one of: ' + STAGE_MODES.join(', ')); return; }
+        } else if (k === 'entity_name') {
+          if (ENTITY_NAMES.indexOf(v) === -1) { bad = true; problems.push('stages.entity_name must be one of: ' + ENTITY_NAMES.join(', ')); return; }
+        } else if (k === 'entity_threshold') {
+          if (typeof v !== 'number' || !(v > 0 && v < 1)) { bad = true; problems.push('stages.entity_threshold must be a number above 0 and below 1'); return; }
+        } else if (typeof v !== 'string' || v.length > 100 || !/^[A-Za-z0-9._:\/-]*$/.test(v)) {
+          bad = true; problems.push('stages.local_name must be a model name'); return;
+        }
+        stages[k] = v;
+      });
+      if (!bad && stages.local_model !== 'off' && !stages.local_name) {
+        bad = true; problems.push('stages.local_model is not off but stages.local_name is empty');
+      }
+    }
+  }
+
   // A SWITCH THAT NEEDS ANOTHER. Publishing with nothing to rewrite, or with
   // sending off, cannot mean anything, so it is treated as a mistake in the
   // file and not quietly accepted.
@@ -320,7 +360,8 @@ function loadResponseSettings(filePath) {
                               strip:  Object.freeze(strip),
                               keep:   Object.freeze(keep),
                               refer:  Object.freeze(refer),
-                              mail:   Object.freeze(mail) }),
+                              mail:   Object.freeze(mail),
+                              stages: Object.freeze(stages) }),
     source: 'file',
     problems,
   };
@@ -341,9 +382,13 @@ function describeResponseSettings(loaded) {
                      (s.keep.days ? '/' + s.keep.days + 'd' : '') : 'no') +
          ' refer_curator_sends=' + s.refer.curator_sends +
          ' mail=' + (s.mail.enabled ? 'on' : 'off') +
+         ' entity_model=' + s.stages.entity_model +
+         (s.stages.entity_model !== 'off' ? '(' + s.stages.entity_name + '@' + s.stages.entity_threshold + ')' : '') +
+         ' local_model=' + s.stages.local_model +
+         (s.stages.local_model !== 'off' ? '(' + s.stages.local_name + ')' : '') +
          ' (from ' + loaded.source + ')' +
          (loaded.problems.length ? ' PROBLEMS: ' + loaded.problems.join('; ') : '');
 }
 
 module.exports = { loadResponseSettings, describeResponseSettings, privateFilePath,
-                   ALL_OFF, REWRITE_MODES };
+                   ALL_OFF, REWRITE_MODES, STAGE_MODES, ENTITY_NAMES };

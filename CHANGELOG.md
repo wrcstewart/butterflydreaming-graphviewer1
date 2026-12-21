@@ -6,6 +6,34 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-21 — the local layers, on test text only (increment 4)
+
+- **Stage 2, the small entity model.** A small service on this machine
+  (`response_stages/entity_service.py`, listening on 127.0.0.1 only, never
+  online when running, never printing the text it is given) marks people,
+  nicknames, places and organisations; `response_stages/entity_model.js`
+  masks them on top of stage 1's masking. Strip, do not stop. Fails closed.
+  Three open models can be loaded and compared (GLiNER PII, GLiNER2 PII,
+  OpenAI Privacy Filter, all Apache 2.0).
+- Two things the first measurement taught, both now in the stage: the models
+  mark ordinary nouns ("funeral", "students") as people and places, so a
+  marked stretch counts only if it holds a word that is not ordinary English,
+  or a capital where no sentence begins; and the model must read the text as
+  typed, not as stage 1 left it. The dictionary is the `word-list` package
+  (MIT) with the Mac's own word list.
+- **Stage 3, the large local model** (`response_stages/local_model.js`,
+  through Ollama): indirect identifiers, distress, abuse, answered in a fixed
+  form; the rules are applied by the code, not the model. The text sits
+  between markers made afresh for each call. Fails closed.
+- **The standing test set** runs with one command
+  (`node response_tests/run_test_set.js`) and writes a report. The set and
+  the report are kept outside this folder: they hold invented abuse and
+  invented distress.
+- **The trial page**, `/response-trial`, curator only: type an invented
+  sentence and see what each stage would do. Nothing is stored or logged.
+- Settings group `stages`: each stage 'off' or 'trial'. Neither stage reads
+  or decides anything about a real response. Canaries RED, build 2026-12-21f.
+
 ## 2026-12-21 — the notice says identifying material is removed
 
 - The notice's third paragraph said a response containing identifying

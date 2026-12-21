@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <!-- STAGE 2 OF THE RESPONSE SYSTEM: the small entity models, as a service
+       on 127.0.0.1:8765 (response_stages/entity_service.py). Added
+       2026-12-21, increment 4. It loads all three models (about 3.5 GB of
+       memory) so that the settings file can choose among them and the test
+       set can compare them. It does not go online and never prints the text
+       it is given. Stop it with:
+         launchctl bootout gui/$UID/uk.virtualfictions.bd.entity -->
+  <key>Label</key><string>uk.virtualfictions.bd.entity</string>
+  <key>ProgramArguments</key><array>
+    <string>/Users/williamstewart2/BD_response_models/venv/bin/python</string>
+    <string>/Users/williamstewart2/butterflydreaming_graphviewer1/response_stages/entity_service.py</string>
+    <string>--models</string><string>gliner,gliner2,opf</string>
+    <string>--port</string><string>8765</string>
+  </array>
+  <key>WorkingDirectory</key><string>/Users/williamstewart2/butterflydreaming_graphviewer1</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>30</integer>
+  <key>StandardOutPath</key><string>/private/tmp/bd_entity.log</string>
+  <key>StandardErrorPath</key><string>/private/tmp/bd_entity.log</string>
+</dict></plist>

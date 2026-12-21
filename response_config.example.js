@@ -52,4 +52,15 @@ module.exports = {
     pass:    '',
     to:      'curator@example.com',
   },
+  // The local layers (increment 4). 'off' or 'trial'. In trial a stage can be
+  // tried on /response-trial (curator only) and decides nothing about any
+  // response. Stage 2 needs the entity service running
+  // (response_stages/entity_service.py); stage 3 needs Ollama.
+  stages: {
+    entity_model:     'off',      // stage 2, the small entity model
+    entity_name:      'gliner',   // gliner | gliner2 | opf
+    entity_threshold: 0.5,        // how sure it must be, above 0 and below 1
+    local_model:      'off',      // stage 3, the large local model
+    local_name:       '',         // its Ollama name, e.g. 'gpt-oss-safeguard:20b'
+  },
 };
