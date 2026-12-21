@@ -18,6 +18,7 @@
 //     mail   the frozen `mail` settings: { enabled, host, port, user, pass, to }.
 //     opts.transport  a ready transport with sendMail(message), for tests.
 //     opts.pageUrl    the referral page's address, for the message.
+//     opts.now        a function returning a Date, for tests (default: now).
 //   returns { enabled, notify }
 //
 //   notify(waiting)  returns a promise of true (sent) or false (off, or it
@@ -28,11 +29,33 @@
 
 const SUBJECT = 'ButterflyDreaming: a response is waiting for your decision';
 
-function bodyFor(waiting, pageUrl) {
+// sentLine(when): the "Sent:" line of the message, e.g.
+// "Sent: 21 December 2026, 14:58 (UK time)". Added 2026-12-21 at the author's
+// request ("belt and braces"): a mail app shows when the message ARRIVED on
+// that device, which on a phone that fetches every 15 minutes is not when BD
+// sent it.
+//   when  a Date; anything else means now.
+function sentLine(when) {
+  const d = when instanceof Date && !isNaN(when) ? when : new Date();
+  const f = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/London', day: 'numeric', month: 'long', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', hour12: false });
+  const p = {};
+  for (const part of f.formatToParts(d)) p[part.type] = part.value;
+  return 'Sent: ' + p.day + ' ' + p.month + ' ' + p.year + ', ' +
+         p.hour + ':' + p.minute + ' (UK time)';
+}
+
+//   bodyFor(waiting, pageUrl, when)
+//     waiting  how many referrals are waiting (less than 1 is shown as 1).
+//     pageUrl  the referral page's address.
+//     when     a Date for the "Sent:" line; left out means now.
+function bodyFor(waiting, pageUrl, when) {
   const n = Number.isInteger(waiting) && waiting > 0 ? waiting : 1;
   return [
     'A response has been set aside for you to decide.',
     '',
+    sentLine(when),
     'Waiting now: ' + n,
     '',
     'To read and decide: ' + pageUrl,
@@ -65,7 +88,7 @@ function createMailer(mail, opts) {
     if (!on) return false;
     try {
       await getTransport().sendMail({
-        from: mail.user, to: mail.to, subject: SUBJECT, text: bodyFor(waiting, pageUrl) });
+        from: mail.user, to: mail.to, subject: SUBJECT, text: bodyFor(waiting, pageUrl, o.now ? o.now() : new Date()) });
       return true;
     } catch (err) {
       // The code only: a provider's error text can repeat the address.
@@ -78,4 +101,4 @@ function createMailer(mail, opts) {
   return { enabled: on, notify };
 }
 
-module.exports = { createMailer, bodyFor, SUBJECT };
+module.exports = { createMailer, bodyFor, sentLine, SUBJECT };

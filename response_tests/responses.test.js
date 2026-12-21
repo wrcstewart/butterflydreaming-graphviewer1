@@ -785,7 +785,7 @@ test('notice: says a stripped copy is kept', () => {
 // ── increment 7: the referral file, the email, their settings ────────────
 const os7 = require('os'), fs7 = require('fs'), path7 = require('path');
 const { createReferrals } = require('../response_referrals');
-const { createMailer, bodyFor } = require('../response_mail');
+const { createMailer, bodyFor, sentLine } = require('../response_mail');
 function tmpRefFile() {
   return path7.join(fs7.mkdtempSync(path7.join(os7.tmpdir(), 'bdref-')), 'referrals.json');
 }
@@ -844,6 +844,15 @@ test('mail: off unless every detail is given; the message holds a number and a l
   assert.ok(sent[0].text.includes('https://example.org/referrals'));
   assert.strictEqual(M.notify.length, 1);                 // a number is all it takes
   assert.ok(bodyFor(0, 'u').includes('Waiting now: 1'));
+  // The time BD sent it, in UK time whatever the server's own zone: winter
+  // (GMT) and summer (one hour ahead).
+  assert.strictEqual(sentLine(new Date('2026-12-21T14:58:00Z')), 'Sent: 21 December 2026, 14:58 (UK time)');
+  assert.strictEqual(sentLine(new Date('2026-07-01T08:05:00Z')), 'Sent: 1 July 2026, 09:05 (UK time)');
+  assert.ok(bodyFor(1, 'u', new Date('2026-12-21T14:58:00Z')).includes('Sent: 21 December 2026, 14:58 (UK time)'));
+  const timed = [];
+  await createMailer(on, { transport: { sendMail: async (m) => { timed.push(m); } },
+    now: () => new Date('2026-12-21T14:58:00Z') }).notify(1);
+  assert.ok(timed[0].text.includes('Sent: 21 December 2026, 14:58 (UK time)'));
 });
 
 test('mail: a failure to send is reported as false and never thrown', async () => {
