@@ -24,6 +24,8 @@ The full commit history in `git log` is authoritative; this file is the friendli
 - Test setting `refer.curator_sends`: a send with the curation code is
   referred instead of published, so the page can be tried before the stages
   that refer exist.
+- The email's link is to butterflydreaming.net, where the viewer is served
+  (the .org landing page has no such page). Canaries RED, build 2026-12-21c.
 - Canaries BLUE, build 2026-12-21b.
 
 ## 2026-12-21 — a response's stripped text is kept, privately

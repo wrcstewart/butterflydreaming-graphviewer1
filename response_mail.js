@@ -44,7 +44,10 @@ function bodyFor(waiting, pageUrl) {
 
 function createMailer(mail, opts) {
   const o = opts || {};
-  const pageUrl = o.pageUrl || 'https://butterflydreaming.org/referrals';
+  // The viewer is served at butterflydreaming.NET (and graph.virtualfictions.uk).
+  // butterflydreaming.org is the landing page and has no /referrals: a link
+  // there gives "not found" (checked 2026-12-21).
+  const pageUrl = o.pageUrl || 'https://butterflydreaming.net/referrals';
   const on = !!(mail && mail.enabled && mail.host && mail.user && mail.pass && mail.to);
   let transport = o.transport || null;
 
