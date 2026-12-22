@@ -66,7 +66,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = '2026-12-22h';
+  const VERSION = '2026-12-22k';
 
   const KINDS = ['contact_detail', 'clock_time', 'name_listed', 'place_or_organisation',
                  'identity_phrase', 'unknown_capitalised_word', 'hidden_text', 'typed_bracket',
@@ -162,7 +162,9 @@
     'december christmas easter god lord english british scottish welsh irish french ' +
     'german spanish italian greek latin roman chinese japanese indian american european ' +
     'african asian russian christian buddhist hindu muslim jewish taoist daoist zen tao ' +
-    'dao bible ok tv ai bd butterflydreaming');
+    'dao bible ok tv ai bd butterflydreaming ' +
+    // Public names that say nothing about the writer (the author, 2026-12-22).
+    'google');
 
   function words(s) { const o = Object.create(null); s.split(/\s+/).forEach((w) => { if (w) o[w] = true; }); return o; }
 

@@ -6,6 +6,13 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-22 — Google is an allowed word
+
+- The author, from a trial: "Google" was stripped as an unknown capitalised
+  word. It is now in the list of ordinary capitalised words the client
+  screening leaves in (`ORDINARY_CAPS`, `response_checks.js` 2026-12-22k).
+- Canaries BLUE, build 2026-12-22k.
+
 ## 2026-12-22 — the reader's page strips; the server sees only what is left
 
 - The author: the first screen exists to keep a reader's personal details

@@ -312,6 +312,10 @@ test('checks: a name from BD\'s texts goes when it stands beside a name that is 
   assert.deepStrictEqual(c('I think Hardy and Margaret would have agreed about this.').finds, []);
 });
 
+test('checks: Google is an allowed word', () => {
+  assert.deepStrictEqual(kindsOf('You can check Google for the rest of this poem if you like.'), []);
+});
+
 test('checks: two names side by side are one stretch', () => {
   const r = chk('It reminded me of how Sarah Whitcombe used to read aloud.');
   assert.strictEqual(r.finds.length, 1);
