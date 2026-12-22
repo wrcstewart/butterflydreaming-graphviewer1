@@ -1707,6 +1707,7 @@ if (typeof ReadableStream !== 'undefined' && !ReadableStream.prototype[Symbol.as
 // worse: everything after it is a SCRIPT, so it is a hard stop rather than a
 // line filter. Reading a Kolam program aloud would be alarming, not merely
 // useless.
+const SPEECH_LABEL_RE = /[ \t]*\[(?:person|name|place|organisation|contact detail|email|phone number|web address|postcode|number|time|identifying detail|meeting details|removed)\][ \t]*/g;
 function speechTextFrom(raw) {
   if (!raw || typeof raw !== 'string') return '';
   const mod = raw.search(/^%%bd_module\b/m);
@@ -1729,6 +1730,12 @@ function speechTextFrom(raw) {
   // than the gap. A comma gives the short pause a listener needs to hear
   // that something is missing.
   t = t.replace(/[ \t]*\u25A0+[ \t]*/g, ', ');
+  // 2026-12-22, later the same day — the mark became a LABEL in square
+  // brackets, "[person]" (LABELS in response_checks.js; that file is not
+  // loaded here, so the list is written out and a test compares the two).
+  // The voice pauses for a label as it did for the squares. Only these
+  // exact labels: BD's own prose may hold other brackets, such as [CEA].
+  t = t.replace(SPEECH_LABEL_RE, ', ');
   t = t.replace(/([A-Za-z0-9])_(?=[A-Za-z0-9])/g, '$1 ');
   t = t.replace(/<<([a-z]+)(?::[0-9a-fA-F-]{36})?>>([\s\S]*?)<<\/>>/g, '$2');
   // 2026-09-04 — a SPACED dash is a pause; a word-internal hyphen is not.
@@ -2545,7 +2552,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-22e' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-22f' };
 
 let bdViewTitleText = '';
 

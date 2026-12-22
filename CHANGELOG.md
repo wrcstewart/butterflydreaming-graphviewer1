@@ -6,6 +6,32 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-22 — a removed stretch is a label: [person], [phone number]
+
+- The author: the plain noun for what was removed helps the later models
+  make sense of a message. So each removed stretch becomes a label in
+  square brackets saying its kind and nothing else: [person], [name] (a
+  capitalised word BD does not know), [place], [organisation], [email],
+  [phone number], [web address], [postcode], [number], [time],
+  [identifying detail], [meeting details], [removed] (`LABELS`, `spans()`
+  and `render()` in `response_checks.js`, version 2026-12-22f). This
+  replaces the three squares of earlier the same day.
+- The same labels side by side become one; where finds overlap, the longest
+  gives the label. A find may carry `sub` to say more closely what it is.
+- A reader's own square brackets are removed by the first screen (the two
+  characters; the words between stay), so a bracket in what goes on was put
+  there by the screening. BD's own nodes are not touched: this runs only on
+  a reader's response.
+- Rude words are no longer looked for by the local screen (the author:
+  they identify nobody, and the outside service may want them when it
+  judges a response before rewording it). The kind `word_list` is gone.
+  Nothing of a reader's is published until that service exists.
+- The large local model reads the same labelled text that goes on from
+  stage 2, and answers in two lists, "identifying" and "meeting", which
+  only choose the label.
+- The speaking voice pauses for a label, as it did for the squares.
+- Canaries RED, build 2026-12-22f.
+
 ## 2026-12-22 — a removed stretch is three squares, with no first letter
 
 - The author: a first letter and one asterisk per letter "seems like a

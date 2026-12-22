@@ -77,7 +77,7 @@ function extras(text, finds, entry) {
     let i = low.indexOf(lc(x));
     while (i >= 0) { targets.push([i, i + x.length]); i = low.indexOf(lc(x), i + 1); }
   });
-  return (finds || []).filter((f) => !targets.some(([a, b]) => f.start < b && f.end > a))
+  return (finds || []).filter((f) => f.kind !== 'typed_bracket' && !targets.some(([a, b]) => f.start < b && f.end > a))
     .map((f) => text.slice(f.start, f.end));
 }
 
@@ -198,7 +198,7 @@ async function main() {
     const beforeRows = whole.map((e, i) => score(e, already[i]));
     say('## The large local model (stage 3)');
     say('');
-    say('Since 2026-12-22 this stage removes; it does not judge. It reads each response with a label ("[a name]", "[a place]") in place of whatever stage 1' +
+    say('Since 2026-12-22 this stage removes; it does not judge. It reads each response with a label ("[person]", "[place]") in place of whatever stage 1' +
         (chosen ? ' and model ' + use : ' (no small model: ' + use + ' was not measured)') +
         ' removed, and names further stretches to take out: identifying or meeting detail with no name in it.');
     say('');

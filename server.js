@@ -1667,7 +1667,7 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
       if (two.verdict === 'pass') finds = finds.concat(two.finds); else stopped = true;
     }
     if (!stopped && responseLocalStage) {
-      // The model reads labels ("[a name]"), not the marks: see local_model.js.
+      // The model reads the labelled text, as it goes on from stage 2: see local_model.js.
       const three = await responseLocalStage.run(text, finds, RESPONSE_ALLOW.words);
       out.stage3 = { read: three.read, verdict: three.verdict, reason: three.reason,
                      taken: three.finds.map((f) => text.slice(f.start, f.end)),

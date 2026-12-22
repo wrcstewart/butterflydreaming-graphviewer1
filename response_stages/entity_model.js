@@ -5,8 +5,8 @@
 // person, a nickname, a place or an organisation, and takes them out.
 //
 // STRIP, DO NOT STOP (the author, 2026-12-19): what is found is taken out
-// and the rest goes on, exactly as in stage 1, and with stage 1's mark: three
-// squares for a stretch of any length (render() in response_checks.js).
+// and the rest goes on, exactly as in stage 1, and with stage 1's labels:
+// "[person]", "[place]" (render() and LABELS in response_checks.js).
 //
 // ORDINARY WORDS ARE LEFT ALONE (added the same day, after the first
 // measurement). The models mark generic nouns as people and places:
@@ -243,7 +243,7 @@ function createEntityStage(opts) {
                    score: typeof s.score === 'number' ? s.score : 0 });
     }
 
-    // What goes on: every find so far, stage 1's and this stage's, as marks.
+    // What goes on: every find so far, stage 1's and this stage's, as labels.
     const stripped = render(text, before.concat(finds));
     return { verdict: 'pass', reason: null, finds, stripped,
              ms: Number.isInteger(body.ms) ? body.ms : 0, ran_on: 'local', version };

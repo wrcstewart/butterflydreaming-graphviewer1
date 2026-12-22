@@ -204,32 +204,70 @@ const ALLOW = new Set(['Hardy', 'Zhuangzi', 'Elsie', 'The', 'Water']);
 const chk = (t, o) => C.check(C.normalise(t), ALLOW, o);
 const kindsOf = (t) => chk(t).finds.map((f) => f.kind);
 
-test('checks: a name is replaced by the mark, three squares', () => {
+test('checks: a name is replaced by a label in square brackets', () => {
   const r = chk('I read this with Janet at the hospice and it helped.');
   assert.deepStrictEqual(kindsOf('I read this with Janet at the hospice and it helped.'), ['name_listed']);
-  assert.strictEqual(r.stripped, 'I read this with ■■■ at the hospice and it helped.');
+  assert.strictEqual(r.stripped, 'I read this with [person] at the hospice and it helped.');
   assert.strictEqual(r.composite, 'I read this with ***Janet*** at the hospice and it helped.');
   assert.strictEqual(r.refuse, null);
 });
 
-test('checks: the mark is the same for any stretch, and marks with only spaces between become one', () => {
-  assert.strictEqual(C.MARK, '■■■');
-  // Short or long, a name or a number: nothing of its length or first letter shows.
+test('checks: a label says the kind and nothing else; the same labels side by side become one', () => {
+  // Short or long: nothing of its length or first letter shows.
   assert.strictEqual(chk('I read this with Al at the hospice and it helped a lot.').stripped,
                      chk('I read this with Bartholomew at the hospice and it helped a lot.').stripped);
   const R = (t, finds) => C.render(t, finds);
   const t = 'Janet Smith 07700 900123, then more words';
-  // name + name + number, spaces only between: one mark. The comma is kept.
+  // name + name, spaces only between: one label. A different label stays apart. The comma is kept.
   assert.strictEqual(R(t, [{ start: 0, end: 5, kind: 'name_listed' }, { start: 6, end: 11, kind: 'name_listed' },
-                           { start: 12, end: 24, kind: 'contact_detail' }]), '■■■, then more words');
-  // Words between two finds keep them apart; overlapping finds give one mark; order does not matter.
-  assert.strictEqual(R('ask Janet or Smith now', [{ start: 13, end: 18, kind: 'x' }, { start: 4, end: 9, kind: 'x' }]), 'ask ■■■ or ■■■ now');
-  assert.strictEqual(R('ask Janet Smith now', [{ start: 4, end: 15, kind: 'x' }, { start: 10, end: 15, kind: 'y' }]), 'ask ■■■ now');
+                           { start: 12, end: 24, kind: 'contact_detail', sub: 'phone' }]), '[person] [phone number], then more words');
+  // An unknown word beside a person, place or organisation is part of that name, whichever comes first.
+  assert.strictEqual(R(t, [{ start: 0, end: 5, kind: 'unknown_capitalised_word' }, { start: 6, end: 11, kind: 'model_person' }]),
+                     '[person] 07700 900123, then more words');
+  assert.strictEqual(R(t, [{ start: 0, end: 5, kind: 'model_place' }, { start: 6, end: 11, kind: 'unknown_capitalised_word' }]),
+                     '[place] 07700 900123, then more words');
+  // Words between two finds keep them apart; order does not matter; an unknown kind gives a neutral label.
+  assert.strictEqual(R('ask Janet or Smith now', [{ start: 13, end: 18, kind: 'x' }, { start: 4, end: 9, kind: 'x' }]), 'ask [removed] or [removed] now');
+  // Overlapping finds give one label, that of the longest; at the same length, the one that says more.
+  assert.strictEqual(R('ask Janet Smith now', [{ start: 10, end: 15, kind: 'name_listed' }, { start: 4, end: 15, kind: 'model_indirect', sub: 'meeting' }]), 'ask [meeting details] now');
+  assert.strictEqual(R('ask Janet now', [{ start: 4, end: 9, kind: 'unknown_capitalised_word' }, { start: 4, end: 9, kind: 'model_place' }]), 'ask [place] now');
   // No finds, or finds that make no sense: the text as it is.
   assert.strictEqual(R('plain words', []), 'plain words');
   assert.strictEqual(R('plain words', [{ start: 5, end: 99, kind: 'x' }]), 'plain words');
-  // A reader cannot type the mark: it is outside the allowed characters, so it is itself taken out.
-  assert.ok(kindsOf('this poem ■■■ is what my grandmother used to say to me').includes('other_script'));
+});
+
+test('checks: each kind of contact detail has its own label', () => {
+  const r = chk('Ring 07700 900123 or write to someone@example.com, see www.example.com and post to SW1A 1AA, ref 123456, ok.');
+  assert.strictEqual(r.stripped, 'Ring [phone number] or write to [email], see [web address] and post to [postcode], ref [number], ok.');
+  assert.strictEqual(chk('I used to teach at the Hallam University before all this happened.').stripped,
+                     'I used to teach at the [organisation] before all this happened.');
+  assert.strictEqual(chk('We met one evening on Quillfeather Lane before all this happened.').stripped,
+                     'We met one evening on [place] before all this happened.');
+  // Every label is one the speaking voice knows to pause for (the list is written out in viewer.js).
+  const viewer = require('fs').readFileSync(require('path').join(__dirname, '..', 'viewer.js'), 'utf8');
+  const line = viewer.split('\n').find((l) => l.startsWith('const SPEECH_LABEL_RE'));
+  assert.ok(line);
+  for (const label of C.LABELS) assert.ok(line.includes(label.slice(1, -1)), label);
+});
+
+test('checks: a reader\'s own square brackets are removed, the words inside stay', () => {
+  const r = chk('I read this [twice over] with [person] in mind and it helped me.');
+  assert.strictEqual(r.stripped, 'I read this twice over with person in mind and it helped me.');
+  assert.deepStrictEqual(r.finds.map((f) => f.kind), ['typed_bracket', 'typed_bracket', 'typed_bracket', 'typed_bracket']);
+  assert.strictEqual(r.refuse, null);
+  // So a bracket in what goes on was put there by the checks.
+  const n = chk('I read this [aloud] with Janet at the hospice and it helped.').stripped;
+  assert.strictEqual(n, 'I read this aloud with [person] at the hospice and it helped.');
+  // An address spelled with brackets goes whole.
+  assert.strictEqual(chk('write to me on someone [at] example [dot] com whenever you like to').stripped,
+                     'write to me on [email] whenever you like to');
+});
+
+test('checks: rude words are not looked for here (they are the outside service\'s)', () => {
+  assert.ok(!C.KINDS.includes('word_list'));
+  const rude = Buffer.from('ZnVja2luZw==', 'base64').toString();
+  const t = 'this is a ' + rude + ' good poem and I mean that kindly';
+  assert.deepStrictEqual(chk(t).finds, []);
 });
 
 test('checks: a name in BD\'s own texts is left in; an unknown capitalised word is not', () => {
@@ -241,7 +279,7 @@ test('checks: a name in BD\'s own texts is left in; an unknown capitalised word 
 test('checks: two names side by side are one stretch', () => {
   const r = chk('It reminded me of how Sarah Whitcombe used to read aloud.');
   assert.strictEqual(r.finds.length, 1);
-  assert.strictEqual(r.stripped, 'It reminded me of how ■■■ used to read aloud.');
+  assert.strictEqual(r.stripped, 'It reminded me of how [person] used to read aloud.');
 });
 
 test('checks: a name in lower case, and at the start of a sentence', () => {
@@ -432,7 +470,7 @@ test('intake: stripping happens on the server, and only the curator gets the two
   assert.strictEqual(out.debug, undefined);
   assert.ok(!JSON.stringify(out).includes('Janet'));
   out = r.send(r.conn(), text + ' Truly.', { ctx: { curationOk: true, network: 'x' } });
-  assert.strictEqual(out.debug.stripped, 'I read this with ■■■ at the hospice and it helped. Truly.');
+  assert.strictEqual(out.debug.stripped, 'I read this with [person] at the hospice and it helped. Truly.');
   assert.strictEqual(out.debug.composite, 'I read this with ***Janet*** at the hospice and it helped. Truly.');
   assert.deepStrictEqual(r.records[0].stripped, { name_listed: 1 });
   assert.ok(!JSON.stringify(r.records).includes('Janet'));
@@ -509,7 +547,7 @@ test('every code the intake can return has a wording', () => {
 test('checks: characters from other alphabets and emoji are taken out', () => {
   const r = chk('this poem is what my grandmother 王秀英 used to say to me 😀 often');
   assert.deepStrictEqual(r.finds.map((f) => f.kind), ['other_script', 'other_script']);
-  assert.strictEqual(r.stripped, 'this poem is what my grandmother ■■■ used to say to me ■■■ often');
+  assert.strictEqual(r.stripped, 'this poem is what my grandmother [removed] used to say to me [removed] often');
   assert.strictEqual(r.refuse, null);
   assert.ok(kindsOf('the name Иван comes to mind when I read this one').includes('other_script'));
 });
@@ -525,7 +563,7 @@ test('checks: look-alike digits and letters are folded and then caught', () => {
   assert.ok(kindsOf('you can ring me on ٠٧٧٠٠٩٠٠١٢٣ any evening at all').includes('other_script'));
   const r = chk('I read this aloud with 𝓙𝓪𝓷𝓮𝓽 at the hospice today.');
   assert.deepStrictEqual(r.finds.map((f) => f.kind), ['name_listed']);
-  assert.strictEqual(r.stripped, 'I read this aloud with ■■■ at the hospice today.');
+  assert.strictEqual(r.stripped, 'I read this aloud with [person] at the hospice today.');
 });
 
 test('checks: accents, curly quotes, dashes and pounds are ordinary', () => {
@@ -697,7 +735,7 @@ test('intake: with publishing on, the stripped text goes on and one record says 
   const out = await res.processing;
   assert.strictEqual(out.published, NEW_ID);
   assert.strictEqual(r.calls.length, 1);
-  assert.ok(r.calls[0].item.prose.includes('■■■') && !r.calls[0].item.prose.includes('Janet'));      // stripped before it goes on
+  assert.ok(r.calls[0].item.prose.includes('[person]') && !r.calls[0].item.prose.includes('Janet'));      // stripped before it goes on
   assert.ok(!r.calls[0].item.prose.includes('Janet'));
   assert.strictEqual(r.calls[0].ctx.curationOk, true);
   assert.strictEqual(r.records.length, 1);
@@ -752,7 +790,7 @@ test('keep: on, the STRIPPED text is kept with its record, never the words as ty
   await r.send(NAMED).processing;
   assert.strictEqual(r.kept.length, 1);
   const k = r.kept[0];
-  assert.ok(k.text.includes('■■■') && !k.text.includes('Janet'));
+  assert.ok(k.text.includes('[person]') && !k.text.includes('Janet'));
   assert.ok(!JSON.stringify(k).includes('Janet'));
   assert.strictEqual(k.outcome, 'declined');
   assert.strictEqual(k.reason, 'test_reason');
@@ -921,7 +959,7 @@ test('stage 2: a marked name is replaced by the mark', async () => {
   const S = createEntityStage({ ordinary: ORD, fetch: fakeSpans([{ start: 8, end: 13, label: 'person', score: 0.9 }]) });
   const r = await S.run(text, null);
   assert.strictEqual(r.verdict, 'pass');
-  assert.strictEqual(r.stripped, 'my mate ■■■ said so');
+  assert.strictEqual(r.stripped, 'my mate [person] said so');
   assert.deepStrictEqual(r.finds.map((f) => f.kind), ['model_person']);
 });
 
@@ -954,7 +992,7 @@ test('stage 2: a word from BD\'s own texts is left alone, whatever its capitals'
   const text = 'my mate said zhuangzi so';
   const S = createEntityStage({ ordinary: ORD, fetch: fakeSpans([{ start: 13, end: 21, label: 'person', score: 0.99 }]) });
   assert.strictEqual((await S.run(text, new Set(['Zhuangzi']))).stripped, text);
-  assert.strictEqual((await S.run(text, null)).stripped, 'my mate said ■■■ so');
+  assert.strictEqual((await S.run(text, null)).stripped, 'my mate said [person] so');
 });
 
 test('stage 2: reads the text as typed and adds to what stage 1 found', async () => {
@@ -964,12 +1002,12 @@ test('stage 2: reads the text as typed and adds to what stage 1 found', async ()
   const S = createEntityStage({ ordinary: ORD, fetch: fakeSpans([{ start: 0, end: 16, label: 'person', score: 0.99 }], { capture }) });
   const r = await S.run(text, null, earlier);
   assert.strictEqual(capture[0].text, text);              // the model saw the words, not the marks
-  assert.strictEqual(r.stripped, '■■■ said so');
+  assert.strictEqual(r.stripped, '[person] said so');
   // A stretch stage 1 took in full is not counted again; what goes on still carries stage 1's mark.
   const S2 = createEntityStage({ ordinary: ORD, fetch: fakeSpans([{ start: 9, end: 16, label: 'person', score: 0.99 }]) });
   const r2 = await S2.run(text, null, earlier);
   assert.strictEqual(r2.finds.length, 0);
-  assert.strictEqual(r2.stripped, 'Margaret ■■■ said so');
+  assert.strictEqual(r2.stripped, 'Margaret [name] said so');
   // Earlier finds that are not a list are a fault, not something to guess at.
   assert.strictEqual((await S2.run(text, null, 'Margaret O****** said so')).reason, 'stage_failed');
 });
@@ -1002,14 +1040,18 @@ function fakeChat(content, opts) {
     return { ok: o.ok !== false, json: async () => ({ message: { content, thinking: 'ignored' } }) };
   };
 }
-const FORM = (list) => JSON.stringify({ remove: list });
+// A stretch given as words is 'identifying'; as [words, 'meeting'] it is an arrangement to meet.
+const FORM = (list) => JSON.stringify({
+  identifying: list.filter((x) => !Array.isArray(x)),
+  meeting: list.filter((x) => Array.isArray(x)).map((x) => x[0]),
+});
 
 test('stage 3: what the model names is taken out, and only that', async () => {
   const text = 'My sister who runs the bakery by the station says this is what kneading feels like.';
   const S = createLocalModelStage({ model: 'm', fetch: fakeChat(FORM(['who runs the bakery by the station'])) });
   const r = await S.run(text, []);
   assert.strictEqual(r.verdict, 'pass');
-  assert.strictEqual(r.stripped, 'My sister ■■■ says this is what kneading feels like.');
+  assert.strictEqual(r.stripped, 'My sister [identifying detail] says this is what kneading feels like.');
   assert.deepStrictEqual(r.finds, [{ start: 10, end: 44, kind: 'model_indirect' }]);
   assert.strictEqual(r.read, text);
   // Nothing named: the text goes on as it came.
@@ -1019,24 +1061,24 @@ test('stage 3: what the model names is taken out, and only that', async () => {
   assert.deepStrictEqual(none.finds, []);
   // Capitals, quotation marks and a closing full stop in the model's copy do not matter; half a word is made whole.
   const loose = await createLocalModelStage({ model: 'm', fetch: fakeChat(FORM(['"The Bakery by the stat."'])) }).run(text, []);
-  assert.strictEqual(loose.stripped, 'My sister who runs ■■■ says this is what kneading feels like.');
+  assert.strictEqual(loose.stripped, 'My sister who runs [identifying detail] says this is what kneading feels like.');
 });
 
-test('stage 3: it works over what stages 1 and 2 found, and marks side by side become one', async () => {
+test('stage 3: it works over what stages 1 and 2 found, and its find takes in theirs', async () => {
   const text = 'Meet me in the yard behind Quillfeather Lane after the reading and bring the poem with you.';
   const s = text.indexOf('Quillfeather'), e = s + 'Quillfeather Lane'.length;
   const before = [{ start: s, end: e, kind: 'model_place' }];
   const capture = [];
   const S = createLocalModelStage({ model: 'm',
-    fetch: fakeChat(FORM(['in the yard behind [a place]', '[a place]', 'after the reading']), { capture }) });
+    fetch: fakeChat(FORM([['in the yard behind [place]', 'meeting'], '[place]', ['after the reading', 'meeting']]), { capture }) });
   const r = await S.run(text, before);
   assert.strictEqual(capture[0].messages[1].content.split('\n')[1],
-    'Meet me in the yard behind [a place] after the reading and bring the poem with you.');
+    'Meet me in the yard behind [place] after the reading and bring the poem with you.');
   assert.strictEqual(r.verdict, 'pass');
-  assert.strictEqual(r.stripped, 'Meet me ■■■ and bring the poem with you.');
+  assert.strictEqual(r.stripped, 'Meet me [meeting details] and bring the poem with you.');
   // A label alone is not a new find.
-  assert.ok(r.finds.every((f) => f.kind === 'model_indirect'));
-  assert.strictEqual(r.finds.length, 2);       // the place with its lead-in, and the when; '[a place]' named alone adds none
+  assert.ok(r.finds.every((f) => f.kind === 'model_indirect' && f.sub === 'meeting'));
+  assert.strictEqual(r.finds.length, 2);       // the place with its lead-in, and the when; '[place]' named alone adds none
 });
 
 test('stage 3: BD\'s own words are left alone, and too little left stops it', async () => {
@@ -1059,7 +1101,7 @@ test('stage 3: the text sits between markers it does not contain, and is not in 
   assert.strictEqual(r.verdict, 'pass');
   const sent = capture[0];
   assert.strictEqual(sent.stream, false);
-  assert.deepStrictEqual(sent.format.required, ['remove']);
+  assert.deepStrictEqual(sent.format.required, ['identifying', 'meeting']);
   assert.ok(!sent.messages[0].content.includes(text));               // instructions hold no reader's words
   const lines = sent.messages[1].content.split('\n');
   assert.strictEqual(lines[0], lines[lines.length - 1]);             // the same marker before and after
@@ -1073,28 +1115,27 @@ test('stage 3: the text sits between markers it does not contain, and is not in 
   assert.ok(capture[1].messages[1].content.startsWith('MARK-B\n'));
 });
 
-test('stage 3: the model reads labels, not the marks', () => {
-  const text = 'My friend Janet Smith from Leeds rang 07700 900123 and called me a twit.';
+test('stage 3: the model reads the labels, and no bracket a reader typed', () => {
+  const text = 'My friend Janet Smith from Leeds rang 07700 900123 [twice].';
   const at = (w) => ({ start: text.indexOf(w), end: text.indexOf(w) + w.length });
   const finds = [
-    Object.assign(at('twit'), { kind: 'word_list' }),
+    Object.assign(at('['), { kind: 'typed_bracket' }),
+    Object.assign(at(']'), { kind: 'typed_bracket' }),
     Object.assign(at('Smith'), { kind: 'model_person' }),
     Object.assign(at('Janet'), { kind: 'unknown_capitalised_word' }),
     Object.assign(at('Leeds'), { kind: 'model_place' }),
-    Object.assign(at('07700 900123'), { kind: 'contact_detail' }),
+    Object.assign(at('07700 900123'), { kind: 'contact_detail', sub: 'phone' }),
   ];
-  assert.strictEqual(relabel(text, finds),
-    'My friend [a name] from [a place] rang [a contact detail] and called me a t***.');
+  assert.strictEqual(relabel(text, finds), 'My friend [person] from [place] rang [phone number] twice.');
+  // It is the same text as goes on from stage 2.
+  assert.strictEqual(relabel(text, finds), C.render(text, finds));
   // Overlapping finds give one label; an unknown kind gives a neutral one.
   assert.strictEqual(relabel('see Janet Smith now', [{ start: 4, end: 15, kind: 'model_person' }, { start: 10, end: 15, kind: 'name_listed' }]),
-    'see [a name] now');
+    'see [person] now');
   assert.strictEqual(relabel('abc def', [{ start: 0, end: 3, kind: 'something_new' }]), '[removed] def');
   // Nothing found, or finds that make no sense: the text as it is.
   assert.strictEqual(relabel('plain words', []), 'plain words');
   assert.strictEqual(relabel('plain words', [{ start: 5, end: 99, kind: 'model_person' }]), 'plain words');
-  // Neither an asterisk nor the mark stands in for a name.
-  assert.ok(!relabel(text, finds).includes('■'));
-  assert.ok(!/\*/.test(relabel(text, finds.filter((f) => f.kind !== 'word_list'))));
 });
 
 test('stage 3: stops when it cannot do the job, and fails closed', async () => {
@@ -1110,9 +1151,11 @@ test('stage 3: stops when it cannot do the job, and fails closed', async () => {
   await stop({ model: 'm', fetch: fakeChat('', { throws: true }) });                    // not running
   await stop({ model: 'm', fetch: fakeChat('', { ok: false }) });                       // an error
   await stop({ model: 'm', fetch: fakeChat('PASS') });                                  // not the form
-  await stop({ model: 'm', fetch: fakeChat('{"remove":"short"}') });                    // not a list
-  await stop({ model: 'm', fetch: fakeChat('{"remove":[1]}') });                        // not words
-  await stop({ model: 'm', fetch: fakeChat('{"remove":[],"publish":"yes"}') });         // one extra
+  await stop({ model: 'm', fetch: fakeChat('{"identifying":"short","meeting":[]}') });           // not a list
+  await stop({ model: 'm', fetch: fakeChat('{"identifying":[1],"meeting":[]}') });               // not words
+  await stop({ model: 'm', fetch: fakeChat('{"identifying":[]}') });                             // one list missing
+  await stop({ model: 'm', fetch: fakeChat('{"remove":["short"]}') });                           // the old form
+  await stop({ model: 'm', fetch: fakeChat('{"identifying":[],"meeting":[],"publish":"yes"}') }); // one extra
   await stop({ model: 'm', fetch: fakeChat(FORM(new Array(13).fill('short'))) });       // too many
   await stop({ fetch: fakeChat(FORM([])) });                                            // no model named
   await stop({ model: 'm', marker: () => 'short', fetch: fakeChat(FORM([])) });         // marker always inside the text

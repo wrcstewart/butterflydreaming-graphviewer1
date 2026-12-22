@@ -10,13 +10,23 @@
 // who runs the bakery by the station") is the business of the later stages.
 //
 // STRIP, DO NOT STOP (the author, 2026-12-19 and 2026-12-20). Whatever is
-// found is taken out and the rest goes on. Each stripped stretch becomes the
-// same mark, three squares, whatever it held: "Janet Smith" becomes
-// "\u25A0\u25A0\u25A0" and so does a phone number (the author, 2026-12-22,
-// replacing first letter plus asterisks: a letter and a length made it "a
-// guessing game", and the mark should show that this is screening). Two
-// things still stop a response here: too little left after the stripping,
-// and text that is mostly not words.
+// found is taken out and the rest goes on. Each stripped stretch becomes a
+// LABEL in square brackets that says what kind of thing stood there and
+// nothing else: "Janet Smith" becomes "[person]", a phone number
+// "[phone number]" (the author, 2026-12-22: the plain noun helps the later
+// models make sense of the message. It replaces the three squares of earlier
+// that day, and before them first letter plus asterisks.) See LABELS below.
+// Two things still stop a response here: too little left after the
+// stripping, and text that is mostly not words.
+//
+// A READER'S OWN SQUARE BRACKETS ARE REMOVED (the author, 2026-12-22), the
+// two characters only, the words between them stay. So a square bracket in
+// what goes on was always put there by the screening.
+//
+// RUDE WORDS ARE NOT LOOKED FOR HERE any more (the author, 2026-12-22): they
+// do not identify anyone, so they are the outside service's business, which
+// may want them for judging how heated a response is before it rewords it.
+// NOTHING OF A READER'S MAY BE PUBLISHED UNTIL THAT SERVICE EXISTS.
 //
 //   check(text, allow, opts) returns
 //     { refuse, finds, stripped, composite, left }
@@ -28,9 +38,11 @@
 //   opts    { minChars }  the fewest characters that may be left. Default 20.
 //   refuse  null, or a message code: 'not_english', 'hidden_text' or
 //           'stripped_too_short'.
-//   finds   [{ start, end, kind }], in order, not overlapping. `kind` is one
-//           of KINDS below.
-//   stripped   the text with each find replaced by the mark: render(text,
+//   finds   [{ start, end, kind, sub? }], in order, not overlapping. `kind`
+//           is one of KINDS below. `sub`, where present, says more closely
+//           what it is ('email', 'phone', 'web', 'postcode', 'number',
+//           'organisation') and only chooses the label.
+//   stripped   the text with each find replaced by its label: render(text,
 //              finds). THIS is what goes on. It is NOT the length of `text`.
 //   composite  the whole text with *** before and after each find. For the
 //              curator's debugging view only; it holds everything typed.
@@ -41,10 +53,10 @@
 (function (root) {
   'use strict';
 
-  const VERSION = '2026-12-22c';
+  const VERSION = '2026-12-22f';
 
   const KINDS = ['contact_detail', 'clock_time', 'name_listed', 'place_or_organisation',
-                 'identity_phrase', 'unknown_capitalised_word', 'hidden_text', 'word_list',
+                 'identity_phrase', 'unknown_capitalised_word', 'hidden_text', 'typed_bracket',
                  'other_script'];
 
   // ENGLISH ONLY, FOR NOW (the author, 2026-12-20). Every check here reads
@@ -139,15 +151,7 @@
     'african asian russian christian buddhist hindu muslim jewish taoist daoist zen tao ' +
     'dao bible ok tv ai bd butterflydreaming');
 
-  // Words that can't be sent. Kept turned by thirteen letters so that this
-  // file can be read without meeting them; unturned once, here.
-  const BAD_STEMS = rot13('shpx fuvg phag jnax avtt snttb').split(' ');
-  const BAD_WORDS = rot13('ovgpu onfgneq gjng nefrubyr nffubyr fyhg juber ergneq fcnfgvp cnxv').split(' ');
-
   function words(s) { const o = Object.create(null); s.split(/\s+/).forEach((w) => { if (w) o[w] = true; }); return o; }
-  function rot13(s) {
-    return s.replace(/[a-z]/g, (c) => String.fromCharCode((c.charCodeAt(0) - 97 + 13) % 26 + 97));
-  }
 
   // ── Patterns ─────────────────────────────────────────────────────────────
 
@@ -163,25 +167,25 @@
   // ordinary word counts only with a capital or with "8th".
   function realMonth(m) { return !/\b(?:may|march|mar)\b/.test(m) || /\d(?:st|nd|rd|th)/i.test(m); }
 
-  // Each: [kind, regular expression, which group, an extra test]. All are
-  // global and case-blind.
+  // Each: [kind, regular expression, which group, an extra test, sub]. All
+  // are global and case-blind.
   const PATTERNS = [
     // Web links, bare addresses, email addresses (and spelled-out ones).
-    ['contact_detail', /\b(?:https?:\/\/|www\.)[^\s<>"']+/gi],
-    ['contact_detail', /\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/gi],
-    ['contact_detail', /\b[a-z0-9._-]+\s+(?:at|\(at\)|\[at\])\s+[a-z0-9-]+\s+(?:dot|\(dot\)|\[dot\])\s+(?:com|co|org|net|uk|io|me)(?:\s+(?:dot)\s+uk)?\b/gi],
-    ['contact_detail', /\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|co\.uk|org\.uk|org|net|io|app|info|biz|uk|xyz|dev)\b(?:\/[^\s]*)?/gi],
+    ['contact_detail', /\b(?:https?:\/\/|www\.)[^\s<>"']+/gi, 0, null, 'web'],
+    ['contact_detail', /\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/gi, 0, null, 'email'],
+    ['contact_detail', /\b[a-z0-9._-]+\s+(?:at|\(at\)|\[at\])\s+[a-z0-9-]+\s+(?:dot|\(dot\)|\[dot\])\s+(?:com|co|org|net|uk|io|me)(?:\s+(?:dot)\s+uk)?\b/gi, 0, null, 'email'],
+    ['contact_detail', /\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|co\.uk|org\.uk|org|net|io|app|info|biz|uk|xyz|dev)\b(?:\/[^\s]*)?/gi, 0, null, 'web'],
     // Handles.
-    ['contact_detail', /(?:^|[^a-z0-9._%+-])(@[a-z0-9_.]{2,})/gi, 1],
-    ['contact_detail', /\b(?:insta|instagram|ig|snap|snapchat|tiktok|twitter|telegram|discord|whatsapp|kik|skype)\s*[:=-]\s*@?[a-z0-9_.]{2,}/gi],
+    ['contact_detail', /(?:^|[^a-z0-9._%+-])(@[a-z0-9_.]{2,})/gi, 1, null, 'web'],
+    ['contact_detail', /\b(?:insta|instagram|ig|snap|snapchat|tiktok|twitter|telegram|discord|whatsapp|kik|skype)\s*[:=-]\s*@?[a-z0-9_.]{2,}/gi, 0, null, 'web'],
     // Telephone numbers: seven or more digits, however they are spaced; and
     // any run of five or more digits; and digits spelled out.
     ['contact_detail', /\+?\(?\d[\d \t().-]{5,}\d/g, 0,
-      (m) => m.replace(/\D/g, '').length >= 7 && !/^\d{4}\s*-\s*\d{4}$/.test(m)],   // not a span of years
-    ['contact_detail', /\d{5,}/g],
-    ['contact_detail', new RegExp('\\b' + NUMBER_WORD + '(?:[\\s,-]+' + NUMBER_WORD + '){4,}\\b', 'gi')],
+      (m) => m.replace(/\D/g, '').length >= 7 && !/^\d{4}\s*-\s*\d{4}$/.test(m), 'phone'],   // not a span of years
+    ['contact_detail', /\d{5,}/g, 0, null, 'number'],
+    ['contact_detail', new RegExp('\\b' + NUMBER_WORD + '(?:[\\s,-]+' + NUMBER_WORD + '){4,}\\b', 'gi'), 0, null, 'phone'],
     // UK postcodes; a house number with a street word.
-    ['contact_detail', /\b[a-z]{1,2}\d[a-z\d]?\s*\d[a-z]{2}\b/gi],
+    ['contact_detail', /\b[a-z]{1,2}\d[a-z\d]?\s*\d[a-z]{2}\b/gi, 0, null, 'postcode'],
     ['place_or_organisation', /\b\d{1,4}[a-z]?\s+(?:[a-z'-]+\s+){1,3}(?:road|street|avenue|lane|close|crescent|drive|terrace|gardens|way|rd|st|ave)\b/gi],
     // Clock times and meeting dates.
     ['clock_time', new RegExp('\\b(?:at\\s+)?' + CLOCK + '(?!\\w)', 'gi')],
@@ -201,15 +205,15 @@
     ['hidden_text', /[a-z]*(?:[a-z][\u0370-\u03FF\u0400-\u04FF]|[\u0370-\u03FF\u0400-\u04FF][a-z])[a-z\u0370-\u03FF\u0400-\u04FF]*/gi],
     // Characters outside the set a response may contain (see NOT_ALLOWED).
     ['other_script', NOT_ALLOWED],
-    // Words that can't be sent.
-    ['word_list', new RegExp('\\b(?:' + BAD_STEMS.join('|') + ')[a-z]*', 'gi')],
-    ['word_list', new RegExp('\\b(?:' + BAD_WORDS.join('|') + ')(?:s|es)?\\b', 'gi')],
   ];
 
   // "I live in Leeds", "I work at Tesco", "I'm from Preston": the phrase is
   // only identifying when a name or a number follows it ("I live in hope" is
   // not), so it is matched here and decided in code.
   const WHERE_PHRASE = /\b(?:i live (?:in|at|on|near)|i work (?:at|for|in)|i teach at|i study at|i'm from|i am from|i come from)[ \t]+((?:the |a |an )?)([^\s.,;:!?]+)/gi;
+
+  // The words of ORG_WORDS that make a place and not an organisation.
+  const STREET_WORD = /^(?:road|street|avenue|lane|close|crescent|drive|station)$/;
 
   const WORD = /[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F'\u2019-]*/g;
 
@@ -283,10 +287,12 @@
 
   function findAll(text, allow) {
     const finds = [];
-    const add = (start, end, kind) => { if (end > start) finds.push({ start, end, kind }); };
+    const add = (start, end, kind, sub) => {
+      if (end > start) finds.push(sub ? { start, end, kind, sub } : { start, end, kind });
+    };
 
     PATTERNS.forEach((p) => {
-      const kind = p[0], re = p[1], group = p[2] || 0, ok = p[3];
+      const kind = p[0], re = p[1], group = p[2] || 0, ok = p[3], sub = p[4];
       re.lastIndex = 0;
       let m;
       while ((m = re.exec(text)) !== null) {
@@ -294,7 +300,7 @@
         const str = m[group];
         if (ok && !ok(str)) continue;
         const start = m.index + m[0].indexOf(str);
-        add(start, start + str.length, kind);
+        add(start, start + str.length, kind, sub);
       }
     });
 
@@ -332,7 +338,7 @@
       const kind = sureName ? 'name_listed'
         : (surePlace || ORG_WORDS[low]) ? 'place_or_organisation'
         : 'unknown_capitalised_word';
-      add(t.at, t.at + w.length, kind);
+      add(t.at, t.at + w.length, kind, (!sureName && !surePlace && ORG_WORDS[low] && !STREET_WORD.test(low)) ? 'organisation' : undefined);
     });
 
     // "I live in ‹somewhere›".
@@ -344,7 +350,15 @@
       if (names) add(m.index, m.index + m[0].length, 'identity_phrase');
     }
 
-    return merge(text, finds);
+    // The reader's own square brackets, wherever no other find has taken
+    // them ("name [at] site [dot] com" goes whole, as an email address).
+    const out = merge(text, finds);
+    const inside = (i) => out.some((f) => f.start <= i && i < f.end);
+    const brackets = [];
+    for (let i = 0; i < text.length; i++) {
+      if ((text[i] === '[' || text[i] === ']') && !inside(i)) brackets.push({ start: i, end: i + 1, kind: 'typed_bracket' });
+    }
+    return out.concat(brackets).sort((a, b) => a.start - b.start);
   }
 
   // Put the finds in order and join any that overlap or touch. Two NAMES
@@ -361,45 +375,104 @@
       if (last && (f.start <= last.end ||
           (f.start === last.end + 1 && text[last.end] === ' ' && namey(f.kind) && namey(last.kind)))) {
         if (f.end > last.end) last.end = f.end;
+        // "Whitcombe Sarah", "Hallam University": a word BD does not know
+        // before a listed name, a place or an organisation is part of it.
+        if (last.kind === 'unknown_capitalised_word' &&
+            (f.kind === 'name_listed' || f.kind === 'place_or_organisation')) {
+          last.kind = f.kind;
+          if (f.sub) last.sub = f.sub; else delete last.sub;
+        }
       } else {
-        out.push({ start: f.start, end: f.end, kind: f.kind });
+        out.push(f.sub ? { start: f.start, end: f.end, kind: f.kind, sub: f.sub }
+                       : { start: f.start, end: f.end, kind: f.kind });
       }
     });
     return out;
   }
 
-  // THE MARK that stands for one stripped stretch, of any kind and any
-  // length. A reader who types it has it taken out (it is outside the set of
-  // characters a response may contain), so a mark in what goes on was always
-  // put there by these checks.
-  const MARK = '\u25A0\u25A0\u25A0';
+  // THE LABELS. What stands in place of a removed stretch: the plain noun
+  // for what was there, in square brackets, and nothing of the stretch
+  // itself (no first letter, no length). Keyed by a find's kind, or by
+  // "kind/sub" where a find says more closely what it is. Stages 2 and 3
+  // (response_stages/) give kinds beginning "model_".
+  const LABELS = {
+    'name_listed': '[person]', 'model_person': '[person]', 'model_nickname': '[person]',
+    'unknown_capitalised_word': '[name]',
+    'place_or_organisation': '[place]', 'model_place': '[place]', 'model_address': '[place]',
+    'place_or_organisation/organisation': '[organisation]', 'model_organisation': '[organisation]',
+    'contact_detail': '[contact detail]', 'model_contact': '[contact detail]',
+    'contact_detail/email': '[email]', 'contact_detail/phone': '[phone number]',
+    'contact_detail/web': '[web address]', 'contact_detail/postcode': '[postcode]',
+    'contact_detail/number': '[number]',
+    'clock_time': '[time]',
+    'identity_phrase': '[identifying detail]', 'model_indirect': '[identifying detail]',
+    'model_indirect/meeting': '[meeting details]',
+  };
+  const OTHER_LABEL = '[removed]';
+  // Labels that say least. Where two finds cover the same words and are the
+  // same length, the one that says more is used.
+  const VAGUE = { '[name]': true, '[removed]': true, '[contact detail]': true };
+  const NAMED = { '[person]': true, '[place]': true, '[organisation]': true };
+  const ALL_LABELS = Object.keys(LABELS).map((k) => LABELS[k]).concat(OTHER_LABEL)
+    .filter((l, i, a) => a.indexOf(l) === i);
 
-  // render(text, finds): `text` with each find replaced by MARK.
+  // labelOf(text, find): the label for one find, or '' for a find that
+  // leaves nothing behind (a reader's own bracket; invisible characters).
+  function labelOf(text, f) {
+    if (f.kind === 'typed_bracket') return '';
+    if (f.kind === 'hidden_text' && !/[A-Za-z0-9]/.test(text.slice(f.start, f.end))) return '';
+    return (f.sub && LABELS[f.kind + '/' + f.sub]) || LABELS[f.kind] || OTHER_LABEL;
+  }
+
+  // spans(text, finds): the removed stretches of `text`, joined up.
   //   text    the response after normalise().
-  //   finds   [{ start, end, kind }], positions in `text`, in any order;
-  //           they may overlap (the finds of several stages together).
-  // Finds that overlap or touch give one mark. So do finds with nothing but
-  // spaces between them ("Janet Smith, 07700 900123" keeps its comma and so
-  // gives two). Invisible characters found as hidden text are simply gone.
-  function render(text, finds) {
-    const spans = (Array.isArray(finds) ? finds : [])
+  //   finds   [{ start, end, kind, sub? }], positions in `text`, in any
+  //           order; they may overlap (the finds of several stages together).
+  // Returns [{ start, end, label }], in order, not overlapping. `label` is
+  // '' for a stretch that leaves nothing behind.
+  //   - Finds that overlap are one stretch. Its label is that of the longest
+  //     find in it ("the old pub by the Spar", found whole by stage 3, is
+  //     [meeting details] and not the [name] stage 1 gave to "Spar").
+  //   - Stretches with the same label and nothing but spaces between them
+  //     are one ("Janet Smith" is one [person]). So are a [name] and a
+  //     [person], [place] or [organisation] beside it: the unknown word is
+  //     part of that name. Other different labels stay apart.
+  function spans(text, finds) {
+    const list = (Array.isArray(finds) ? finds : [])
       .filter((f) => f && Number.isInteger(f.start) && Number.isInteger(f.end) &&
                      f.start >= 0 && f.end > f.start && f.end <= text.length)
       .slice().sort((a, b) => a.start - b.start || b.end - a.end);
-    let out = '', at = 0, marked = false;   // marked: out ends with a mark and nothing since
-    spans.forEach((f) => {
-      if (f.end <= at) return;              // inside one already replaced
-      const start = Math.max(f.start, at);
-      const between = text.slice(at, start);
-      const gone = f.kind === 'hidden_text' && !/[A-Za-z0-9]/.test(text.slice(start, f.end));
-      if (marked && !between.trim()) {
-        // only spaces since the last mark: that mark stands for this too
-      } else if (gone) {
-        out += between; marked = false;
+    const groups = [];
+    list.forEach((f) => {
+      const label = labelOf(text, f), len = f.end - f.start;
+      const rank = label === '' ? 0 : VAGUE[label] ? 1 : 2;
+      const g = groups[groups.length - 1];
+      if (g && f.start < g.end) {
+        if (f.end > g.end) g.end = f.end;
+        if (len > g.len || (len === g.len && rank > g.rank)) { g.label = label; g.len = len; g.rank = rank; }
       } else {
-        out += between + MARK; marked = true;
+        groups.push({ start: f.start, end: f.end, label, len, rank });
       }
-      at = f.end;
+    });
+    const out = [];
+    groups.forEach((g) => {
+      const last = out[out.length - 1];
+      const beside = last && g.label && last.label && !text.slice(last.end, g.start).trim();
+      if (beside && last.label === g.label) last.end = g.end;
+      else if (beside && last.label === '[name]' && NAMED[g.label]) { last.end = g.end; last.label = g.label; }
+      else if (beside && g.label === '[name]' && NAMED[last.label]) last.end = g.end;
+      else out.push({ start: g.start, end: g.end, label: g.label });
+    });
+    return out;
+  }
+
+  // render(text, finds): `text` with each removed stretch replaced by its
+  // label. Arguments as for spans().
+  function render(text, finds) {
+    let out = '', at = 0;
+    spans(text, finds).forEach((s) => {
+      out += text.slice(at, s.start) + s.label;
+      at = s.end;
     });
     return out + text.slice(at);
   }
@@ -464,7 +537,7 @@
     return set;
   }
 
-  const api = { VERSION, KINDS, MARK, normalise, check, render, countKinds, capitalisedWords };
+  const api = { VERSION, KINDS, LABELS: ALL_LABELS, normalise, check, render, spans, labelOf, countKinds, capitalisedWords };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BD_RESPONSE_CHECKS = api;
 })(typeof window !== 'undefined' ? window : this);
