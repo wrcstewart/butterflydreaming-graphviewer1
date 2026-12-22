@@ -9,6 +9,10 @@
   THE TRIAL PAGE (increment 4, 2026-12-21). For the curator only. Type an
   INVENTED sentence and see what each checking stage would do with it:
 
+    THE TERMS (the author, 2026-12-22): CLIENT SCREENING is the pattern
+    checks on the reader's page; SERVER MODEL 1 is the two local AI models
+    on BD's server; the CLOUD MODEL, also called server model 2, is the
+    outside service (not built). The code's older names follow.
     stage 1  the pattern checks (the same ones a reader's page runs)
     stage 2  the small entity model on this machine (names, places)
     stage 3  the large local model (takes out identifying and meeting detail
@@ -52,7 +56,7 @@
 <body>
 <main>
   <h1>Response trial</h1>
-  <p class="sub">Type an invented sentence to see what each checking stage would do with it. Nothing typed here is published or logged. It is stored only if you send a comment on it (below the result). Please do not paste a real reader's words.</p>
+  <p class="sub">Type an invented sentence to see what the client screening and server model 1 would do with it. Nothing typed here is published or logged. It is stored only if you send a comment on it (below the result). Please do not paste a real reader's words.</p>
 
   <label for="code">Curation code</label>
   <input id="code" type="password" autocomplete="off" inputmode="numeric" maxlength="8">
@@ -66,9 +70,9 @@
   <div id="out"></div>
 
   <div id="say" hidden>
-    <label for="comment">Your comment on how the stages did with this sentence</label>
+    <label for="comment">Your comment on how the screening and the model did with this sentence</label>
     <textarea id="comment" maxlength="2000"></textarea>
-    <p class="meta">Sending saves this sentence as you typed it, what each stage did with it, and your comment, in a private file on the Mac. (A comment is the one case where the typed sentence goes to the server.) Then tell Claude there are comments to read.</p>
+    <p class="meta">Sending saves this sentence as you typed it, what each part did with it, and your comment, in a private file on the Mac. (A comment is the one case where the typed sentence goes to the server.) Then tell Claude there are comments to read.</p>
     <button id="send" type="button">Send comment</button>
     <p id="said" role="status"></p>
   </div>
@@ -103,7 +107,7 @@
   };
   const REASON = {
     not_english: 'not in English', hidden_text: 'mostly not words', stripped_too_short: 'too little left after stripping',
-    stage_failed: 'the stage did not answer (treated as stop)', indirect_identifier: 'an indirect identifier',
+    stage_failed: 'the model did not answer (treated as stop)', indirect_identifier: 'an indirect identifier',
     distress: 'distress', abuse: 'abuse',
     not_removable: 'the model named words that are not in the text, so nothing could be taken out',
   };
@@ -147,7 +151,7 @@
   // what it took out is sent anywhere.
   function showOne(one) {
     outEl.textContent = '';
-    const b = box('Stage 1: the pattern checks (done on this page)', !!one.refuse, one.refuse ? (REASON[one.refuse] || one.refuse) : 'goes on');
+    const b = box('Client screening: the pattern checks (done on this page)', !!one.refuse, one.refuse ? (REASON[one.refuse] || one.refuse) : 'goes on');
     b.appendChild(el('p', 'meta', kindsLine(one.kinds)));
     b.appendChild(el('div', 'quote', one.stripped));
     b.appendChild(el('p', 'meta', one.refuse ? 'Nothing was sent to the server.'
@@ -168,21 +172,21 @@
     if (r.stage2) {
       const two = r.stage2;
       const stop = two.verdict !== 'pass';
-      b = box('Stage 2: the small entity model', stop, stop ? (REASON[two.reason] || two.reason) : 'goes on');
+      b = box('Server model 1, first part: the small model (names and places)', stop, stop ? (REASON[two.reason] || two.reason) : 'goes on');
       if (!stop) {
         b.appendChild(el('p', 'meta', kindsLine(two.kinds)));
         b.appendChild(el('div', 'quote', two.stripped));
       }
       b.appendChild(el('p', 'meta', 'Model time ' + two.ms + ' ms. ' + two.version));
     } else {
-      off('Stage 2: the small entity model', (r.stage1 && r.stage1.refuse) ? 'Not run: stage 1 stopped the text.' :
+      off('Server model 1, first part: the small model (names and places)', (r.stage1 && r.stage1.refuse) ? 'Not run: the client screening stopped the text.' :
         'Switched off (stages.entity_model is "' + r.switches.entity_model + '").');
     }
 
     if (r.stage3) {
       const three = r.stage3;
       const stop = three.verdict !== 'pass';
-      b = box('Stage 3: the large local model', stop, stop ? (REASON[three.reason] || three.reason) : 'goes on');
+      b = box('Server model 1, second part: the large model (unnamed detail, meetings)', stop, stop ? (REASON[three.reason] || three.reason) : 'goes on');
       // What the model was given: labels in place of what was removed.
       if (three.read) { b.appendChild(el('p', 'meta', 'The model read:')); b.appendChild(el('div', 'quote', three.read)); }
       if (!stop) {
@@ -194,7 +198,7 @@
       b.appendChild(el('p', 'meta', 'Time ' + (three.ms / 1000).toFixed(1) + ' s. ' + three.version));
     } else {
       const earlier = (r.stage1 && r.stage1.refuse) || (r.stage2 && r.stage2.verdict !== 'pass');
-      off('Stage 3: the large local model', earlier ? 'Not run: an earlier stage stopped the text.' :
+      off('Server model 1, second part: the large model (unnamed detail, meetings)', earlier ? 'Not run: an earlier part stopped the text.' :
         'Switched off (stages.local_model is "' + r.switches.local_model + '").');
     }
   }

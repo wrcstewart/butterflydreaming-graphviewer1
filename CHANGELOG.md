@@ -24,6 +24,10 @@ The full commit history in `git log` is authoritative; this file is the friendli
   longer see the whole name to catch it.
 - The trial page does the same: stage 1 runs on the page and only its
   result is sent. A comment on a trial still sends the sentence as typed.
+- Terms (the author): CLIENT SCREENING = the pattern checks on the reader's
+  page; SERVER MODEL 1 = the two local AI models; CLOUD MODEL (server model
+  2) = the outside service. The trial page uses them; the code keeps
+  stage 1/2/3. Canaries RED, build 2026-12-22i.
 - Canaries BLUE, build 2026-12-22h.
 
 ## 2026-12-22 — a removed stretch is a label: [person], [phone number]
