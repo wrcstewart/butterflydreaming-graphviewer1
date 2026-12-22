@@ -81,12 +81,12 @@
 //   the service cannot be reached.
 'use strict';
 
-const { render } = require('../response_checks.js');
+const { render, ordinaryCap } = require('../response_checks.js');
 
 const fs = require('fs');
 const path = require('path');
 
-const VERSION = '2026-12-22a';
+const VERSION = '2026-12-22k';
 
 // Ordinary words the 1934 dictionary does not have.
 const MODERN = ['ok', 'okay', 'lol', 'online', 'internet', 'website', 'email', 'blog',
@@ -178,10 +178,12 @@ function wordsOf(s) {
 }
 
 // True when every word of the stretch is one of BD's own.
+// Words the client screening always leaves in (its ORDINARY_CAPS: days,
+// months, "Google") count as allowed here too, or this layer would take out
+// what that one was told to keep.
 function allAllowed(s, low) {
-  if (!low) return false;
   const ws = wordsOf(s);
-  return ws.length > 0 && ws.every((w) => low.has(w));
+  return ws.length > 0 && ws.every((w) => (low && low.has(w)) || ordinaryCap(w));
 }
 
 function createEntityStage(opts) {

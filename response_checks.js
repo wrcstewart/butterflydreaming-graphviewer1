@@ -599,7 +599,11 @@
     return set;
   }
 
-  const api = { VERSION, KINDS, LABELS: ALL_LABELS, normalise, check, render, spans, labelOf, countKinds, capitalisedWords };
+  // ordinaryCap(word): is this one of the capitalised words that are never a
+  // private name (ORDINARY_CAPS: days, months, "English", "Google")? Any case.
+  function ordinaryCap(w) { return ORDINARY_CAPS[bare(String(w || ''))] === true; }
+
+  const api = { VERSION, KINDS, LABELS: ALL_LABELS, ordinaryCap, normalise, check, render, spans, labelOf, countKinds, capitalisedWords };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BD_RESPONSE_CHECKS = api;
 })(typeof window !== 'undefined' ? window : this);

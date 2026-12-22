@@ -1086,6 +1086,14 @@ const FORM = (list) => JSON.stringify({
   meeting: list.filter((x) => Array.isArray(x)).map((x) => x[0]),
 });
 
+test('stage 2: a word the client screening always leaves in is left in here too', async () => {
+  const text = 'you can check Google for the rest of it';
+  const S = createEntityStage({ ordinary: ORD, fetch: fakeSpans([{ start: 14, end: 20, label: 'organisation', score: 0.99 }]) });
+  const r = await S.run(text, null, []);
+  assert.deepStrictEqual(r.finds, []);
+  assert.strictEqual(r.stripped, text);
+});
+
 test('stage 3: what the model names is taken out, and only that', async () => {
   const text = 'My sister who runs the bakery by the station says this is what kneading feels like.';
   const S = createLocalModelStage({ model: 'm', fetch: fakeChat(FORM(['who runs the bakery by the station'])) });
