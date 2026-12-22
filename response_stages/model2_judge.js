@@ -25,9 +25,13 @@
 // to a model: a "backend". Built so far:
 //
 //   'local'   a model on this machine, through Ollama. Nothing leaves it.
-//
-// NOT BUILT: 'cloud' (the outside AI service). It waits for the author's
-// account and key; asking for it is a failed step until then.
+//   'cloud'   the outside AI service (Anthropic's Claude), through its own
+//             library. Built 2026-12-22. It needs a key, which the caller
+//             reads from a private file outside the project folder and
+//             hands over as opts.apiKey. This file never reads, prints or
+//             logs a key. If the service declines to answer (it can, on
+//             safety grounds), that is a failed step and no other model is
+//             tried (design A14).
 //
 // WHAT THE MODEL READS: the TEXT the reader was reading (BD's own words) and
 // the RESPONSE as the client screening and server model 1 left it, with a
@@ -63,9 +67,13 @@
 //               referred_by_screen, relates_to_text.
 //
 //   createJudge(opts) returns { run, PROMPT }
-//     opts.backend    'local'. (Later also 'cloud'.)
+//     opts.backend    'local' or 'cloud'.
 //     opts.model      the model's name. For 'local', its Ollama name, e.g.
-//                     'qwen4:35b-a3b'.
+//                     'qwen4:35b-a3b'. For 'cloud', the service's name for
+//                     it, e.g. 'claude-haiku-5-5'.
+//     opts.apiKey     'cloud' only: the service's key.
+//     opts.client     'cloud' only: a replacement for the service's library
+//                     client, for tests.
 //     opts.url        where Ollama listens. Default http://127.0.0.1:11434
 //     opts.think      true or false: whether a model that can reason before
 //                     it answers is asked to. Left out, the model does
@@ -79,7 +87,7 @@
 //
 //   run(response, nodeText) returns a promise of
 //     { outcome, reason, reasons, answer, rude_words, invites_contact, ms,
-//       ran_on, version }
+//       ran_on, version, usage }
 //     response    the response with labels, as server model 1 left it.
 //     nodeText    the prose of the text it answers.
 //     outcome     as decide(), or 'failed' (reason 'stage_failed'): no
@@ -98,13 +106,22 @@
 //                 cannot put readers in contact with one another (the
 //                 author, 2026-12-22).
 //     ms          how long the call took.
-//     ran_on      'local' (later also 'cloud').
+//     ran_on      'local' or 'cloud'.
+//     usage       'cloud' only, else null: { input_tokens, output_tokens },
+//                 what the service counted for the call. A token is the
+//                 service's unit of text, about three quarters of a word.
+//                 Present on a failed step too if the service answered.
+//
+//   cost(model, usage) returns what a call cost in US dollars, or null if
+//     the model's price is not in PRICES.
+//     model   the service's name for the model.
+//     usage   { input_tokens, output_tokens } as run() returns it.
 //     version     this file's version, the backend and the model's name.
 'use strict';
 
 const crypto = require('crypto');
 
-const VERSION = '2026-12-22p';
+const VERSION = '2026-12-22q';
 
 // The yes/no findings that stop a response, most serious first. decide()
 // reads them in this order; the reason code for each is beside it.
@@ -229,10 +246,30 @@ function decide(answer) {
   return { outcome: 'pass', reason: 'relates_to_text', reasons: ['relates_to_text'] };
 }
 
+// What the outside service charges, in US dollars per MILLION tokens,
+// [read, written], for a prompt of 100,000 tokens or fewer. From the
+// service's model list, 2026-12-22. A price is a fact about the service, not
+// a setting: check it there when a model is added.
+const PRICES = {
+  'claude-haiku-5-5': [0.10, 0.50],
+};
+
+function cost(model, usage) {
+  const p = Object.prototype.hasOwnProperty.call(PRICES, model) ? PRICES[model] : null;
+  if (!p || !usage) return null;
+  return (usage.input_tokens * p[0] + usage.output_tokens * p[1]) / 1e6;
+}
+
+// The most the cloud model may write in one answer, its reasoning included.
+// The answer itself is about 100 tokens.
+const CLOUD_MAX_TOKENS = 4000;
+
 // ── backends: how the question is carried to a model ───────────────────────
-// Each is ask(o, system, user) and returns a promise of the model's answer as
-// a parsed object, or throws. `o` is createJudge's options, with `url`,
-// `timeoutMs` and `doFetch` filled in.
+// Each is ask(o, system, user) and returns a promise of { answer, usage }:
+// the model's answer as a parsed object, and what the service counted (null
+// for a local model). Or it throws; an error may carry `usage`. `o` is
+// createJudge's options, with `url`, `timeoutMs`, `doFetch` and (cloud)
+// `client` filled in.
 const BACKENDS = {
   // A model on this machine, through Ollama. The answer is held to FORM.
   local: async (o, system, user) => {
@@ -255,7 +292,30 @@ const BACKENDS = {
     });
     if (!res.ok) throw new Error('not ok');
     const reply = await res.json();
-    return JSON.parse(reply && reply.message && reply.message.content);
+    return { answer: JSON.parse(reply && reply.message && reply.message.content), usage: null };
+  },
+
+  // The outside service. The answer is held to FORM by the service
+  // (output_config.format). No sampling settings are sent: this model
+  // rejects them. It reasons before answering by default, and that is left
+  // alone. One retry at most, inside the time limit.
+  cloud: async (o, system, user) => {
+    const reply = await o.client.messages.create({
+      model: o.model,
+      max_tokens: CLOUD_MAX_TOKENS,
+      system,
+      messages: [{ role: 'user', content: user }],
+      output_config: { format: { type: 'json_schema', schema: FORM } },
+    }, { timeout: o.timeoutMs, maxRetries: 1 });
+    const usage = reply && reply.usage
+      ? { input_tokens: reply.usage.input_tokens || 0, output_tokens: reply.usage.output_tokens || 0 } : null;
+    const fail = (why) => { const e = new Error(why); e.usage = usage; return e; };
+    // 'refusal': the service declined. 'max_tokens': the answer was cut off.
+    if (!reply || reply.stop_reason !== 'end_turn') throw fail('not finished');
+    const text = (reply.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+    let answer;
+    try { answer = JSON.parse(text); } catch (_) { throw fail('not json'); }
+    return { answer, usage };
   },
 };
 
@@ -264,14 +324,25 @@ function createJudge(opts) {
   o.url = (o.url || 'http://127.0.0.1:11434').replace(/\/+$/, '');
   o.timeoutMs = o.timeoutMs > 0 ? o.timeoutMs : 120000;
   o.doFetch = o.fetch || fetch;
-  const ask = Object.prototype.hasOwnProperty.call(BACKENDS, o.backend) ? BACKENDS[o.backend] : null;
+  let ask = Object.prototype.hasOwnProperty.call(BACKENDS, o.backend) ? BACKENDS[o.backend] : null;
+  if (o.backend === 'cloud' && !o.client) {
+    // The service's library is loaded only when the cloud is asked for, so
+    // a server that uses a local model never needs it. No key: no step.
+    if (typeof o.apiKey === 'string' && o.apiKey) {
+      const Anthropic = require('@anthropic-ai/sdk');
+      o.client = new Anthropic({ apiKey: o.apiKey });
+    } else {
+      ask = null;
+    }
+  }
+  delete o.apiKey;                       // not kept here once the client has it
   const newMarker = o.marker || (() => '=== ' + crypto.randomBytes(9).toString('hex') + ' ===');
   const version = VERSION + '/' + (o.backend || 'none') + '/' + (o.model || 'none');
   const ranOn = o.backend || 'none';
 
-  function failed(ms) {
+  function failed(ms, usage) {
     return { outcome: 'failed', reason: 'stage_failed', reasons: ['stage_failed'], answer: null,
-             rude_words: false, invites_contact: false, ms: ms || 0, ran_on: ranOn, version };
+             rude_words: false, invites_contact: false, ms: ms || 0, ran_on: ranOn, version, usage: usage || null };
   }
 
   async function run(response, nodeText) {
@@ -286,20 +357,21 @@ function createJudge(opts) {
 
     const user = 'TEXT:\n' + nodeText + '\n\nRESPONSE:\n' + marker + '\n' + response + '\n' + marker;
     const began = Date.now();
-    let answer;
+    let answer, usage;
     try {
-      answer = await ask(o, PROMPT, user);
-    } catch (_) {
-      return failed(Date.now() - began);
+      const got = await ask(o, PROMPT, user);
+      answer = got.answer; usage = got.usage;
+    } catch (err) {
+      return failed(Date.now() - began, err && err.usage);
     }
     const ms = Date.now() - began;
-    if (!inForm(answer)) return failed(ms);
+    if (!inForm(answer)) return failed(ms, usage);
     const d = decide(answer);
     return { outcome: d.outcome, reason: d.reason, reasons: d.reasons, answer,
-             rude_words: answer.rude_words, invites_contact: answer.invites_contact, ms, ran_on: ranOn, version };
+             rude_words: answer.rude_words, invites_contact: answer.invites_contact, ms, ran_on: ranOn, version, usage: usage || null };
   }
 
   return { run, PROMPT };
 }
 
-module.exports = { createJudge, decide, inForm, FINDINGS, RELATED, FORM, PROMPT, VERSION, BACKENDS: Object.keys(BACKENDS) };
+module.exports = { createJudge, decide, inForm, cost, FINDINGS, RELATED, FORM, PROMPT, PRICES, VERSION, BACKENDS: Object.keys(BACKENDS) };

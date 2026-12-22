@@ -23,6 +23,13 @@ The full commit history in `git log` is authoritative; this file is the friendli
   and for an invitation, saying nothing more and not relating to the text do
   not stop it; every safety finding still does. The rewording step (not
   built) is to put BD's sentence in its place. Build 2026-12-22p.
+- The CLOUD backend is built (build 2026-12-22q): the outside service
+  (Anthropic's Claude, `claude-haiku-5-5`) through its own library
+  (`@anthropic-ai/sdk`, a new dependency), with the same instructions and the
+  same fixed form, which the service enforces. The key lives in a private
+  file outside the project folder and is handed in by the caller; a refusal,
+  a cut-off answer or an error is a failed step. Each call's cost is counted,
+  and a run stops asking at its spending limit. Invented test text only.
 - `response_tests/run_model2.js` runs the private test set through every
   layer and reports what model 2 decided against what it should. TRIAL ONLY:
   nothing in the server uses the step yet. Build 2026-12-22o.

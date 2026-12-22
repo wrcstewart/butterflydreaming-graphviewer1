@@ -11,10 +11,17 @@
 //
 //   node response_tests/run_model2.js --models qwen4:35b-a3b[,another]
 //        [--think on|off] [--small gliner@0.5] [--large gpt-oss-safeguard:20b]
-//        [--only id1,id2] [--out <file.md>]
+//        [--only id1,id2] [--max-dollars 1] [--out <file.md>]
 //
-//   --models  which models to try as model 2, each a name in Ollama. Each is
-//             a column of the report, judged on the same stripped texts.
+//   --models  which models to try as model 2. Each is a column of the
+//             report, judged on the same stripped texts. A plain name is a
+//             LOCAL model, by its name in Ollama. "cloud:<name>", e.g.
+//             cloud:claude-haiku-5-5, is the OUTSIDE service's model: the
+//             stripped test responses are then sent to that service, and the
+//             calls are paid for. The key is read from
+//             ~/BD_response_data/model2_key.txt and is never printed.
+//   --max-dollars  stop asking the outside service once its calls in this
+//             run have cost this much. Default 1.
 //             A name ending "+think" or "-think" asks that model to reason
 //             before answering, or not to; with neither it does whatever it
 //             does by default. So "qwen4:35b-a3b-think,qwen4:35b-a3b+think"
@@ -41,7 +48,7 @@ const path = require('path');
 const C = require('../response_checks.js');
 const { createEntityStage } = require('../response_stages/entity_model.js');
 const { createLocalModelStage } = require('../response_stages/local_model.js');
-const { createJudge, VERSION: JUDGE_VERSION } = require('../response_stages/model2_judge.js');
+const { createJudge, cost, VERSION: JUDGE_VERSION } = require('../response_stages/model2_judge.js');
 
 function arg(name, dflt) {
   const i = process.argv.indexOf('--' + name);
@@ -106,20 +113,44 @@ async function main() {
 
   // ── each model as model 2 ────────────────────────────────────────────────
   const models = [];
+  const maxDollars = Number(arg('max-dollars', '1')) || 1;
+  let spent = 0;                       // dollars, every cloud call of this run
   for (const full of names) {
+    const cloud = /^cloud:(.+)$/.exec(full);
     const m = /^(.*?)([+-])think$/.exec(full);
-    const judge = createJudge({ backend: 'local', model: m ? m[1] : full, think: m ? m[2] === '+' : undefined });
-    await judge.run('A first sentence, so that loading the model is not timed.', TEXTS.voice || 'A poem.');
-    const col = { name: full, ms: [] };
+    let judge;
+    if (cloud) {
+      let apiKey = '';
+      try { apiKey = fs.readFileSync(path.join(os.homedir(), 'BD_response_data', 'model2_key.txt'), 'utf8').trim(); } catch (_) { /* no key */ }
+      if (!apiKey) { console.error('no key in ~/BD_response_data/model2_key.txt: ' + full + ' not measured'); continue; }
+      judge = createJudge({ backend: 'cloud', model: cloud[1], apiKey });
+    } else {
+      judge = createJudge({ backend: 'local', model: m ? m[1] : full, think: m ? m[2] === '+' : undefined });
+      await judge.run('A first sentence, so that loading the model is not timed.', TEXTS.voice || 'A poem.');
+    }
+    const col = { name: full, ms: [], dollars: cloud ? 0 : null, tokensIn: 0, tokensOut: 0, unpriced: false, cut: 0 };
     for (const row of rows) {
       if (!row.read) { row.results.push(null); continue; }
+      if (cloud && spent >= maxDollars) {
+        // The run's spending limit is reached: not asked, shown as no answer.
+        row.results.push({ outcome: 'failed', reason: 'stage_failed', reasons: ['not asked: spending limit of the run'], answer: null,
+                           rude_words: false, invites_contact: false, ms: 0 });
+        col.cut++;
+        continue;
+      }
       const r = await judge.run(row.read, TEXTS[row.entry.n]);
       row.results.push(r);
       col.ms.push(r.ms);
+      if (cloud && r.usage) {
+        const c = cost(cloud[1], r.usage);
+        if (c === null) col.unpriced = true; else { col.dollars += c; spent += c; }
+        col.tokensIn += r.usage.input_tokens; col.tokensOut += r.usage.output_tokens;
+      }
     }
     models.push(col);
-    console.log('model 2 measured: ' + full);
+    console.log('model 2 measured: ' + full + (cloud ? ' (cost $' + col.dollars.toFixed(4) + (col.cut ? ', ' + col.cut + ' not asked: limit reached' : '') + ')' : ''));
   }
+  rows.forEach((r) => { r.results = r.results.slice(0, models.length); });
 
   // ── the report ───────────────────────────────────────────────────────────
   const md = [];
@@ -177,6 +208,20 @@ async function main() {
                 ' (of ' + judged.length + ')');
   });
   say('');
+
+  const paid = models.filter((c) => c.dollars !== null);
+  if (paid.length) {
+    say('**What the outside service cost.** A token is the service\'s unit of text, about three quarters of a word.');
+    say('');
+    say('| Model 2 | Calls | Tokens read | Tokens written | Cost of this run | Cost of one response |');
+    say('|---|---|---|---|---|---|');
+    paid.forEach((c) => say('| ' + c.name + ' | ' + c.ms.length + ' | ' + c.tokensIn + ' | ' + c.tokensOut + ' | ' +
+      (c.unpriced ? 'price not known' : '$' + c.dollars.toFixed(4)) + ' | ' +
+      (c.unpriced || !c.ms.length ? '' : '$' + (c.dollars / c.ms.length).toFixed(5)) + ' |' ));
+    say('');
+    paid.filter((c) => c.cut).forEach((c) => say('- ' + c.name + ': ' + c.cut + ' responses were NOT asked, because the run reached its spending limit of $' + maxDollars + '.'));
+    say('');
+  }
 
   say('## Where a model differed from the test set');
   say('');

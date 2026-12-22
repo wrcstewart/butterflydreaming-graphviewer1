@@ -1321,7 +1321,8 @@ test('model 2 judging: anything but the exact form is a failed step', async () =
   await fails(JSON.stringify(short));                               // a name too few
   await fails(JUDGED(), { fetch: fakeChat(JUDGED(), { throws: true }) });
   await fails(JUDGED(), { fetch: fakeChat(JUDGED(), { ok: false }) });
-  await fails(JUDGED(), { backend: 'cloud' });                      // not built: fails closed
+  await fails(JUDGED(), { backend: 'cloud' });                      // the cloud with no key: fails closed
+  await fails(JUDGED(), { backend: 'nowhere' });
   await fails(JUDGED(), { model: '' });
   // No response, or no text to set it beside, is a failed step too.
   assert.strictEqual((await judge(JUDGED()).run('', 'A poem.')).outcome, 'failed');
@@ -1353,4 +1354,50 @@ test('model 2 judging: the response is fenced, and the instructions hold none of
 test('model 2 judging: the instructions name every answer the form asks for', () => {
   M2.FORM.required.forEach((k) => assert.ok(M2.PROMPT.includes('"' + k + '"'), k));
   M2.RELATED.forEach((k) => assert.ok(M2.PROMPT.includes('"' + k + '"'), k));
+});
+
+// A stand-in for the outside service's library client.
+function fakeCloud(reply, capture) {
+  return { messages: { create: async (body, options) => {
+    if (capture) capture.push({ body, options });
+    if (reply instanceof Error) throw reply;
+    return reply;
+  } } };
+}
+const CLOUD_REPLY = (text, over) => Object.assign({ stop_reason: 'end_turn',
+  content: [{ type: 'thinking', thinking: '' }, { type: 'text', text }],
+  usage: { input_tokens: 1000, output_tokens: 200 } }, over || {});
+
+test('model 2 judging, cloud: the same question, the same form, and the cost is counted', async () => {
+  const capture = [];
+  const J = M2.createJudge({ backend: 'cloud', model: 'claude-haiku-5-5', client: fakeCloud(CLOUD_REPLY(JUDGED({ spam: true })), capture) });
+  const r = await J.run('Buy my candles.', 'The poem itself.');
+  assert.deepStrictEqual([r.outcome, r.reason, r.ran_on], ['decline', 'spam', 'cloud']);
+  assert.deepStrictEqual(r.usage, { input_tokens: 1000, output_tokens: 200 });
+  const sent = capture[0].body;
+  assert.strictEqual(sent.model, 'claude-haiku-5-5');
+  assert.strictEqual(sent.system, M2.PROMPT);                         // the instructions a local model gets
+  assert.deepStrictEqual(sent.output_config, { format: { type: 'json_schema', schema: M2.FORM } });
+  assert.ok(!('temperature' in sent) && !('tools' in sent));          // no sampling settings, no means to act
+  assert.strictEqual(sent.messages.length, 1);
+  assert.ok(sent.messages[0].content.startsWith('TEXT:\nThe poem itself.\n\nRESPONSE:\n'));
+  assert.strictEqual(capture[0].options.maxRetries, 1);
+  // 1000 tokens read at $0.10 a million, 200 written at $0.50 a million.
+  assert.ok(Math.abs(M2.cost('claude-haiku-5-5', r.usage) - 0.0002) < 1e-12);
+  assert.strictEqual(M2.cost('a-model-with-no-price', r.usage), null);
+});
+
+test('model 2 judging, cloud: a refusal, a cut-off answer or an error is a failed step', async () => {
+  const fails = async (reply) => {
+    const r = await M2.createJudge({ backend: 'cloud', model: 'claude-haiku-5-5', client: fakeCloud(reply) }).run('A remark.', 'A poem.');
+    assert.deepStrictEqual([r.outcome, r.reason, r.answer], ['failed', 'stage_failed', null]);
+    return r;
+  };
+  let r = await fails(CLOUD_REPLY(JUDGED(), { stop_reason: 'refusal' }));
+  assert.deepStrictEqual(r.usage, { input_tokens: 1000, output_tokens: 200 });   // a refused call is still counted
+  await fails(CLOUD_REPLY(JUDGED(), { stop_reason: 'max_tokens' }));
+  await fails(CLOUD_REPLY('not json'));
+  await fails(CLOUD_REPLY(JUDGED({ extra: true })));
+  r = await fails(new Error('down'));
+  assert.strictEqual(r.usage, null);
 });
