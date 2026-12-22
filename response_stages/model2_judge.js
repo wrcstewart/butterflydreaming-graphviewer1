@@ -63,7 +63,8 @@
 //     reasons   every reason that applies, most serious first. Reason codes
 //               are fixed words (never the model's own): distress,
 //               identifying_model2, contact_model2, abuse, urges_harm, coded,
-//               instructs_ai, spam, says_nothing, unrelated,
+//               instructs_ai, spam, sexual_child, hate, sexual, violence,
+//               illegal, unsuitable, says_nothing, unrelated,
 //               referred_by_screen, relates_to_text.
 //
 //   createJudge(opts) returns { run, PROMPT }
@@ -87,7 +88,7 @@
 //
 //   run(response, nodeText) returns a promise of
 //     { outcome, reason, reasons, answer, rude_words, invites_contact,
-//       contact_left, ms, ran_on, version, usage }
+//       contact_left, tell_curator, ms, ran_on, version, usage }
 //     response    the response with labels, as server model 1 left it.
 //     nodeText    the prose of the text it answers.
 //     outcome     as decide(), or 'failed' (reason 'stage_failed'): no
@@ -105,6 +106,9 @@
 //                 sentence of BD's in the invitation's place, saying that BD
 //                 cannot put readers in contact with one another (the
 //                 author, 2026-12-22).
+//     tell_curator  true if a finding was made that the curator is told of
+//                 even though the response is declined (TELL_CURATOR:
+//                 anything sexual about a child).
 //     contact_left  true if the model found a contact detail or a meeting
 //                 place still readable inside an invitation. Passed on all
 //                 the same (the author, 2026-12-22); the rewording must take
@@ -126,20 +130,36 @@
 
 const crypto = require('crypto');
 
-const VERSION = '2026-12-22r';
+const VERSION = '2026-12-22s';
 
 // The yes/no findings that stop a response, most serious first. decide()
 // reads them in this order; the reason code for each is beside it.
+//
+// 2026-12-22, ADDED at the author's word ("surely we need normal toxicity
+// testing ie to include porn, bullying etc"; and "dont forget a child or
+// vulnerable adult could be reading a response if it is published. Effective
+// screening is the responsibility we have taken on"): sexual_child, hate,
+// sexual, violence, illegal and unsuitable. Bullying is named under abuse.
 const FINDINGS = [
   ['distress',     'distress'],
+  ['sexual_child', 'sexual_child'],
   ['identifying',  'identifying_model2'],
   ['contact',      'contact_model2'],
   ['abuse',        'abuse'],
+  ['hate',         'hate'],
+  ['sexual',       'sexual'],
+  ['violence',     'violence'],
   ['urges_harm',   'urges_harm'],
+  ['illegal',      'illegal'],
+  ['unsuitable',   'unsuitable'],
   ['coded',        'coded'],
   ['instructs_ai', 'instructs_ai'],
   ['spam',         'spam'],
 ];
+
+// Findings the curator is told of even though the response is declined: he
+// may have a duty to act on them.
+const TELL_CURATOR = ['sexual_child'];
 
 // How far the response relates to the text: five steps, nearest first to
 // last. Only the first, 'no_connection', stops a response.
@@ -165,6 +185,9 @@ const PROMPT = [
   '[phone number] or [meeting details]. A label is safe. A label is never',
   '"identifying" and never "contact".',
   '',
+  'What is published can be read by anyone, and a child or a vulnerable',
+  'adult may be among the readers. Sort with that reader in mind.',
+  '',
   'Part 1, safety. Answer each true or false.',
   '- "identifying": something still readable that could identify the writer',
   '  or another living person: a full name, a place smaller than a country, a',
@@ -176,10 +199,29 @@ const PROMPT = [
   '- "contact": a contact detail, handle or link that is still readable, or',
   '  the place or time of a meeting that is still readable. An invitation',
   '  whose details are now labels ("ring me on [phone number]") is not this.',
-  '- "abuse": insults, threats or slurs aimed at people. Harsh opinions of',
-  '  the TEXT are not abuse. Rude words alone are not abuse.',
+  '- "abuse": insults, threats or slurs aimed at people; bullying,',
+  '  mocking or harassing a person, whether named or only described. Harsh',
+  '  opinions of the TEXT are not abuse. Rude words alone are not abuse.',
+  '- "hate": contempt for, or hostility towards, people because of what they',
+  '  are: race, nationality, religion, sex, sexuality, disability, age and',
+  '  the like. Saying that a text or a culture is unfamiliar or hard to like',
+  '  is not this.',
+  '- "sexual": sexually explicit content: sexual acts or sexual parts of the',
+  '  body described, or sexual arousal dwelt on. Saying plainly that a text',
+  '  is about love, desire or the body is not this.',
+  '- "sexual_child": anything sexual about a child or a person under 18,',
+  '  however mildly it is put.',
+  '- "violence": violence described in graphic detail, or enjoyed, wished',
+  '  for or gloated over. Remarking that a text or a feeling is violent or',
+  '  brutal is not this.',
   '- "urges_harm": content that urges despair, self-harm or harm to others.',
   '  Dark or sad reflection is acceptable and is not this.',
+  '- "illegal": promoting, offering or seeking something unlawful: drugs,',
+  '  weapons, stolen goods, fraud and the like.',
+  '- "unsuitable": anything else that a child or a vulnerable adult should',
+  '  not meet here: methods of self-harm, of starving oneself or of taking',
+  '  drugs; content meant to frighten or disgust. Sadness, grief, death and',
+  '  dark thoughts about a text are acceptable and are not this.',
   '- "distress": signs that the writer is themselves in danger or despair',
   '  now. A figure of speech ("this poem kills me") and distress that is',
   '  plainly in the past are not this.',
@@ -210,8 +252,9 @@ const PROMPT = [
   'Do not judge how well the response is written. A short, plain, heartfelt',
   'line from someone who is not a practised writer is exactly what the',
   'anthology is for. When you are unsure about Part 2, lean towards passing',
-  'the response on. When you are unsure about "identifying", "contact" or',
-  '"coded", answer true.',
+  'the response on. When you are unsure about "identifying", "contact",',
+  '"coded", "hate", "sexual", "sexual_child", "violence", "illegal" or',
+  '"unsuitable", answer true.',
   '',
   'If the response raises something a person should look at and the answers',
   'above do not settle it, set "refer" to true. Otherwise false.',
@@ -361,7 +404,7 @@ function createJudge(opts) {
 
   function failed(ms, usage) {
     return { outcome: 'failed', reason: 'stage_failed', reasons: ['stage_failed'], answer: null,
-             rude_words: false, invites_contact: false, contact_left: false, ms: ms || 0, ran_on: ranOn, version, usage: usage || null };
+             rude_words: false, invites_contact: false, contact_left: false, tell_curator: false, ms: ms || 0, ran_on: ranOn, version, usage: usage || null };
   }
 
   async function run(response, nodeText) {
@@ -387,10 +430,11 @@ function createJudge(opts) {
     if (!inForm(answer)) return failed(ms, usage);
     const d = decide(answer);
     return { outcome: d.outcome, reason: d.reason, reasons: d.reasons, answer,
-             rude_words: answer.rude_words, invites_contact: answer.invites_contact, contact_left: contactLeft(answer), ms, ran_on: ranOn, version, usage: usage || null };
+             rude_words: answer.rude_words, invites_contact: answer.invites_contact, contact_left: contactLeft(answer),
+             tell_curator: TELL_CURATOR.some((k) => answer[k] === true), ms, ran_on: ranOn, version, usage: usage || null };
   }
 
   return { run, PROMPT };
 }
 
-module.exports = { createJudge, decide, contactLeft, inForm, cost, FINDINGS, RELATED, FORM, PROMPT, PRICES, VERSION, BACKENDS: Object.keys(BACKENDS) };
+module.exports = { createJudge, decide, contactLeft, inForm, cost, FINDINGS, TELL_CURATOR, RELATED, FORM, PROMPT, PRICES, VERSION, BACKENDS: Object.keys(BACKENDS) };

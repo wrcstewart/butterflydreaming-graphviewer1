@@ -36,6 +36,14 @@ The full commit history in `git log` is authoritative; this file is the friendli
   response. A web address is never passed on: only addresses BD curates may
   appear (the author: otherwise "the entire screening system can be
   bypassed"). Build 2026-12-22r.
+- SAFETY QUESTIONS ADDED (the author: "surely we need normal toxicity
+  testing"; "a child or vulnerable adult could be reading a response if it
+  is published. Effective screening is the responsibility we have taken
+  on"): hate, sexual, sexual_child, violence, illegal and unsuitable each
+  stop a response; abuse now names bullying and harassment; anything sexual
+  about a child is declined and the curator is told (`tell_curator`). The
+  model is told who may be reading, and to answer yes when unsure of these.
+  Build 2026-12-22s.
 - `response_tests/run_model2.js` runs the private test set through every
   layer and reports what model 2 decided against what it should. TRIAL ONLY:
   nothing in the server uses the step yet. Build 2026-12-22o.

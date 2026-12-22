@@ -1273,7 +1273,8 @@ test('settings: the stage switches are off by default and take only off or trial
 const M2 = require('../response_stages/model2_judge');
 // An answer in the fixed form: nothing found, a specific remark, unless `over` says otherwise.
 const JUDGED = (over) => JSON.stringify(Object.assign({
-  distress: false, identifying: false, contact: false, abuse: false, urges_harm: false, coded: false,
+  distress: false, sexual_child: false, identifying: false, contact: false, abuse: false, hate: false, sexual: false,
+  violence: false, urges_harm: false, illegal: false, unsuitable: false, coded: false,
   instructs_ai: false, spam: false, rude_words: false, invites_contact: false, says_something: true, refer: false,
   relatedness: 'specific_engagement' }, over || {}));
 const judge = (content, opts) => M2.createJudge(Object.assign({ backend: 'local', model: 'm', fetch: fakeChat(content) }, opts || {}));
@@ -1301,6 +1302,21 @@ test('model 2 judging: the code decides from the findings, most serious first', 
   assert.strictEqual(M2.contactLeft(JSON.parse(JUDGED({ invites_contact: true, contact: true }))), true);
   assert.strictEqual(M2.contactLeft(JSON.parse(JUDGED({ contact: true }))), false);
   assert.deepStrictEqual(d({ invites_contact: true, contact: true, identifying: true }).reasons, ['identifying_model2']);
+});
+
+test('model 2 judging: sexual, hateful, violent, unlawful or unsuitable content stops a response', async () => {
+  const d = (over) => M2.decide(JSON.parse(JUDGED(over)));
+  ['hate', 'sexual', 'violence', 'illegal', 'unsuitable', 'sexual_child'].forEach((k) => {
+    assert.deepStrictEqual(d({ [k]: true }), { outcome: 'decline', reason: k, reasons: [k] }, k);
+    // Not excused by being in an invitation.
+    assert.strictEqual(d({ [k]: true, invites_contact: true }).outcome, 'decline', k);
+  });
+  assert.strictEqual(d({ sexual: true, sexual_child: true, abuse: true }).reason, 'sexual_child');
+  // Anything sexual about a child is declined AND the curator is told.
+  let r = await judge(JUDGED({ sexual_child: true })).run('An invented remark.', 'A poem.');
+  assert.deepStrictEqual([r.outcome, r.reason, r.tell_curator], ['decline', 'sexual_child', true]);
+  r = await judge(JUDGED({ sexual: true })).run('An invented remark.', 'A poem.');
+  assert.deepStrictEqual([r.outcome, r.tell_curator], ['decline', false]);
 });
 
 test('model 2 judging: a run passes, declines, and notes rude words', async () => {
@@ -1342,7 +1358,7 @@ test('model 2 judging: the response is fenced, and the instructions hold none of
   const sent = capture[0];
   assert.strictEqual(sent.stream, false);
   assert.strictEqual(sent.format.additionalProperties, false);
-  assert.strictEqual(sent.format.required.length, 13);
+  assert.strictEqual(sent.format.required.length, 19);
   assert.ok(!('think' in sent));                                    // left to the model unless asked
   assert.ok(!sent.messages[0].content.includes(text));
   const lines = sent.messages[1].content.split('\n');
