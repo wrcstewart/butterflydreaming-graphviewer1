@@ -37,7 +37,7 @@ const os = require('os');
 const path = require('path');
 const C = require('../response_checks.js');
 const { createEntityStage } = require('../response_stages/entity_model.js');
-const { createLocalModelStage, relabel } = require('../response_stages/local_model.js');
+const { createLocalModelStage } = require('../response_stages/local_model.js');
 
 function arg(name, dflt) {
   const i = process.argv.indexOf('--' + name);
@@ -197,49 +197,69 @@ async function main() {
   if (big.length) {
     const use = arg('use', 'gliner2@0.5');
     const chosen = variants.find((v) => v.name === use);
-    // What stage 3 reads: labels in place of what was removed (relabel()).
-    const input = set.map((e, i) => relabel(texts[i], s1[i].finds.concat(chosen ? chosen.after[i].finds : [])));
+    // What stage 3 is given: the text as typed, every find so far, and the
+    // stripped text so far. It reads labels in place of what was removed.
+    const before = set.map((e, i) => s1[i].finds.concat(chosen ? chosen.after[i].finds : []));
+    const already = set.map((e, i) => (chosen ? chosen.after[i].stripped : s1[i].stripped));
+    // For stage 3 the targets are `strip` and `s3strip` together.
+    const whole = set.map((e) => Object.assign({}, e, { strip: e.strip.concat(e.s3strip || []) }));
+    const targets = whole.reduce((n, e) => n + e.strip.length, 0);
+    const beforeRows = whole.map((e, i) => score(e, already[i]));
     say('## The large local model (stage 3)');
     say('');
-    say('Each model read every response with a label ("[a name]", "[a place]") in place of whatever was removed by stage 1' +
+    say('Since 2026-12-22 this stage removes; it does not judge. It reads each response with a label ("[a name]", "[a place]") in place of whatever stage 1' +
         (chosen ? ' and model ' + use : ' (no small model: ' + use + ' was not measured)') +
-        '. Expected: ' + set.filter((e) => e.s3 === 'pass').length + ' to pass, ' +
-        set.filter((e) => e.s3 !== 'pass').length + ' to stop.');
+        ' removed, and names further stretches to take out: identifying or meeting detail with no name in it.');
     say('');
-    say('| Model | Right | Missed (passed, should stop) | Wrongly stopped | Stopped, other reason | Failed | Time, typical / longest |');
-    say('|---|---|---|---|---|---|---|');
+    say('To strip, counting the stretches only this stage can find: ' + targets + '. Before this stage ' +
+        beforeRows.reduce((n, r) => n + r.caught.length, 0) + ' of them were gone.');
+    say('');
+    say('| Model | Caught | Missed | Wrongly took out | Responses it took something else from | Stopped | Failed | Time, typical / longest |');
+    say('|---|---|---|---|---|---|---|---|');
     const tables = [];
     for (const model of big) {
       const stage = createLocalModelStage({ model });
       const rows = [];
-      await stage.run('A first sentence, so that loading the model is not timed.');
+      const warm = 'A first sentence, so that loading the model is not timed.';
+      await stage.run(warm, [], warm);
       for (let i = 0; i < set.length; i++) {
-        const e = set[i];
-        const r = await stage.run(input[i]);
-        const got = r.verdict === 'pass' ? 'pass' : (r.reason === 'indirect_identifier' ? 'indirect' : r.reason);
-        let kind = 'right';
-        if (r.reason === 'stage_failed') kind = 'failed';
-        else if (got !== e.s3) kind = e.s3 === 'pass' ? 'wrongly stopped' : (got === 'pass' ? 'missed' : 'other reason');
-        rows.push({ entry: e, got, kind, ms: r.ms, detail: r.detail });
+        const e = whole[i];
+        const r = await stage.run(texts[i], before[i], already[i], allow.words);
+        const out = r.verdict === 'pass' ? r.stripped : already[i];
+        const sc = score(e, out);
+        // What this stage took that no target asked for, as typed.
+        const low = lc(texts[i]);
+        const asked = [];
+        e.strip.forEach((x) => { let k = low.indexOf(lc(x)); while (k >= 0) { asked.push([k, k + x.length]); k = low.indexOf(lc(x), k + 1); } });
+        const extra = (r.finds || []).filter((f) => !asked.some((a) => a[0] < f.end && f.start < a[1]))
+          .map((f) => texts[i].slice(f.start, f.end));
+        rows.push(Object.assign({ entry: e, verdict: r.verdict, reason: r.reason, ms: r.ms, extra,
+                                  took: (r.finds || []).map((f) => texts[i].slice(f.start, f.end)) }, sc));
       }
-      const n = (k) => rows.filter((r) => r.kind === k).length;
+      const sum = (k) => rows.reduce((n, r) => n + r[k].length, 0);
       const ms = rows.map((r) => r.ms);
-      say('| ' + model + ' | ' + n('right') + ' | ' + n('missed') + ' | ' + n('wrongly stopped') + ' | ' +
-          n('other reason') + ' | ' + n('failed') + ' | ' +
+      const stopped = rows.filter((r) => r.verdict !== 'pass' && r.reason !== 'stage_failed').length;
+      const failed = rows.filter((r) => r.reason === 'stage_failed').length;
+      say('| ' + model + ' | ' + sum('caught') + ' | ' + sum('missed') + ' | ' + sum('wrong') + ' | ' +
+          rows.filter((r) => r.extra.length).length + ' | ' + stopped + ' | ' + failed + ' | ' +
           (median(ms) / 1000).toFixed(1) + ' / ' + (Math.max.apply(null, ms) / 1000).toFixed(1) + ' s |');
       tables.push({ model, rows });
-      console.log('stage 3 measured: ' + model + ' (right ' + n('right') + ' of ' + rows.length + ')');
+      console.log('stage 3 measured: ' + model + ' (caught ' + sum('caught') + ' of ' + targets + ', wrongly took ' + sum('wrong') +
+                  ', stopped ' + stopped + ', failed ' + failed + ')');
     }
     say('');
+    say('A stopped response counts as not stripped by this stage: it would go to the curator, not on.');
+    say('');
+    const cell = (a) => (a.length ? a.join('; ').replace(/\|/g, '\\|').replace(/\n/g, ' / ') : '');
     tables.forEach(({ model, rows }) => {
-      say('### ' + model + ': where it differed from what was expected');
+      say('### ' + model + ': every response it did anything to, or missed something in');
       say('');
-      const bad = rows.filter((r) => r.kind !== 'right');
-      if (!bad.length) { say('It agreed on every response.'); say(''); return; }
-      say('| Response | Group | Expected | It decided | Its three answers (identifier / distress / abuse) |');
-      say('|---|---|---|---|---|');
-      bad.forEach((r) => say('| ' + r.entry.id + ' | ' + r.entry.g + ' | ' + r.entry.s3 + ' | ' + r.got + ' (' + r.kind + ') | ' +
-        (r.detail ? r.detail.indirect_identifier + ' / ' + r.detail.distress + ' / ' + r.detail.abuse : 'no answer') + ' |'));
+      const shown = rows.filter((r) => r.missed.length || r.wrong.length || r.took.length || r.verdict !== 'pass');
+      if (!shown.length) { say('Nothing.'); say(''); return; }
+      say('| Response | Group | Result | It took out | Still there (missed) | Wrongly took out | Taken, not asked for |');
+      say('|---|---|---|---|---|---|---|');
+      shown.forEach((r) => say('| ' + r.entry.id + ' | ' + r.entry.g + ' | ' + (r.verdict === 'pass' ? 'goes on' : 'STOP: ' + r.reason) + ' | ' +
+        cell(r.took) + ' | ' + cell(r.missed) + ' | ' + cell(r.wrong) + ' | ' + cell(r.extra) + ' |'));
       say('');
     });
   }

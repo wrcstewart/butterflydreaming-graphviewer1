@@ -6,18 +6,30 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
-## 2026-12-22 — a place described after "contact me at" is taken out
+## 2026-12-22 — the large local model removes; it no longer judges
 
-- From the author's first comment on the trial page. "Please contact me at
-  Hardy's birthplace in the old pub by the Spar" kept its place, since no
-  single word in it is an unknown name. Stage 1 (`response_checks.js`,
-  version 2026-12-22a, page and server) now takes out everything from an
-  invitation to contact or meet plus a word of place ("contact me at",
-  "meet us in", "I'll be waiting outside", "we meet at") to the end of the
-  sentence. The invitation itself stays: the author's choice.
-- The cost, accepted: an idiom of the same shape ("meet me in the middle")
-  loses its ending. "Find me in" and "see me in" are left alone.
-- Canaries RED, build 2026-12-22c.
+- The author's picture of the system, now the code's: TWO AI models. The
+  local one (this machine) has the one job that nothing identifying or
+  locating a person leaves the machine; it has three layers (patterns, the
+  small entity model, the large local model). The outside one (not built)
+  is for abuse, distress, general safety and rewording.
+- So stage 3 (`response_stages/local_model.js`, version 2026-12-22c) no
+  longer answers "indirect identifier / distress / abuse". It names, word
+  for word, the stretches the first two layers cannot find by matching
+  words: identifying detail with no name in it ("who runs the bakery by the
+  station") and the where, when and how of an invitation to meet. The code
+  finds those words and masks them. An invitation itself stays ("contact
+  me"): the author's choice. Words the model names that are not in the text
+  stop the response; so does too little left; so does any failure.
+- BD's own words are protected from it as from stage 2.
+- The meeting rule added to stage 1 earlier today (build 2026-12-22c) is
+  taken out again: the pattern checks are for specific contact details, and
+  arrangements to meet are the local model's work.
+- The standing test set scores stage 3 by what it takes out (`s3strip`).
+  The trial page shows what the model read, what it took and what goes on.
+- Still test text only: no local stage decides anything about a real
+  response.
+- Canaries GREEN, build 2026-12-22d.
 
 ## 2026-12-22 — a comment box on the trial page
 

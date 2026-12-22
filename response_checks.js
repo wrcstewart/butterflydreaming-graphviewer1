@@ -37,7 +37,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = '2026-12-22a';
+  const VERSION = '2026-12-22b';
 
   const KINDS = ['contact_detail', 'clock_time', 'name_listed', 'place_or_organisation',
                  'identity_phrase', 'unknown_capitalised_word', 'hidden_text', 'word_list',
@@ -208,24 +208,6 @@
   // not), so it is matched here and decided in code.
   const WHERE_PHRASE = /\b(?:i live (?:in|at|on|near)|i work (?:at|for|in)|i teach at|i study at|i'm from|i am from|i come from)[ \t]+((?:the |a |an )?)([^\s.,;:!?]+)/gi;
 
-  // "Please contact me at Hardy's birthplace in the old pub by the Spar"
-  // (the author's trial, 2026-12-22). No name in it need be unknown, and no
-  // single word is a place, yet together the words say where to find the
-  // writer. So after an invitation to contact or meet followed by a word of
-  // place, EVERYTHING up to the end of the sentence is taken out, as a place.
-  // The invitation itself stays ("Please contact me at ..."): the author's
-  // choice, it is harmless once the where is gone. Group 1 is the invitation
-  // with its word of place; group 2 is what is taken out. A comma does not
-  // end it ("the old pub by the Spar, opposite the church"). The cost: an
-  // idiom of the same shape ("meet me in the middle") loses its ending too.
-  // "find me in" and "see me in" are left alone, being mostly figures of
-  // speech ("you will find me in tears").
-  const MEET_PHRASE = new RegExp(
-    '\\b((?:(?:contact|meet|visit|join)[ \\t]+(?:me|us)[ \\t]+(?:at|in|inside|outside|behind|near|by|opposite|on)' +
-    '|(?:find|see)[ \\t]+(?:me|us)[ \\t]+(?:at|inside|outside|behind|near|opposite)' +
-    "|(?:i[\u2019']ll|i will|i shall)[ \\t]+be[ \\t]+(?:waiting[ \\t]+)?(?:at|outside|behind|opposite)" +
-    '|we[ \\t]+(?:meet|gather)[ \\t]+(?:at|in|outside|behind|opposite))[ \\t]+)([^.!?;\\n]*[^.!?;\\n\\s])', 'gi');
-
   const WORD = /[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F'\u2019-]*/g;
 
   // ── Helpers ──────────────────────────────────────────────────────────────
@@ -357,11 +339,6 @@
       const names = /^\d/.test(head) || NAMES[low] || PLACES[low] ||
                     (isUpper(head.charAt(0)) && !ORDINARY_CAPS[low] && !allowed(allow, head));
       if (names) add(m.index, m.index + m[0].length, 'identity_phrase');
-    }
-
-    MEET_PHRASE.lastIndex = 0;
-    while ((m = MEET_PHRASE.exec(text)) !== null) {
-      add(m.index + m[1].length, m.index + m[0].length, 'place_or_organisation');
     }
 
     return merge(text, finds);

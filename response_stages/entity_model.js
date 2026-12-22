@@ -263,4 +263,4 @@ function createEntityStage(opts) {
   return { run, health };
 }
 
-module.exports = { createEntityStage, counts, isOrdinary, startsSentence, VERSION };
+module.exports = { createEntityStage, counts, isOrdinary, startsSentence, lowered, allAllowed, VERSION };

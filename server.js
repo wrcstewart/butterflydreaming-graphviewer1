@@ -150,7 +150,7 @@ const { standInRewrite } = require('./response_stages/stand_in_rewrite');
 const { createReferrals } = require('./response_referrals');
 const { createMailer }    = require('./response_mail');
 const { createEntityStage }     = require('./response_stages/entity_model');
-const { createLocalModelStage, relabel } = require('./response_stages/local_model');
+const { createLocalModelStage } = require('./response_stages/local_model');
 
 // ── LIVE UPDATE (2026-12-20) ──────────────────────────────────────────────
 // The author: a new node not showing until the page is reloaded "is serious".
@@ -1635,7 +1635,9 @@ app.post('/api/referrals/:id/decline', requireCuration, (req, res) => {
 // POST /api/response-trial   body { text }   (text at most 2000 characters)
 //   -> { stage1: { refuse, kinds, stripped },
 //        stage2: null | { verdict, reason, kinds, stripped, ms, version },
-//        stage3: null | { verdict, reason, detail, ms, version } }
+//        stage3: null | { read, verdict, reason, taken, stripped, ms, version } }
+//   stage3.read is what the model was given; stage3.taken the stretches it
+//   took out, as typed.
 //   stage2 is null when its switch is off; stage3 likewise, and also when
 //   stage 1 or 2 stopped the text (a later stage never reads what an earlier
 //   one stopped).
@@ -1656,20 +1658,21 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
                   stage2: null, stage3: null,
                   switches: { entity_model: RESPONSE_SETTINGS.stages.entity_model,
                               local_model: RESPONSE_SETTINGS.stages.local_model } };
-    let finds = one.finds;               // every find so far, for stage 3's labels
+    let finds = one.finds;               // every find so far
+    let current = one.stripped;
     let stopped = !!one.refuse;
     if (!stopped && responseEntityStage) {
       const two = await responseEntityStage.run(text, RESPONSE_ALLOW.words, one.stripped);
       out.stage2 = { verdict: two.verdict, reason: two.reason, kinds: responseChecks.countKinds(two.finds),
                      stripped: two.stripped, ms: two.ms, version: two.version };
-      if (two.verdict === 'pass') finds = finds.concat(two.finds); else stopped = true;
+      if (two.verdict === 'pass') { finds = finds.concat(two.finds); current = two.stripped; } else stopped = true;
     }
     if (!stopped && responseLocalStage) {
       // The model reads labels ("[a name]"), not asterisks: see local_model.js.
-      const read = relabel(text, finds);
-      const three = await responseLocalStage.run(read);
-      out.stage3 = { read, verdict: three.verdict, reason: three.reason, detail: three.detail,
-                     ms: three.ms, version: three.version };
+      const three = await responseLocalStage.run(text, finds, current, RESPONSE_ALLOW.words);
+      out.stage3 = { read: three.read, verdict: three.verdict, reason: three.reason,
+                     taken: three.finds.map((f) => text.slice(f.start, f.end)),
+                     stripped: three.stripped, ms: three.ms, version: three.version };
     }
     res.json(out);
   } catch (_) {

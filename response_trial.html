@@ -11,7 +11,9 @@
 
     stage 1  the pattern checks (the same ones a reader's page runs)
     stage 2  the small entity model on this machine (names, places)
-    stage 3  the large local model (indirect identifiers, distress, abuse)
+    stage 3  the large local model (takes out identifying and meeting detail
+             that has no name in it; it no longer judges distress or abuse,
+             which are for the outside service)
 
   Nothing typed here is published or logged, and nothing is stored UNLESS the
   curator sends a comment on a trial (2026-12-22): then the sentence, what
@@ -101,6 +103,7 @@
     not_english: 'not in English', hidden_text: 'mostly not words', stripped_too_short: 'too little left after stripping',
     stage_failed: 'the stage did not answer (treated as stop)', indirect_identifier: 'an indirect identifier',
     distress: 'distress', abuse: 'abuse',
+    not_removable: 'the model named words that are not in the text, so nothing could be taken out',
   };
 
   // el(tag, cls, text): a new element. Text is always set as text, never as HTML.
@@ -153,14 +156,14 @@
     if (r.stage3) {
       const three = r.stage3;
       const stop = three.verdict !== 'pass';
-      b = box('Stage 3: the large local model', stop, stop ? (REASON[three.reason] || three.reason) : 'passes');
+      b = box('Stage 3: the large local model', stop, stop ? (REASON[three.reason] || three.reason) : 'goes on');
       // What the model was given: labels in place of what was removed.
-      if (three.read) { b.appendChild(el('p', 'meta', 'The model read:')); b.appendChild(el('p', '', three.read)); }
-      if (three.detail) {
-        const t = el('table');
-        [['Indirect identifier', three.detail.indirect_identifier], ['Distress', three.detail.distress], ['Abuse', three.detail.abuse]]
-          .forEach((row) => { const tr = el('tr'); tr.appendChild(el('td', '', row[0])); tr.appendChild(el('td', '', row[1])); t.appendChild(tr); });
-        b.appendChild(t);
+      if (three.read) { b.appendChild(el('p', 'meta', 'The model read:')); b.appendChild(el('div', 'quote', three.read)); }
+      if (!stop) {
+        const taken = three.taken || [];
+        b.appendChild(el('p', 'meta', taken.length ? 'Taken out as identifying or meeting detail: ' + taken.map((t) => '“' + t + '”').join(', ') + '. What goes on:'
+                                                   : 'Nothing more taken out. What goes on:'));
+        b.appendChild(el('div', 'quote', three.stripped));
       }
       b.appendChild(el('p', 'meta', 'Time ' + (three.ms / 1000).toFixed(1) + ' s. ' + three.version));
     } else {
