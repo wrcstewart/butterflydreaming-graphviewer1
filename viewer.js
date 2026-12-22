@@ -1723,6 +1723,12 @@ function speechTextFrom(raw) {
   // the entry for ShanShui never applied. AFTER the directive strip above, which
   // still needs the `%%bd_` lines intact to find them. "001" is left as the
   // voice reads it — the author's choice.
+  // 2026-12-22 — the mark that stands for something taken out of a reader's
+  // response (three squares, MARK in response_checks.js) is not read out: a
+  // voice saying "black square black square black square" would be worse
+  // than the gap. A comma gives the short pause a listener needs to hear
+  // that something is missing.
+  t = t.replace(/[ \t]*\u25A0+[ \t]*/g, ', ');
   t = t.replace(/([A-Za-z0-9])_(?=[A-Za-z0-9])/g, '$1 ');
   t = t.replace(/<<([a-z]+)(?::[0-9a-fA-F-]{36})?>>([\s\S]*?)<<\/>>/g, '$2');
   // 2026-09-04 — a SPACED dash is a pause; a word-internal hyphen is not.
@@ -2539,7 +2545,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-22d' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-22e' };
 
 let bdViewTitleText = '';
 

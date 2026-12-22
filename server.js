@@ -1588,7 +1588,7 @@ app.post('/api/referrals/:id/publish', requireCuration, async (req, res) => {
   if (edited) {
     try { await refreshResponseAllow(); } catch (_) {}
     const found = responseChecks.check(text, RESPONSE_ALLOW.words, {
-      keepFirstLetter: RESPONSE_SETTINGS.strip.keep_first_letter, minChars: responseMessages.MIN_CHARS });
+      minChars: responseMessages.MIN_CHARS });
     if (found.refuse || found.finds.length) {
       return res.status(422).json({ error: 'checks', refuse: found.refuse || null,
                                     kinds: responseChecks.countKinds(found.finds),
@@ -1659,17 +1659,16 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
                   switches: { entity_model: RESPONSE_SETTINGS.stages.entity_model,
                               local_model: RESPONSE_SETTINGS.stages.local_model } };
     let finds = one.finds;               // every find so far
-    let current = one.stripped;
     let stopped = !!one.refuse;
     if (!stopped && responseEntityStage) {
-      const two = await responseEntityStage.run(text, RESPONSE_ALLOW.words, one.stripped);
+      const two = await responseEntityStage.run(text, RESPONSE_ALLOW.words, one.finds);
       out.stage2 = { verdict: two.verdict, reason: two.reason, kinds: responseChecks.countKinds(two.finds),
                      stripped: two.stripped, ms: two.ms, version: two.version };
-      if (two.verdict === 'pass') { finds = finds.concat(two.finds); current = two.stripped; } else stopped = true;
+      if (two.verdict === 'pass') finds = finds.concat(two.finds); else stopped = true;
     }
     if (!stopped && responseLocalStage) {
-      // The model reads labels ("[a name]"), not asterisks: see local_model.js.
-      const three = await responseLocalStage.run(text, finds, current, RESPONSE_ALLOW.words);
+      // The model reads labels ("[a name]"), not the marks: see local_model.js.
+      const three = await responseLocalStage.run(text, finds, RESPONSE_ALLOW.words);
       out.stage3 = { read: three.read, verdict: three.verdict, reason: three.reason,
                      taken: three.finds.map((f) => text.slice(f.start, f.end)),
                      stripped: three.stripped, ms: three.ms, version: three.version };

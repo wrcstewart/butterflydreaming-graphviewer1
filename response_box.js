@@ -384,8 +384,7 @@ function onServerMessage(m) {
   if (!state.node || m.node !== state.node.uuid) return;
   const num = (v, d) => (Number.isInteger(v) && v >= 0 ? v : d);
   state.info = { box: m.box === true, sending: m.sending === true, pause: m.pause,
-                 wait: num(m.wait, 60), perVisit: num(m.per_visit, 3),
-                 keepLetter: m.keep_letter !== false };
+                 wait: num(m.wait, 60), perVisit: num(m.per_visit, 3) };
   // The minimum time runs from the FIRST answer about this node: asking
   // again (the curation code changed, a reconnect) does not restart it, here
   // or on the server.
@@ -538,7 +537,7 @@ function heard(text) {
 //
 // The same file the server runs. Whatever it finds will be TAKEN OUT, not
 // refused: the reader is shown what kind of thing was found and the response
-// as it will be sent, each stripped stretch keeping its first letter. The
+// as it will be sent, each stripped stretch replaced by the same mark. The
 // words go into the page and nowhere else; nothing here is logged.
 
 // The capitalised words in BD's own texts, fetched once, the first time the
@@ -557,7 +556,6 @@ function loadAllow() {
 function checked() {
   if (!CHECKS || !state.allow) return null;
   return CHECKS.check(CHECKS.normalise(els.box.value), state.allow, {
-    keepFirstLetter: !(state.info && state.info.keepLetter === false),
     minChars: MSG.MIN_CHARS,
   });
 }

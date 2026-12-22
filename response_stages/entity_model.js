@@ -4,9 +4,9 @@
 // (response_stages/entity_service.py) which stretches of a response are a
 // person, a nickname, a place or an organisation, and takes them out.
 //
-// STRIP, DO NOT STOP (the author, 2026-12-19): what is found is masked and
-// the rest goes on, exactly as in stage 1. A masked stretch keeps its first
-// character and the rest becomes one asterisk each: "dazza" becomes "d****".
+// STRIP, DO NOT STOP (the author, 2026-12-19): what is found is taken out
+// and the rest goes on, exactly as in stage 1, and with stage 1's mark: three
+// squares for a stretch of any length (render() in response_checks.js).
 //
 // ORDINARY WORDS ARE LEFT ALONE (added the same day, after the first
 // measurement). The models mark generic nouns as people and places:
@@ -31,9 +31,9 @@
 // left alone: the stage takes out more, not less.
 //
 // THE MODEL READS THE RESPONSE AS TYPED, NOT AS STAGE 1 LEFT IT (measured the
-// same day). Given "Margaret O************" it no longer sees a name. So
-// run() takes the text before stage 1's masking, and stage 1's result beside
-// it, and masks what the model finds on top of what stage 1 masked.
+// same day). Given a surname already masked it no longer saw the first name
+// beside it. So run() takes the text as typed, with stage 1's finds beside
+// it, and adds what the model finds to what stage 1 found.
 //
 // FAIL CLOSED: if the service does not answer in time, answers with an
 // error, or answers in a shape that is not understood, the verdict is "stop"
@@ -54,25 +54,25 @@
 //     opts.ordinary   a ready Set of ordinary words in lower case, for tests
 //                     (used in place of the file).
 //
-//   run(text, allow, already) returns a promise of
+//   run(text, allow, earlier) returns a promise of
 //     { verdict, reason, finds, stripped, ms, ran_on, version }
-//     text     the response as it reached stage 1 (after normalise(), before
-//              any masking).
-//     already  stage 1's `stripped` for the same text: the same length, with
-//              asterisks where stage 1 masked. Left out: nothing masked yet.
+//     text     the response as it reached stage 1 (after normalise(), with
+//              nothing taken out: the model reads the text as typed).
+//     earlier  stage 1's finds for the same text, [{ start, end, kind }], or
+//              left out for none.
 //     allow    the words BD's own texts contain, as something with
 //              .has(word) and iteration (a Set), or null for none. A stretch
 //              made only of those words is left alone, whatever its capitals,
 //              so "zhuangzi" survives as well as "Zhuangzi".
-//     verdict  'pass' (possibly with stretches masked) or 'stop'.
+//     verdict  'pass' (possibly with stretches taken out) or 'stop'.
 //     reason   null, or 'stage_failed'.
 //     finds    [{ start, end, kind, score }] in `text`, in order, not
 //              overlapping: what the model found that stage 1 had not
-//              already masked in full. kind is 'model_person', 'model_nickname',
+//              already taken in full. kind is 'model_person', 'model_nickname',
 //              'model_place', 'model_organisation', 'model_address',
 //              'model_contact' or 'model_other'.
-//     stripped `already` (or `text`) with each find masked as well. THIS is
-//              what goes on.
+//     stripped `text` with every find, stage 1's and this stage's, replaced
+//              by the mark. THIS is what goes on. Not the length of `text`.
 //     ms       how long the model itself took.
 //     ran_on   'local'.
 //     version  this file's version and the model's name.
@@ -81,10 +81,12 @@
 //   the service cannot be reached.
 'use strict';
 
+const { render } = require('../response_checks.js');
+
 const fs = require('fs');
 const path = require('path');
 
-const VERSION = '2026-12-21c';
+const VERSION = '2026-12-22a';
 
 // Ordinary words the 1934 dictionary does not have.
 const MODERN = ['ok', 'okay', 'lol', 'online', 'internet', 'website', 'email', 'blog',
@@ -182,11 +184,6 @@ function allAllowed(s, low) {
   return ws.length > 0 && ws.every((w) => low.has(w));
 }
 
-function mask(s) {
-  const chars = Array.from(s);
-  return chars[0] + chars.slice(1).map((c) => (/\s/.test(c) ? c : '*')).join('');
-}
-
 function createEntityStage(opts) {
   const o = opts || {};
   const url = (o.url || 'http://127.0.0.1:8765').replace(/\/+$/, '');
@@ -201,10 +198,16 @@ function createEntityStage(opts) {
              ms: 0, ran_on: 'local', version };
   }
 
-  async function run(text, allow, already) {
+  async function run(text, allow, earlier) {
     if (typeof text !== 'string' || !text) return failed();
-    const base = already === undefined || already === null ? text : already;
-    if (typeof base !== 'string' || base.length !== text.length) return failed();
+    if (earlier !== undefined && earlier !== null && !Array.isArray(earlier)) return failed();
+    const before = earlier || [];
+    // Which characters stage 1 has already taken out.
+    const taken = new Array(text.length).fill(false);
+    for (const f of before) {
+      if (!f || !Number.isInteger(f.start) || !Number.isInteger(f.end)) return failed();
+      for (let i = Math.max(0, f.start); i < Math.min(text.length, f.end); i++) taken[i] = true;
+    }
     let body;
     try {
       const res = await doFetch(url + '/spans', {
@@ -230,22 +233,18 @@ function createEntityStage(opts) {
           !LABELS.includes(s.label)) return failed();
       at = s.end;
       const piece = text.slice(s.start, s.end);
-      // Stage 1 already masked all of it: no letter is left after the first.
-      if (base !== text && !/[A-Za-z\u00C0-\u024F]/.test(base.slice(s.start + 1, s.end))) continue;
+      // Stage 1 already took all of it: no letter of it is still showing.
+      let showing = false;
+      for (let i = s.start; i < s.end; i++) if (!taken[i] && /[A-Za-z\u00C0-\u024F0-9]/.test(text[i])) { showing = true; break; }
+      if (!showing) continue;
       if (allAllowed(piece, low)) continue;                                       // one of BD's own words
       if (!counts(text, s.start, s.end, s.label, ordinary)) continue;            // only ordinary words
       finds.push({ start: s.start, end: s.end, kind: 'model_' + s.label,
                    score: typeof s.score === 'number' ? s.score : 0 });
     }
 
-    // Masked over stage 1's result.
-    let stripped = '';
-    let from = 0;
-    for (const f of finds) {
-      stripped += base.slice(from, f.start) + mask(text.slice(f.start, f.end));
-      from = f.end;
-    }
-    stripped += base.slice(from);
+    // What goes on: every find so far, stage 1's and this stage's, as marks.
+    const stripped = render(text, before.concat(finds));
     return { verdict: 'pass', reason: null, finds, stripped,
              ms: Number.isInteger(body.ms) ? body.ms : 0, ran_on: 'local', version };
   }

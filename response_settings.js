@@ -78,11 +78,6 @@ const ALL_OFF = Object.freeze({
     // and over. false: the author is limited like any reader.
     curator_exempt:       false,
   }),
-  // HOW A STRIPPED STRETCH LOOKS (the author, 2026-12-20). true: its first
-  // letter is kept and the rest is asterisks, "J****". false: asterisks only.
-  strip: Object.freeze({
-    keep_first_letter: true,
-  }),
   // WHAT IS KEPT OF A RESPONSE (the author, 2026-12-21). This replaces the
   // brief's "BD does not keep a reader's original words". His reasoning: a
   // response as accepted has had identifying details stripped and is released
@@ -243,20 +238,10 @@ function loadResponseSettings(filePath) {
     }
   }
 
-  const strip = Object.assign({}, ALL_OFF.strip);
-  if ('strip' in raw) {
-    if (!raw.strip || typeof raw.strip !== 'object') {
-      bad = true; problems.push('strip must be a group of switches');
-    } else {
-      Object.keys(raw.strip).forEach((k) => {
-        if (!(k in ALL_OFF.strip)) { problems.push('unknown name ignored: strip.' + k); return; }
-        if (typeof raw.strip[k] !== 'boolean') {
-          bad = true; problems.push('strip.' + k + ' must be true or false'); return;
-        }
-        strip[k] = raw.strip[k];
-      });
-    }
-  }
+  // The group `strip` (first letter or not) went on 2026-12-22, when a
+  // stripped stretch became one fixed mark. A file that still has it is not
+  // an error: it is named and ignored.
+  if ('strip' in raw) problems.push('unknown name ignored: strip (a stripped stretch is always the same mark now)');
 
   const keep = Object.assign({}, ALL_OFF.keep);
   if ('keep' in raw) {
@@ -357,7 +342,6 @@ function loadResponseSettings(filePath) {
     settings: Object.freeze({ responses: Object.freeze(responses), rewrite,
                               timing: Object.freeze(timing),
                               limits: Object.freeze(limits),
-                              strip:  Object.freeze(strip),
                               keep:   Object.freeze(keep),
                               refer:  Object.freeze(refer),
                               mail:   Object.freeze(mail),

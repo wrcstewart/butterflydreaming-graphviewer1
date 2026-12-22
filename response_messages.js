@@ -122,8 +122,8 @@
 
     // WHAT THE CHECKS FOUND (increment 3, 2026-12-20). Shown under the box as
     // the reader types. Found parts are TAKEN OUT, not refused (the author,
-    // 2026-12-19): each keeps its first letter and the rest becomes asterisks.
-    FINDS_HEADING: 'Before this is sent, these will be taken out and replaced by asterisks:',
+    // 2026-12-19): each becomes the same mark, three squares (2026-12-22).
+    FINDS_HEADING: 'Before this is sent, these will be taken out and replaced by \u25A0\u25A0\u25A0:',
     FINDS: {
       contact_detail:           'a phone number, an email address, a web link or a handle',
       clock_time:               'a time or a date',

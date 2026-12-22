@@ -27,9 +27,6 @@ module.exports = {
     hub_threshold:        6,    // the most responses hanging directly under a node; one more makes a "Responses" hub
     curator_exempt:       false, // true: a send with the curation code skips the time and counting limits
   },
-  strip: {
-    keep_first_letter: true,    // "Janet" is sent on as "J****"; false: "*****"
-  },
   // What is kept of a response once it is decided. Only ever the STRIPPED
   // text, in kept_responses.jsonl beside this file. Off if left out.
   keep: {

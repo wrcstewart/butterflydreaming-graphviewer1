@@ -215,7 +215,7 @@ function createIntake(opts) {
     //     need the stripped text, and after every limit that does not, so a
     //     refused send costs as little as possible.)
     const found = checks.check(prose, allow(), {
-      keepFirstLetter: settings.strip.keep_first_letter, minChars: minChars });
+      minChars: minChars });
     const kinds = checks.countKinds(found.finds);
     const debug = curationOk
       ? { stripped: found.stripped, composite: found.composite, left: found.left } : undefined;

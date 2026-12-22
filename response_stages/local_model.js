@@ -25,7 +25,7 @@
 //
 // A general AI model (through Ollama) reads the text and copies out, word
 // for word, each stretch that should go. The CODE then finds those words in
-// the text and masks them. The model removes nothing itself and decides
+// the text and takes them out. The model removes nothing itself and decides
 // nothing: what it writes is used only as words to look for.
 //
 // THE MODEL IS FENCED. It reads text written by a stranger, who may write
@@ -33,7 +33,7 @@
 // made afresh for every call and not present in the text; the model is told
 // the text is material and not instruction; its answer is held to the fixed
 // form by Ollama; and the answer can do one thing only, which is to cause
-// words of the text to be masked. Words it writes that are not in the text
+// words of the text to be taken out. Words it writes that are not in the text
 // stop the response (below). The worst a hostile text can do is talk the
 // model into removing nothing, which leaves the text as the first two
 // layers left it.
@@ -46,13 +46,14 @@
 //   'stage_failed'        no answer in time, an error, or an answer that is
 //                         not exactly the fixed form. FAIL CLOSED.
 //
-// WHAT THE MODEL READS. Not the asterisks. Measured on the standing test
-// set, a masked name ("my friend J**** read this") was taken by the model
-// for a hidden detail. So each stretch removed by stages 1 and 2 reaches the
+// WHAT THE MODEL READS. Not the marks. Measured on the standing test set
+// (2026-12-21, when a removed name read "J****"), a masked name was taken by
+// the model for a hidden detail. So each stretch removed by stages 1 and 2 reaches the
 // model as a plain label in square brackets, "[a name]", "[a place]", made
 // by relabel(). The labelled text exists ONLY in the copy this stage sends
 // to the model. It is not stored, published, shown to a reader or spoken:
-// what goes on from this stage is the asterisk form, like the other two. So
+// what goes on from this stage carries the three-square mark, like the other
+// two. So
 // the brackets cannot meet BD's other uses of them (the "[[...]]" and
 // "%%bd_ai_read [" marks in node text; "[at]" in stage 1's patterns).
 //
@@ -79,12 +80,10 @@
 //     opts.fetch      a replacement for fetch, for tests.
 //     opts.marker     a function returning a marker string, for tests.
 //
-//   run(text, finds, already, allow) returns a promise of
+//   run(text, finds, allow) returns a promise of
 //     { verdict, reason, finds, stripped, read, ms, ran_on, version }
 //     text     the response as typed, after normalise().
 //     finds    every find of stages 1 and 2, positions in `text`.
-//     already  the stripped text those stages left, the same length as
-//              `text`. If it is not that length the stage fails closed.
 //     allow    the words BD's own texts contain (something with .has and
 //              .size, or null). A stretch the model names that is made only
 //              of these is left alone, so a reader can write about Hardy.
@@ -92,8 +91,9 @@
 //     reason   null, or one of the three reasons above.
 //     finds    what THIS stage took out: [{ start, end, kind }] in `text`,
 //              in order, kind 'model_indirect'. Empty on a stop.
-//     stripped `already` with this stage's finds masked as well (first
-//              letter kept, an asterisk for each other letter). '' on a stop.
+//     stripped `text` with every find, the earlier stages' and this one's,
+//              replaced by the mark (render() in response_checks.js). '' on
+//              a stop.
 //     read     the labelled text the model was given. For the curator's
 //              trial page only; '' if the model was never called.
 //     ms       how long the call took.
@@ -103,8 +103,9 @@
 
 const crypto = require('crypto');
 const { lowered, allAllowed } = require('./entity_model.js');
+const { render } = require('../response_checks.js');
 
-const VERSION = '2026-12-22c';
+const VERSION = '2026-12-22d';
 
 // A change to this wording is a reason to rerun the standing test set.
 const PROMPT = [
@@ -224,12 +225,6 @@ function labelled(text, finds) {
 
 function relabel(text, finds) { return labelled(text, finds).text; }
 
-// mask(s): first character kept, an asterisk for every other character that
-// is not a space; the same length as s. The form stages 1 and 2 use.
-function mask(s) {
-  return s.charAt(0) + s.slice(1).replace(/\S/g, '*');
-}
-
 // tidy(s): one stretch as the model wrote it, made ready to look for: outer
 // spaces, quotation marks and closing punctuation off.
 function tidy(s) {
@@ -266,10 +261,8 @@ function createLocalModelStage(opts) {
              ms: ms || 0, ran_on: 'local', version };
   }
 
-  async function run(text, finds, already, allow) {
+  async function run(text, finds, allow) {
     if (typeof text !== 'string' || !text || !o.model) return stop('stage_failed');
-    const base = already === undefined || already === null ? text : already;
-    if (typeof base !== 'string' || base.length !== text.length) return stop('stage_failed');
     const before = (Array.isArray(finds) ? finds : []);
     const L = labelled(text, before);
     const read = L.text;
@@ -350,7 +343,6 @@ function createLocalModelStage(opts) {
         for (let i = Math.max(0, f.start); i < Math.min(text.length, f.end); i++) taken[i] = true;
       }
     });
-    const prior = taken.slice();         // what stages 1 and 2 took, before this stage adds to it
     const mine = [];
     for (const s of merged) {
       let fresh = false;
@@ -363,19 +355,8 @@ function createLocalModelStage(opts) {
     for (let i = 0; i < text.length; i++) if (!taken[i] && LETTER.test(text[i])) left++;
     if (left < minLeft) return stop('stripped_too_short', ms, read);
 
-    // Masked over what the earlier stages left. Inside one of this stage's
-    // finds, what they had already masked stays as they masked it.
-    let stripped = '';
-    let from = 0;
-    for (const f of mine) {
-      stripped += base.slice(from, f.start);
-      const masked = mask(text.slice(f.start, f.end));
-      for (let i = f.start; i < f.end; i++) {
-        stripped += prior[i] ? base[i] : masked[i - f.start];
-      }
-      from = f.end;
-    }
-    stripped += base.slice(from);
+    // What goes on: every find so far, as marks.
+    const stripped = render(text, before.concat(mine));
     return { verdict: 'pass', reason: null, finds: mine, stripped, read, ms, ran_on: 'local', version };
   }
 

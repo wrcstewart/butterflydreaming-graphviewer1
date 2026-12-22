@@ -6,6 +6,26 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-22 — a removed stretch is three squares, with no first letter
+
+- The author: a first letter and one asterisk per letter "seems like a
+  guessing game"; the mark should show that this is screening. So every
+  removed stretch, of any kind and any length, becomes the same mark, three
+  squares (`MARK` and `render()` in `response_checks.js`, version
+  2026-12-22c). A whole name, a place or a phone number is one mark; marks
+  with only spaces between them become one.
+- All three layers render through the one function. Stages 2 and 3 now take
+  the earlier stages' FINDS, not their stripped text, since the stripped
+  text is no longer the length of what was typed.
+- The setting `strip.keep_first_letter` is gone; a settings file that still
+  has it loads, the group named and ignored. The reader's page no longer
+  receives `keep_letter`.
+- A reader cannot type the mark: it is outside the characters a response
+  may contain. The speaking voice gives it a short pause and does not read
+  it out.
+- Responses already kept or published with asterisks are left as they are.
+- Canaries BLUE, build 2026-12-22e.
+
 ## 2026-12-22 — the large local model removes; it no longer judges
 
 - The author's picture of the system, now the code's: TWO AI models. The

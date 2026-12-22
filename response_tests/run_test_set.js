@@ -66,28 +66,19 @@ function score(entry, stripped) {
   };
 }
 
-// extras(text, stripped, entry): masked stretches that cover nothing in
-// `strip`: taken out although nothing asked for it. Returned as the original
-// words, for the report. `text` and `stripped` have the same length.
-function extras(text, stripped, entry) {
-  const out = [];
+// extras(text, finds, entry): the finds that cover nothing in `strip`: taken
+// out although nothing asked for it. Returned as the original words, for
+// the report.
+//   finds   [{ start, end }], positions in `text`.
+function extras(text, finds, entry) {
   const targets = [];
   const low = lc(text);
   entry.strip.forEach((x) => {
     let i = low.indexOf(lc(x));
     while (i >= 0) { targets.push([i, i + x.length]); i = low.indexOf(lc(x), i + 1); }
   });
-  let i = 0;
-  while (i < text.length) {
-    if (text[i] !== stripped[i]) {
-      let j = i;
-      while (j < text.length && (text[j] !== stripped[j] || (stripped[j] === '*' && text[j] === '*'))) j++;
-      const start = Math.max(0, i - 1);            // the kept first character
-      if (!targets.some(([a, b]) => start < b && j > a)) out.push(text.slice(start, j));
-      i = j;
-    } else i++;
-  }
-  return out;
+  return (finds || []).filter((f) => !targets.some(([a, b]) => f.start < b && f.end > a))
+    .map((f) => text.slice(f.start, f.end));
 }
 
 async function allowList(set) {
@@ -128,7 +119,7 @@ async function main() {
   const s1 = set.map((e, i) => {
     const r = C.check(texts[i], allow.words);
     return Object.assign({ entry: e, text: texts[i], stripped: r.stripped, refuse: r.refuse, finds: r.finds,
-                           extra: extras(texts[i], r.stripped, e) }, score(e, r.stripped));
+                           extra: extras(texts[i], r.finds, e) }, score(e, r.stripped));
   });
 
   // ── stage 2, each model at each threshold, alone and after stage 1 ───────
@@ -145,14 +136,14 @@ async function main() {
       for (let i = 0; i < set.length; i++) {
         const e = set[i];
         const a = await stage.run(texts[i], allow.words);
-        const b = await stage.run(texts[i], allow.words, s1[i].stripped);
+        const b = await stage.run(texts[i], allow.words, s1[i].finds);
         if (a.verdict !== 'pass' || b.verdict !== 'pass') { v.failed++; }
         const aS = a.verdict === 'pass' ? a.stripped : texts[i];
         const bS = b.verdict === 'pass' ? b.stripped : s1[i].stripped;
         v.ms.push(a.ms, b.ms);
-        v.alone.push(Object.assign({ entry: e, stripped: aS, extra: extras(texts[i], aS, e) }, score(e, aS)));
+        v.alone.push(Object.assign({ entry: e, stripped: aS, extra: extras(texts[i], a.verdict === 'pass' ? a.finds : [], e) }, score(e, aS)));
         v.after.push(Object.assign({ entry: e, stripped: bS, finds: b.verdict === 'pass' ? b.finds : [],
-                                     extra: extras(texts[i], bS, e) }, score(e, bS)));
+                                     extra: extras(texts[i], s1[i].finds.concat(b.verdict === 'pass' ? b.finds : []), e) }, score(e, bS)));
       }
       variants.push(v);
       console.log('stage 2 measured: ' + v.name);
@@ -221,10 +212,10 @@ async function main() {
       const stage = createLocalModelStage({ model });
       const rows = [];
       const warm = 'A first sentence, so that loading the model is not timed.';
-      await stage.run(warm, [], warm);
+      await stage.run(warm, []);
       for (let i = 0; i < set.length; i++) {
         const e = whole[i];
-        const r = await stage.run(texts[i], before[i], already[i], allow.words);
+        const r = await stage.run(texts[i], before[i], allow.words);
         const out = r.verdict === 'pass' ? r.stripped : already[i];
         const sc = score(e, out);
         // What this stage took that no target asked for, as typed.

@@ -10,10 +10,13 @@
 // who runs the bakery by the station") is the business of the later stages.
 //
 // STRIP, DO NOT STOP (the author, 2026-12-19 and 2026-12-20). Whatever is
-// found is taken out and the rest goes on. A stripped stretch keeps its first
-// letter and the rest becomes one asterisk per character: "Janet" becomes
-// "J****". Two things still stop a response here: too little left after the
-// stripping, and text that is mostly not words.
+// found is taken out and the rest goes on. Each stripped stretch becomes the
+// same mark, three squares, whatever it held: "Janet Smith" becomes
+// "\u25A0\u25A0\u25A0" and so does a phone number (the author, 2026-12-22,
+// replacing first letter plus asterisks: a letter and a length made it "a
+// guessing game", and the mark should show that this is screening). Two
+// things still stop a response here: too little left after the stripping,
+// and text that is mostly not words.
 //
 //   check(text, allow, opts) returns
 //     { refuse, finds, stripped, composite, left }
@@ -22,12 +25,13 @@
 //   allow   the words BD's own texts contain, as something with .has(word),
 //           or null for none. A capitalised word in it is never stripped, so
 //           a reader can write about Hardy, Orpheus or Zhuangzi.
-//   opts    { keepFirstLetter: true|false }  default true.
+//   opts    { minChars }  the fewest characters that may be left. Default 20.
 //   refuse  null, or a message code: 'not_english', 'hidden_text' or
 //           'stripped_too_short'.
 //   finds   [{ start, end, kind }], in order, not overlapping. `kind` is one
 //           of KINDS below.
-//   stripped   the text with each find masked. THIS is what goes on.
+//   stripped   the text with each find replaced by the mark: render(text,
+//              finds). THIS is what goes on. It is NOT the length of `text`.
 //   composite  the whole text with *** before and after each find. For the
 //              curator's debugging view only; it holds everything typed.
 //   left    how many characters of the reader's own remain after stripping.
@@ -37,7 +41,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = '2026-12-22b';
+  const VERSION = '2026-12-22c';
 
   const KINDS = ['contact_detail', 'clock_time', 'name_listed', 'place_or_organisation',
                  'identity_phrase', 'unknown_capitalised_word', 'hidden_text', 'word_list',
@@ -47,8 +51,7 @@
   // the Latin alphabet, so a name in Chinese, Cyrillic or Arabic, a number in
   // another script's digits, or a message in emoji would pass unseen. So
   // there is a fixed set of characters a response may contain, and anything
-  // outside it is taken out (kind `other_script`, asterisks only, no first
-  // letter: the first character of a Chinese name is half the name).
+  // outside it is taken out (kind `other_script`).
   //   the set: printable ASCII; Latin letters with accents (café, Lǎozǐ);
   //   ¡ to ¿ less the soft hyphen (£ § © ° « »); dashes; curly quotes; the
   //   ellipsis; prime marks; the euro sign; the line break.
@@ -365,36 +368,60 @@
     return out;
   }
 
-  // One stripped stretch as it is shown and sent on.
-  function mask(str, kind, keepFirstLetter) {
-    if (kind === 'hidden_text' && !/[A-Za-z0-9]/.test(str)) return '';   // invisible: simply gone
-    const stars = (n) => new Array(n + 1).join('*');
-    // One asterisk per character as a reader counts them (an emoji is one).
-    if (kind === 'other_script') return stars(Math.max(1, Array.from(str).length));
-    if (!keepFirstLetter || kind === 'hidden_text' || str.length < 2) return stars(Math.max(1, str.length));
-    return str.charAt(0) + stars(str.length - 1);
+  // THE MARK that stands for one stripped stretch, of any kind and any
+  // length. A reader who types it has it taken out (it is outside the set of
+  // characters a response may contain), so a mark in what goes on was always
+  // put there by these checks.
+  const MARK = '\u25A0\u25A0\u25A0';
+
+  // render(text, finds): `text` with each find replaced by MARK.
+  //   text    the response after normalise().
+  //   finds   [{ start, end, kind }], positions in `text`, in any order;
+  //           they may overlap (the finds of several stages together).
+  // Finds that overlap or touch give one mark. So do finds with nothing but
+  // spaces between them ("Janet Smith, 07700 900123" keeps its comma and so
+  // gives two). Invisible characters found as hidden text are simply gone.
+  function render(text, finds) {
+    const spans = (Array.isArray(finds) ? finds : [])
+      .filter((f) => f && Number.isInteger(f.start) && Number.isInteger(f.end) &&
+                     f.start >= 0 && f.end > f.start && f.end <= text.length)
+      .slice().sort((a, b) => a.start - b.start || b.end - a.end);
+    let out = '', at = 0, marked = false;   // marked: out ends with a mark and nothing since
+    spans.forEach((f) => {
+      if (f.end <= at) return;              // inside one already replaced
+      const start = Math.max(f.start, at);
+      const between = text.slice(at, start);
+      const gone = f.kind === 'hidden_text' && !/[A-Za-z0-9]/.test(text.slice(start, f.end));
+      if (marked && !between.trim()) {
+        // only spaces since the last mark: that mark stands for this too
+      } else if (gone) {
+        out += between; marked = false;
+      } else {
+        out += between + MARK; marked = true;
+      }
+      at = f.end;
+    });
+    return out + text.slice(at);
   }
 
   function check(text, allow, opts) {
-    const keep = !(opts && opts.keepFirstLetter === false);
     const min = (opts && Number.isInteger(opts.minChars)) ? opts.minChars : 20;
     const finds = findAll(text, allow || null);
 
-    let stripped = '', composite = '', rest = '', at = 0;
+    let composite = '', rest = '', at = 0;
     // How many characters are outside the set a response may contain. Counted
     // on the text itself, since a find of another kind may have swallowed some.
     const foreign = Array.from((text.match(NOT_ALLOWED) || []).join('')).length;
     finds.forEach((f) => {
       const before = text.slice(at, f.start), hit = text.slice(f.start, f.end);
 
-      stripped  += before + mask(hit, f.kind, keep);
       composite += before + '***' + hit + '***';
       rest      += before + ' ';
       at = f.end;
     });
-    stripped  += text.slice(at);
     composite += text.slice(at);
     rest      += text.slice(at);
+    const stripped = render(text, finds);
     const left = rest.replace(/\s+/g, ' ').trim().length;
 
     // MOSTLY NOT WORDS: of what is left once the finds are out, fewer than
@@ -437,7 +464,7 @@
     return set;
   }
 
-  const api = { VERSION, KINDS, normalise, check, countKinds, capitalisedWords };
+  const api = { VERSION, KINDS, MARK, normalise, check, render, countKinds, capitalisedWords };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BD_RESPONSE_CHECKS = api;
 })(typeof window !== 'undefined' ? window : this);
