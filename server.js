@@ -1629,6 +1629,8 @@ app.post('/api/referrals/:id/decline', requireCuration, (req, res) => {
 // stored, nothing is published and NOTHING IS LOGGED: the text, the stripped
 // text and the model's answers go back to the page and nowhere else. This is
 // the curator's debugging view, the one place the server returns free text.
+// (A trial is kept only if the curator then sends a comment on it: see
+// /api/response-trial-comment below.)
 //
 // POST /api/response-trial   body { text }   (text at most 2000 characters)
 //   -> { stage1: { refuse, kinds, stripped },
@@ -1672,6 +1674,39 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
     res.json(out);
   } catch (_) {
     res.status(500).json({ error: 'trial_failed' });
+  }
+});
+
+// POST /api/response-trial-comment   (curation code required)
+// 2026-12-22. The curator's comment on one trial, for tuning the stages. THE
+// ONE PLACE a trial is kept: the invented sentence, what each stage did with
+// it and the comment go, as one line, into trial_comments.jsonl in the private
+// data folder (outside the served folder, readable by this user only).
+// Nothing is logged. A trial with no comment sent is still kept nowhere.
+//   body  { text, comment, result }
+//     text     the invented sentence as typed, at most 2000 characters.
+//     comment  the curator's words, at most 2000 characters.
+//     result   what /api/response-trial answered for that sentence (the page
+//              sends back what it was shown), at most 20000 characters as JSON.
+//   -> { saved: true }, or 400 { error: 'bad_comment' }, or 500 { error: 'not_saved' }
+const TRIAL_COMMENTS_FILE = path.join(RESPONSE_DATA_DIR, 'trial_comments.jsonl');
+app.post('/api/response-trial-comment', requireCuration, (req, res) => {
+  const b = req.body || {};
+  let result = null;
+  try { result = JSON.stringify(b.result === undefined ? null : b.result); } catch (_) {}
+  if (typeof b.text !== 'string' || !b.text.trim() || b.text.length > 2000 ||
+      typeof b.comment !== 'string' || !b.comment.trim() || b.comment.length > 2000 ||
+      result === null || result.length > 20000) {
+    return res.status(400).json({ error: 'bad_comment' });
+  }
+  try {
+    fs.mkdirSync(RESPONSE_DATA_DIR, { recursive: true, mode: 0o700 });
+    fs.appendFileSync(TRIAL_COMMENTS_FILE, JSON.stringify({
+      at: new Date().toISOString(), text: b.text, comment: b.comment.trim(), result: JSON.parse(result),
+    }) + '\n', { mode: 0o600 });
+    res.json({ saved: true });
+  } catch (_) {
+    res.status(500).json({ error: 'not_saved' });
   }
 });
 

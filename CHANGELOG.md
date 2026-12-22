@@ -6,6 +6,16 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-22 — a comment box on the trial page
+
+- Under a trial's result the curator can write a comment on how the stages
+  did and send it. The invented sentence, what each stage did and the comment
+  are saved as one line in a private file outside this folder
+  (`trial_comments.jsonl`), for tuning the stages. Curation code required;
+  nothing is logged; a trial with no comment sent is still kept nowhere. A
+  failed save says NOT saved and leaves the comment in the box.
+- Canaries BLUE, build 2026-12-22b.
+
 ## 2026-12-22 — the large local model reads labels, not asterisks
 
 - Measured on the standing test set, the large local model (stage 3) took a
