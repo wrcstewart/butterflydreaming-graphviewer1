@@ -68,12 +68,13 @@
   <div id="say" hidden>
     <label for="comment">Your comment on how the stages did with this sentence</label>
     <textarea id="comment" maxlength="2000"></textarea>
-    <p class="meta">Sending saves this sentence, what each stage did with it, and your comment, in a private file on the Mac. Then tell Claude there are comments to read.</p>
+    <p class="meta">Sending saves this sentence as you typed it, what each stage did with it, and your comment, in a private file on the Mac. (A comment is the one case where the typed sentence goes to the server.) Then tell Claude there are comments to read.</p>
     <button id="send" type="button">Send comment</button>
     <p id="said" role="status"></p>
   </div>
 </main>
 
+<script src="/response_checks.js"></script>
 <script>
 (function () {
   'use strict';
@@ -133,12 +134,36 @@
     outEl.appendChild(b);
   }
 
-  function show(r) {
+  // The words BD's own texts contain, which stage 1 leaves in. Fetched once.
+  let allow = null;
+  function loadAllow() {
+    if (allow) return Promise.resolve(allow);
+    return fetch('/api/response-allowed').then((r) => (r.ok ? r.json() : { words: [] }))
+      .then((j) => { allow = new Set(Array.isArray(j.words) ? j.words : []); return allow; })
+      .catch(() => { allow = new Set(); return allow; });
+  }
+
+  // showOne(one): stage 1's box. `one` is what this PAGE found; nothing of
+  // what it took out is sent anywhere.
+  function showOne(one) {
     outEl.textContent = '';
-    const one = r.stage1;
-    let b = box('Stage 1: the pattern checks', !!one.refuse, one.refuse ? (REASON[one.refuse] || one.refuse) : 'goes on');
+    const b = box('Stage 1: the pattern checks (done on this page)', !!one.refuse, one.refuse ? (REASON[one.refuse] || one.refuse) : 'goes on');
     b.appendChild(el('p', 'meta', kindsLine(one.kinds)));
     b.appendChild(el('div', 'quote', one.stripped));
+    b.appendChild(el('p', 'meta', one.refuse ? 'Nothing was sent to the server.'
+      : 'Only the text above was sent to the server. What was taken out did not leave this page.'));
+    return b;
+  }
+
+  function show(r, mine) {
+    const one = mine;
+    let b = showOne(mine);
+    // The server runs the same checks again on what arrives. It should find nothing new.
+    const more = Object.keys((r.stage1 && r.stage1.kinds) || {}).filter((k) => k.charAt(0) !== '[');
+    if (more.length || (r.stage1 && r.stage1.refuse)) {
+      b.appendChild(el('p', 'meta', 'The server\'s own pass found more: ' +
+        (r.stage1.refuse ? (REASON[r.stage1.refuse] || r.stage1.refuse) : more.map((k) => KIND[k] || k).join(', ')) + '.'));
+    }
 
     if (r.stage2) {
       const two = r.stage2;
@@ -150,7 +175,7 @@
       }
       b.appendChild(el('p', 'meta', 'Model time ' + two.ms + ' ms. ' + two.version));
     } else {
-      off('Stage 2: the small entity model', one.refuse ? 'Not run: stage 1 stopped the text.' :
+      off('Stage 2: the small entity model', (r.stage1 && r.stage1.refuse) ? 'Not run: stage 1 stopped the text.' :
         'Switched off (stages.entity_model is "' + r.switches.entity_model + '").');
     }
 
@@ -168,7 +193,7 @@
       }
       b.appendChild(el('p', 'meta', 'Time ' + (three.ms / 1000).toFixed(1) + ' s. ' + three.version));
     } else {
-      const earlier = one.refuse || (r.stage2 && r.stage2.verdict !== 'pass');
+      const earlier = (r.stage1 && r.stage1.refuse) || (r.stage2 && r.stage2.verdict !== 'pass');
       off('Stage 3: the large local model', earlier ? 'Not run: an earlier stage stopped the text.' :
         'Switched off (stages.local_model is "' + r.switches.local_model + '").');
     }
@@ -182,16 +207,23 @@
     last = null; sayEl.hidden = true; saidEl.textContent = '';
     statusEl.textContent = 'Working… the large model can take up to a minute the first time.';
     try {
+      // Stage 1 here, as on the reader's page; the server is sent only what it leaves.
+      const C = window.BD_RESPONSE_CHECKS;
+      if (!C) { statusEl.textContent = '✖ The checks could not be loaded on this page, so nothing was sent.'; return; }
+      const found = C.check(C.normalise(text), await loadAllow());
+      const mine = { refuse: found.refuse, kinds: C.countKinds(found.finds), stripped: found.stripped };
+      if (mine.refuse) { showOne(mine); statusEl.textContent = ''; return; }
       const res = await fetch('/api/response-trial', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-BD-Curation-Code': codeEl.value },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text: mine.stripped }),
       });
       if (res.status === 403) { statusEl.textContent = '✖ The curation code was not accepted.'; outEl.textContent = ''; return; }
       if (!res.ok) { statusEl.textContent = '✖ The trial could not be run (' + res.status + ').'; outEl.textContent = ''; return; }
       const result = await res.json();
-      show(result);
+      show(result, mine);
       statusEl.textContent = '';
+      result.stage1_on_page = mine;
       last = { text, result };
       commentEl.value = ''; sayEl.hidden = false;
     } catch (_) {

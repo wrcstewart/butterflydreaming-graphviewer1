@@ -214,9 +214,13 @@ function createIntake(opts) {
     // 11. The cheap checks, with stripping. (Run before the two limits that
     //     need the stripped text, and after every limit that does not, so a
     //     refused send costs as little as possible.)
+    //     What arrives was stripped on the reader's page already (the
+    //     author, 2026-12-22: personal details stay off this server), so it
+    //     carries labels; `labels` keeps them. The check is run all the same,
+    //     for a request made by hand and not by the page.
     const found = checks.check(prose, allow(), {
-      minChars: minChars });
-    const kinds = checks.countKinds(found.finds);
+      minChars: minChars, labels: true });
+    const kinds = checks.countKinds(found.finds, prose);
     const debug = curationOk
       ? { stripped: found.stripped, composite: found.composite, left: found.left } : undefined;
     const finds = found.finds;

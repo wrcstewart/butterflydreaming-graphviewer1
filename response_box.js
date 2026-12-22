@@ -682,7 +682,7 @@ function hideNotice() {
   els.confirm.disabled = true;
 }
 
-// AGREED: the response is sent. The node, the words and an empty list of
+// AGREED: the response is sent. The node, the words AS STRIPPED and an empty list of
 // settings go to the server (and the curation code when one is entered). The
 // answer is a message code; if none comes in fifteen seconds the reader is
 // told it could not be sent. The draft stays where it is until the server
@@ -697,9 +697,13 @@ function onConfirm() {
   const ws = socket();
   if (!ws) { hideNotice(); setStatus(MSG.message('could_not_send'), true); return; }
   const node = state.node.uuid;
-  const m = { type: 'response_send', node,
-              prose: CHECKS ? CHECKS.normalise(els.box.value) : els.box.value.trim(),
-              settings: [] };
+  // WHAT IS SENT IS THE STRIPPED TEXT (the author, 2026-12-22): the names,
+  // numbers and addresses the checks found never leave this page. If the
+  // checks cannot run here, nothing is sent.
+  const r = checked();
+  if (!r) { hideNotice(); setStatus(MSG.message('could_not_send'), true); return; }
+  if (r.refuse) { hideNotice(); setStatus(MSG.message(r.refuse), true); return; }
+  const m = { type: 'response_send', node, prose: r.stripped, settings: [] };
   const code = curationCode();
   if (code) m.code = code;
   els.confirm.disabled = true;

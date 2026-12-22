@@ -6,6 +6,26 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-22 — the reader's page strips; the server sees only what is left
+
+- The author: the first screen exists to keep a reader's personal details
+  off BD's server. Until now the page ran the checks only to show a preview
+  and sent the text as typed. Now the page sends the STRIPPED text, labels
+  and all (`onConfirm` in `response_box.js`); if the checks cannot run on
+  the page, nothing is sent.
+- The server still runs the same checks on what arrives, for a request made
+  by hand: `check(text, allow, { labels: true })` keeps a label already in
+  the text as a find of kind `label` and does not count it as the reader's
+  own words (`response_checks.js`, version 2026-12-22h).
+- So the two local models read labelled text and never the details behind
+  the labels. The standing test set is now measured in that order.
+- A listed given name or place that is also in BD's own texts is stripped
+  when it stands right beside a name that is going: the later layers can no
+  longer see the whole name to catch it.
+- The trial page does the same: stage 1 runs on the page and only its
+  result is sent. A comment on a trial still sends the sentence as typed.
+- Canaries BLUE, build 2026-12-22h.
+
 ## 2026-12-22 — a removed stretch is a label: [person], [phone number]
 
 - The author: the plain noun for what was removed helps the later models

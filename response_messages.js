@@ -134,6 +134,7 @@
       unknown_capitalised_word: 'a word we don\'t recognise, which may be a name',
       hidden_text:              'characters or patterns we can\'t accept',
       typed_bracket:            'square brackets (the words inside them stay)',
+      label:                    'a label put in by these checks',
       other_script:             'characters from other alphabets, or symbols, which we can\'t check yet',
     },
     FINDS_NOTE: 'Names that appear in ButterflyDreaming\'s own texts are left in.',

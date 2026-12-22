@@ -263,6 +263,27 @@ test('checks: a reader\'s own square brackets are removed, the words inside stay
                      'write to me on [email] whenever you like to');
 });
 
+test('checks: the server\'s second pass keeps the labels the page put in, and still strips', () => {
+  const typed = 'My friend Janet Smith rang 07700 900123 about this poem, and I liked it.';
+  const page = chk(typed);
+  assert.strictEqual(page.stripped, 'My friend [person] rang [phone number] about this poem, and I liked it.');
+  // What the page sends arrives unchanged; the labels are finds of kind 'label' and are not the reader's own words.
+  const server = chk(page.stripped, { labels: true });
+  assert.strictEqual(server.stripped, page.stripped);
+  assert.deepStrictEqual(server.finds.map((f) => f.kind), ['label', 'label']);
+  assert.deepStrictEqual(C.countKinds(server.finds, page.stripped), { '[person]': 1, '[phone number]': 1 });
+  assert.strictEqual(server.left, page.left);
+  assert.strictEqual(server.refuse, null);
+  // A request made by hand, with a label and a name beside it: the name still goes, other brackets too.
+  assert.strictEqual(chk('I read this with [person] and Janet at the [hospice] and it helped.', { labels: true }).stripped,
+                     'I read this with [person] and [person] at the hospice and it helped.');
+  // Labels alone are not a response.
+  assert.strictEqual(chk('[person] [place] [phone number] [email] ok', { labels: true }).refuse, 'stripped_too_short');
+  // On the page (no `labels`) a typed label is only brackets round a word.
+  assert.strictEqual(chk('I read this with [person] in mind and it helped me a lot.').stripped,
+                     'I read this with person in mind and it helped me a lot.');
+});
+
 test('checks: rude words are not looked for here (they are the outside service\'s)', () => {
   assert.ok(!C.KINDS.includes('word_list'));
   const rude = Buffer.from('ZnVja2luZw==', 'base64').toString();
@@ -274,6 +295,21 @@ test('checks: a name in BD\'s own texts is left in; an unknown capitalised word 
   assert.deepStrictEqual(kindsOf('I think Hardy and Zhuangzi would have agreed about this.'), []);
   assert.deepStrictEqual(kindsOf('I think Hardy and Keats would have agreed about this.'), ['unknown_capitalised_word']);
   assert.deepStrictEqual(kindsOf("Surely Elsie's the only one in the house who thinks ahead."), []);
+});
+
+test('checks: a name from BD\'s texts goes when it stands beside a name that is going', () => {
+  // Say BD's texts have a Margaret. Alone she stays; as half of a stranger's name she goes.
+  const allow = new Set(['Margaret', 'Hardy', 'After']);
+  const c = (t) => C.check(C.normalise(t), allow);
+  assert.deepStrictEqual(c('Margaret never answers in the poem, and that is the point of it.').finds, []);
+  assert.strictEqual(c('Margaret Quillfeather taught me this poem and I have not forgiven her.').stripped,
+                     '[person] taught me this poem and I have not forgiven her.');
+  assert.strictEqual(c('I learned this poem from Quillfeather Margaret many years ago now.').stripped,
+                     'I learned this poem from [person] many years ago now.');
+  // An ordinary capitalised word from BD's texts is not a name, whatever stands beside it.
+  assert.strictEqual(c('After Quillfeather left I read this poem again and again.').stripped,
+                     'After [name] left I read this poem again and again.');
+  assert.deepStrictEqual(c('I think Hardy and Margaret would have agreed about this.').finds, []);
 });
 
 test('checks: two names side by side are one stretch', () => {

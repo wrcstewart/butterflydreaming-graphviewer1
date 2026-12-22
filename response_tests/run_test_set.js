@@ -77,7 +77,7 @@ function extras(text, finds, entry) {
     let i = low.indexOf(lc(x));
     while (i >= 0) { targets.push([i, i + x.length]); i = low.indexOf(lc(x), i + 1); }
   });
-  return (finds || []).filter((f) => f.kind !== 'typed_bracket' && !targets.some(([a, b]) => f.start < b && f.end > a))
+  return (finds || []).filter((f) => f.kind !== 'typed_bracket' && f.kind !== 'label' && !targets.some(([a, b]) => f.start < b && f.end > a))
     .map((f) => text.slice(f.start, f.end));
 }
 
@@ -121,6 +121,11 @@ async function main() {
     return Object.assign({ entry: e, text: texts[i], stripped: r.stripped, refuse: r.refuse, finds: r.finds,
                            extra: extras(texts[i], r.finds, e) }, score(e, r.stripped));
   });
+  // THE SERVER SEES ONLY WHAT STAGE 1 LEFT (since 2026-12-22 the reader's
+  // page strips before it sends). So stages 2 and 3 are measured on the
+  // stripped text, labels and all, after the server's own second pass.
+  const arrived = s1.map((r) => r.stripped);
+  const again = arrived.map((t) => C.check(t, allow.words, { labels: true }));
 
   // ── stage 2, each model at each threshold, alone and after stage 1 ───────
   const probe = createEntityStage({});
@@ -136,14 +141,14 @@ async function main() {
       for (let i = 0; i < set.length; i++) {
         const e = set[i];
         const a = await stage.run(texts[i], allow.words);
-        const b = await stage.run(texts[i], allow.words, s1[i].finds);
+        const b = await stage.run(arrived[i], allow.words, again[i].finds);
         if (a.verdict !== 'pass' || b.verdict !== 'pass') { v.failed++; }
         const aS = a.verdict === 'pass' ? a.stripped : texts[i];
         const bS = b.verdict === 'pass' ? b.stripped : s1[i].stripped;
         v.ms.push(a.ms, b.ms);
         v.alone.push(Object.assign({ entry: e, stripped: aS, extra: extras(texts[i], a.verdict === 'pass' ? a.finds : [], e) }, score(e, aS)));
         v.after.push(Object.assign({ entry: e, stripped: bS, finds: b.verdict === 'pass' ? b.finds : [],
-                                     extra: extras(texts[i], s1[i].finds.concat(b.verdict === 'pass' ? b.finds : []), e) }, score(e, bS)));
+                                     extra: s1[i].extra.concat(extras(arrived[i], b.verdict === 'pass' ? b.finds : [], e)) }, score(e, bS)));
       }
       variants.push(v);
       console.log('stage 2 measured: ' + v.name);
@@ -190,7 +195,7 @@ async function main() {
     const chosen = variants.find((v) => v.name === use);
     // What stage 3 is given: the text as typed, every find so far, and the
     // stripped text so far. It reads labels in place of what was removed.
-    const before = set.map((e, i) => s1[i].finds.concat(chosen ? chosen.after[i].finds : []));
+    const before = set.map((e, i) => again[i].finds.concat(chosen ? chosen.after[i].finds : []));
     const already = set.map((e, i) => (chosen ? chosen.after[i].stripped : s1[i].stripped));
     // For stage 3 the targets are `strip` and `s3strip` together.
     const whole = set.map((e) => Object.assign({}, e, { strip: e.strip.concat(e.s3strip || []) }));
@@ -215,17 +220,17 @@ async function main() {
       await stage.run(warm, []);
       for (let i = 0; i < set.length; i++) {
         const e = whole[i];
-        const r = await stage.run(texts[i], before[i], allow.words);
+        const r = await stage.run(arrived[i], before[i], allow.words);
         const out = r.verdict === 'pass' ? r.stripped : already[i];
         const sc = score(e, out);
-        // What this stage took that no target asked for, as typed.
-        const low = lc(texts[i]);
+        // What this stage took that no target asked for, as it arrived.
+        const low = lc(arrived[i]);
         const asked = [];
         e.strip.forEach((x) => { let k = low.indexOf(lc(x)); while (k >= 0) { asked.push([k, k + x.length]); k = low.indexOf(lc(x), k + 1); } });
         const extra = (r.finds || []).filter((f) => !asked.some((a) => a[0] < f.end && f.start < a[1]))
-          .map((f) => texts[i].slice(f.start, f.end));
+          .map((f) => arrived[i].slice(f.start, f.end));
         rows.push(Object.assign({ entry: e, verdict: r.verdict, reason: r.reason, ms: r.ms, extra,
-                                  took: (r.finds || []).map((f) => texts[i].slice(f.start, f.end)) }, sc));
+                                  took: (r.finds || []).map((f) => arrived[i].slice(f.start, f.end)) }, sc));
       }
       const sum = (k) => rows.reduce((n, r) => n + r[k].length, 0);
       const ms = rows.map((r) => r.ms);

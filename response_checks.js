@@ -1,9 +1,15 @@
 // STAGE 1: THE CHEAP CHECKS, in one file for the page and the server.
 //
 // 2026-12-20, increment 3. Loaded by the page (a classic script) and by the
-// server (require), so the two cannot drift apart. The page runs it as a
-// reader types, to show what will be taken out. The server runs it again on
-// what arrives and its result is the one that counts.
+// server (require), so the two cannot drift apart.
+//
+// THE PAGE STRIPS; THE SERVER NEVER SEES WHAT WAS STRIPPED (the author,
+// 2026-12-22: this layer's purpose is to keep a reader's personal details
+// off BD's server). The page runs check() as a reader types, to show what
+// will be taken out, and what it SENDS is the stripped text, labels and
+// all. The server runs check() again on what arrives, with opts.labels, in
+// case a request was made by hand and not by the page; its result is the
+// one that counts.
 //
 // NO AI HERE, and nothing is looked up anywhere: patterns and short lists
 // only. What these miss (an unusual name typed without a capital, "my sister
@@ -35,7 +41,14 @@
 //   allow   the words BD's own texts contain, as something with .has(word),
 //           or null for none. A capitalised word in it is never stripped, so
 //           a reader can write about Hardy, Orpheus or Zhuangzi.
-//   opts    { minChars }  the fewest characters that may be left. Default 20.
+//   opts    { minChars, labels }
+//           minChars  the fewest characters that may be left. Default 20.
+//           labels    true on the SERVER: the text has been through these
+//                     checks once already, on the page, so a label in it
+//                     ("[person]") is kept as a find of kind 'label' and
+//                     is not counted as the reader's own words. Without
+//                     it (the page) a typed "[person]" loses its brackets
+//                     like any other.
 //   refuse  null, or a message code: 'not_english', 'hidden_text' or
 //           'stripped_too_short'.
 //   finds   [{ start, end, kind, sub? }], in order, not overlapping. `kind`
@@ -53,11 +66,11 @@
 (function (root) {
   'use strict';
 
-  const VERSION = '2026-12-22f';
+  const VERSION = '2026-12-22h';
 
   const KINDS = ['contact_detail', 'clock_time', 'name_listed', 'place_or_organisation',
                  'identity_phrase', 'unknown_capitalised_word', 'hidden_text', 'typed_bracket',
-                 'other_script'];
+                 'other_script', 'label'];
 
   // ENGLISH ONLY, FOR NOW (the author, 2026-12-20). Every check here reads
   // the Latin alphabet, so a name in Chinese, Cyrillic or Arabic, a number in
@@ -285,7 +298,24 @@
 
   // ── The check ────────────────────────────────────────────────────────────
 
-  function findAll(text, allow) {
+  function findAll(text, allow, labels) {
+    // Labels already in the text (the server's second pass) are blanked out
+    // for the search, so nothing is looked for inside one, and come back as
+    // finds of their own at the end.
+    const kept = [];
+    if (labels) {
+      LABEL_RE.lastIndex = 0;
+      let lm;
+      while ((lm = LABEL_RE.exec(text)) !== null) kept.push({ start: lm.index, end: lm.index + lm[0].length, kind: 'label' });
+      // (Space and comma by turns: a run of one character would itself
+      // be taken for hidden text, and a comma is something no pattern
+      // reaches across.)
+      kept.forEach((k) => {
+        let blank = '';
+        for (let i = k.start; i < k.end; i++) blank += (i % 2) ? ',' : ' ';
+        text = text.slice(0, k.start) + blank + text.slice(k.end);
+      });
+    }
     const finds = [];
     const add = (start, end, kind, sub) => {
       if (end > start) finds.push(sub ? { start, end, kind, sub } : { start, end, kind });
@@ -315,7 +345,27 @@
       if (!low) return;
       const cap = isUpper(w.charAt(0));
       const sureName = NAMES[low] === true, surePlace = PLACES[low] === true;
-      if (allowed(allow, w)) return;
+      if (allowed(allow, w)) {
+        // A name from BD's own texts stays, UNLESS it is a listed given name
+        // or place (not just any capitalised word: "After", "The") right beside a
+        // name that is going ("Margaret Okonkwo-Reyes", where BD's texts
+        // have a Margaret): then it is part of that person's name. It must
+        // be caught here, because the later layers see only "[name]" beside
+        // it and cannot tell.
+        const beside = (j, gapFrom, gapTo) => {
+          const n = list[j];
+          if (!n || text.slice(gapFrom, gapTo) !== ' ') return false;
+          const nl = bare(n.w);
+          if (!isUpper(n.w.charAt(0)) || allowed(allow, n.w) || ORDINARY_CAPS[nl]) return false;
+          return NAMES[nl] === true || PLACES[nl] === true || !startsSentence(text, n.at);
+        };
+        if (cap && (sureName || surePlace) &&
+            (beside(i + 1, t.at + w.length, list[i + 1] ? list[i + 1].at : 0) ||
+             beside(i - 1, list[i - 1] ? list[i - 1].at + list[i - 1].w.length : 0, t.at))) {
+          add(t.at, t.at + w.length, 'name_listed');
+        }
+        return;
+      }
 
       if (!cap) {                                   // lower case: only the sure lists
         if (sureName) add(t.at, t.at + w.length, 'name_listed');
@@ -358,7 +408,7 @@
     for (let i = 0; i < text.length; i++) {
       if ((text[i] === '[' || text[i] === ']') && !inside(i)) brackets.push({ start: i, end: i + 1, kind: 'typed_bracket' });
     }
-    return out.concat(brackets).sort((a, b) => a.start - b.start);
+    return out.concat(brackets, kept).sort((a, b) => a.start - b.start);
   }
 
   // Put the finds in order and join any that overlap or touch. Two NAMES
@@ -416,10 +466,16 @@
   const ALL_LABELS = Object.keys(LABELS).map((k) => LABELS[k]).concat(OTHER_LABEL)
     .filter((l, i, a) => a.indexOf(l) === i);
 
+  const LABEL_RE = new RegExp(ALL_LABELS.map((l) => l.replace(/[\[\]]/g, '\\$&')).join('|'), 'g');
+
   // labelOf(text, find): the label for one find, or '' for a find that
   // leaves nothing behind (a reader's own bracket; invisible characters).
   function labelOf(text, f) {
     if (f.kind === 'typed_bracket') return '';
+    if (f.kind === 'label') {             // a label already in the text stays as it is
+      const was = text.slice(f.start, f.end);
+      return ALL_LABELS.indexOf(was) >= 0 ? was : OTHER_LABEL;
+    }
     if (f.kind === 'hidden_text' && !/[A-Za-z0-9]/.test(text.slice(f.start, f.end))) return '';
     return (f.sub && LABELS[f.kind + '/' + f.sub]) || LABELS[f.kind] || OTHER_LABEL;
   }
@@ -479,7 +535,7 @@
 
   function check(text, allow, opts) {
     const min = (opts && Number.isInteger(opts.minChars)) ? opts.minChars : 20;
-    const finds = findAll(text, allow || null);
+    const finds = findAll(text, allow || null, !!(opts && opts.labels));
 
     let composite = '', rest = '', at = 0;
     // How many characters are outside the set a response may contain. Counted
@@ -514,10 +570,14 @@
   }
 
   // How many finds of each kind: { name_listed: 2, … }. Numbers only; this is
-  // what a decision record keeps.
-  function countKinds(finds) {
+  // what a decision record keeps. A label that arrived in the text is counted
+  // under the label itself ("[person]": 2) when `text` is given.
+  function countKinds(finds, text) {
     const o = {};
-    finds.forEach((f) => { o[f.kind] = (o[f.kind] || 0) + 1; });
+    finds.forEach((f) => {
+      const k = (f.kind === 'label' && typeof text === 'string') ? labelOf(text, f) : f.kind;
+      o[k] = (o[k] || 0) + 1;
+    });
     return o;
   }
 

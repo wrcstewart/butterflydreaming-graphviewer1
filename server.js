@@ -1588,7 +1588,8 @@ app.post('/api/referrals/:id/publish', requireCuration, async (req, res) => {
   if (edited) {
     try { await refreshResponseAllow(); } catch (_) {}
     const found = responseChecks.check(text, RESPONSE_ALLOW.words, {
-      minChars: responseMessages.MIN_CHARS });
+      minChars: responseMessages.MIN_CHARS, labels: true });
+    found.finds = found.finds.filter((f) => f.kind !== 'label');   // a label already there is not a fault
     if (found.refuse || found.finds.length) {
       return res.status(422).json({ error: 'checks', refuse: found.refuse || null,
                                     kinds: responseChecks.countKinds(found.finds),
@@ -1633,7 +1634,8 @@ app.post('/api/referrals/:id/decline', requireCuration, (req, res) => {
 // /api/response-trial-comment below.)
 //
 // POST /api/response-trial   body { text }   (text at most 2000 characters)
-//   -> { stage1: { refuse, kinds, stripped },
+//   text is what the trial page's own stage 1 left: stripped, with labels.
+//   -> { stage1: { refuse, kinds, stripped },   (the server's second pass)
 //        stage2: null | { verdict, reason, kinds, stripped, ms, version },
 //        stage3: null | { read, verdict, reason, taken, stripped, ms, version } }
 //   stage3.read is what the model was given; stage3.taken the stretches it
@@ -1653,8 +1655,10 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
   try {
     try { await refreshResponseAllow(); } catch (_) {}
     const text = responseChecks.normalise(typed);
-    const one = responseChecks.check(text, RESPONSE_ALLOW.words);
-    const out = { stage1: { refuse: one.refuse, kinds: responseChecks.countKinds(one.finds), stripped: one.stripped },
+    // The trial page strips before it sends, as the reader's page does, so
+    // this is the server's second pass over text that carries labels.
+    const one = responseChecks.check(text, RESPONSE_ALLOW.words, { labels: true });
+    const out = { stage1: { refuse: one.refuse, kinds: responseChecks.countKinds(one.finds, text), stripped: one.stripped },
                   stage2: null, stage3: null,
                   switches: { entity_model: RESPONSE_SETTINGS.stages.entity_model,
                               local_model: RESPONSE_SETTINGS.stages.local_model } };
