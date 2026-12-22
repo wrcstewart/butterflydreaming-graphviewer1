@@ -6,6 +6,19 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-22 — a place described after "contact me at" is taken out
+
+- From the author's first comment on the trial page. "Please contact me at
+  Hardy's birthplace in the old pub by the Spar" kept its place, since no
+  single word in it is an unknown name. Stage 1 (`response_checks.js`,
+  version 2026-12-22a, page and server) now takes out everything from an
+  invitation to contact or meet plus a word of place ("contact me at",
+  "meet us in", "I'll be waiting outside", "we meet at") to the end of the
+  sentence. The invitation itself stays: the author's choice.
+- The cost, accepted: an idiom of the same shape ("meet me in the middle")
+  loses its ending. "Find me in" and "see me in" are left alone.
+- Canaries RED, build 2026-12-22c.
+
 ## 2026-12-22 — a comment box on the trial page
 
 - Under a trial's result the curator can write a comment on how the stages

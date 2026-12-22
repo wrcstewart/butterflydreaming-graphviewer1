@@ -884,6 +884,26 @@ test('settings: refer and mail are checked, and off by default', () => {
   });
 });
 
+test('stage 1: after an invitation to contact or meet, the place is taken out and the invitation stays', () => {
+  const C = require('../response_checks.js');
+  const strip = (t) => C.check(C.normalise(t), null);
+  let r = strip("Please contact me at Hardy's birthplace in the old pub by the Spar");
+  assert.ok(r.stripped.startsWith('Please contact me at '));
+  ['birthplace', 'pub', 'Spar', 'Hardy'].forEach((w) => assert.ok(!r.stripped.includes(w), w));
+  assert.strictEqual(r.finds[0].kind, 'place_or_organisation');
+  assert.strictEqual(r.refuse, null);
+  // It ends with the sentence, and a comma does not end it.
+  r = strip('Meet me in the car park behind the library, by the bins. I liked the poem.');
+  assert.ok(r.stripped.endsWith('. I liked the poem.'));
+  assert.ok(!r.stripped.includes('library') && !r.stripped.includes('bins'));
+  r = strip("I'll be waiting outside the chip shop on the corner! Bring the book.");
+  assert.ok(!r.stripped.includes('chip shop') && r.stripped.endsWith('! Bring the book.'));
+  // Figures of speech and plain sentences are left alone.
+  ['The poem meets me where I am, and I will be thinking about it.',
+   'You will find me in tears by the last line of this one.',
+   'We meet the butterfly twice and trust it neither time.'].forEach((t) => assert.strictEqual(strip(t).stripped, t));
+});
+
 // ── INCREMENT 4: the local layers (stage 2, the entity model; stage 3, the
 //    large local model). Neither service is needed: both are stood in for by
 //    a replacement fetch. All text here is invented.
