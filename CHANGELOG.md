@@ -27,7 +27,7 @@ The full commit history in `git log` is authoritative; this file is the friendli
 - Terms (the author): CLIENT SCREENING = the pattern checks on the reader's
   page; SERVER MODEL 1 = the two local AI models; CLOUD MODEL (server model
   2) = the outside service. The trial page uses them; the code keeps
-  stage 1/2/3. Canaries RED, build 2026-12-22i.
+  stage 1/2/3. Canaries RED, build 2026-12-22i. Then its boxes were retitled "Client screening", "Server model 1 (small: <model>)", "Server model 1 (large: <model>)": GREEN, build 2026-12-22j.
 - Canaries BLUE, build 2026-12-22h.
 
 ## 2026-12-22 — a removed stretch is a label: [person], [phone number]

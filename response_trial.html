@@ -119,6 +119,14 @@
     if (text !== undefined) e.textContent = text;
     return e;
   }
+  // named(size, version): a box's title for one of server model 1's two
+  // models, "Server model 1 (small: gliner)". `version` is what the server
+  // reports, "<date>/<model name>"; without it the size alone is given.
+  function named(size, version) {
+    const at = typeof version === 'string' ? version.indexOf('/') : -1;
+    const model = at >= 0 ? version.slice(at + 1) : '';
+    return 'Server model 1 (' + size + (model ? ': ' + model : '') + ')';
+  }
   function kindsLine(kinds) {
     const keys = Object.keys(kinds || {});
     if (!keys.length) return 'Nothing taken out.';
@@ -151,8 +159,8 @@
   // what it took out is sent anywhere.
   function showOne(one) {
     outEl.textContent = '';
-    const b = box('Client screening: the pattern checks (done on this page)', !!one.refuse, one.refuse ? (REASON[one.refuse] || one.refuse) : 'goes on');
-    b.appendChild(el('p', 'meta', kindsLine(one.kinds)));
+    const b = box('Client screening', !!one.refuse, one.refuse ? (REASON[one.refuse] || one.refuse) : 'goes on');
+    b.appendChild(el('p', 'meta', 'The pattern checks, run on this page. ' + kindsLine(one.kinds)));
     b.appendChild(el('div', 'quote', one.stripped));
     b.appendChild(el('p', 'meta', one.refuse ? 'Nothing was sent to the server.'
       : 'Only the text above was sent to the server. What was taken out did not leave this page.'));
@@ -172,22 +180,23 @@
     if (r.stage2) {
       const two = r.stage2;
       const stop = two.verdict !== 'pass';
-      b = box('Server model 1, first part: the small model (names and places)', stop, stop ? (REASON[two.reason] || two.reason) : 'goes on');
+      b = box(named('small', two.version), stop, stop ? (REASON[two.reason] || two.reason) : 'goes on');
       if (!stop) {
-        b.appendChild(el('p', 'meta', kindsLine(two.kinds)));
+        b.appendChild(el('p', 'meta', 'Looks for names and places the client screening missed. ' + kindsLine(two.kinds)));
         b.appendChild(el('div', 'quote', two.stripped));
       }
       b.appendChild(el('p', 'meta', 'Model time ' + two.ms + ' ms. ' + two.version));
     } else {
-      off('Server model 1, first part: the small model (names and places)', (r.stage1 && r.stage1.refuse) ? 'Not run: the client screening stopped the text.' :
+      off(named('small'), (r.stage1 && r.stage1.refuse) ? 'Not run: the client screening stopped the text.' :
         'Switched off (stages.entity_model is "' + r.switches.entity_model + '").');
     }
 
     if (r.stage3) {
       const three = r.stage3;
       const stop = three.verdict !== 'pass';
-      b = box('Server model 1, second part: the large model (unnamed detail, meetings)', stop, stop ? (REASON[three.reason] || three.reason) : 'goes on');
+      b = box(named('large', three.version), stop, stop ? (REASON[three.reason] || three.reason) : 'goes on');
       // What the model was given: labels in place of what was removed.
+      b.appendChild(el('p', 'meta', 'Looks for identifying detail with no name in it, and the where and when of a meeting.'));
       if (three.read) { b.appendChild(el('p', 'meta', 'The model read:')); b.appendChild(el('div', 'quote', three.read)); }
       if (!stop) {
         const taken = three.taken || [];
@@ -198,7 +207,7 @@
       b.appendChild(el('p', 'meta', 'Time ' + (three.ms / 1000).toFixed(1) + ' s. ' + three.version));
     } else {
       const earlier = (r.stage1 && r.stage1.refuse) || (r.stage2 && r.stage2.verdict !== 'pass');
-      off('Server model 1, second part: the large model (unnamed detail, meetings)', earlier ? 'Not run: an earlier part stopped the text.' :
+      off(named('large'), earlier ? 'Not run: an earlier part stopped the text.' :
         'Switched off (stages.local_model is "' + r.switches.local_model + '").');
     }
   }
