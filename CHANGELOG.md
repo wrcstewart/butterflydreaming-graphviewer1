@@ -6,6 +6,21 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-22 — increment 5 begun: model 2's judging step, on a local model
+
+- Model 2 (the author's term: "the forthcoming editing model, whether cloud
+  or local") is in two steps, judging then rewording. The judging step is
+  built: `response_stages/model2_judge.js`. It reads a response as the client
+  screening and server model 1 left it (labels and all), beside the text it
+  answers, and answers a fixed form of yes/no findings; the code, not the
+  model, turns the findings into pass, decline or refer. Rude words are
+  noted and never a reason to stop.
+- One step, any model: how the question reaches a model is a "backend".
+  `local` (Ollama) is built; the cloud backend waits for the author's key.
+- `response_tests/run_model2.js` runs the private test set through every
+  layer and reports what model 2 decided against what it should. TRIAL ONLY:
+  nothing in the server uses the step yet. Build 2026-12-22o.
+
 ## 2026-12-22 — the notice no longer says a first name is left in
 
 - The author: saying so "might encourage" a reader who wants to be identified
