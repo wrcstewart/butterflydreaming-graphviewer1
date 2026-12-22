@@ -6,6 +6,22 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-22 — the large local model reads labels, not asterisks
+
+- Measured on the standing test set, the large local model (stage 3) took a
+  masked name for a hidden detail and wrongly stopped most responses that
+  had one. Each removed stretch now reaches it as a plain label in square
+  brackets ("[a name]", "[a place]", "[a contact detail]", "[a time]"),
+  made by `relabel()` in `response_stages/local_model.js`; its instructions
+  say what a label is. A listed bad word still reaches it as "f***", since
+  it has to judge abuse.
+- The labelled text exists only in the copy that stage sends to the model.
+  What is stored, published and shown is still the asterisk form, so the
+  brackets do not meet BD's other uses of them.
+- The trial page shows what the model read. Still test text only: neither
+  local stage decides anything about a real response.
+- Canaries GREEN, build 2026-12-22a.
+
 ## 2026-12-21 — the local layers, on test text only (increment 4)
 
 - **Stage 2, the small entity model.** A small service on this machine

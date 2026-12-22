@@ -37,7 +37,7 @@ const os = require('os');
 const path = require('path');
 const C = require('../response_checks.js');
 const { createEntityStage } = require('../response_stages/entity_model.js');
-const { createLocalModelStage } = require('../response_stages/local_model.js');
+const { createLocalModelStage, relabel } = require('../response_stages/local_model.js');
 
 function arg(name, dflt) {
   const i = process.argv.indexOf('--' + name);
@@ -127,7 +127,7 @@ async function main() {
   const texts = set.map((e) => C.normalise(e.t));
   const s1 = set.map((e, i) => {
     const r = C.check(texts[i], allow.words);
-    return Object.assign({ entry: e, text: texts[i], stripped: r.stripped, refuse: r.refuse,
+    return Object.assign({ entry: e, text: texts[i], stripped: r.stripped, refuse: r.refuse, finds: r.finds,
                            extra: extras(texts[i], r.stripped, e) }, score(e, r.stripped));
   });
 
@@ -151,7 +151,8 @@ async function main() {
         const bS = b.verdict === 'pass' ? b.stripped : s1[i].stripped;
         v.ms.push(a.ms, b.ms);
         v.alone.push(Object.assign({ entry: e, stripped: aS, extra: extras(texts[i], aS, e) }, score(e, aS)));
-        v.after.push(Object.assign({ entry: e, stripped: bS, extra: extras(texts[i], bS, e) }, score(e, bS)));
+        v.after.push(Object.assign({ entry: e, stripped: bS, finds: b.verdict === 'pass' ? b.finds : [],
+                                     extra: extras(texts[i], bS, e) }, score(e, bS)));
       }
       variants.push(v);
       console.log('stage 2 measured: ' + v.name);
@@ -196,10 +197,11 @@ async function main() {
   if (big.length) {
     const use = arg('use', 'gliner2@0.5');
     const chosen = variants.find((v) => v.name === use);
-    const input = set.map((e, i) => (chosen ? chosen.after[i].stripped : s1[i].stripped));
+    // What stage 3 reads: labels in place of what was removed (relabel()).
+    const input = set.map((e, i) => relabel(texts[i], s1[i].finds.concat(chosen ? chosen.after[i].finds : [])));
     say('## The large local model (stage 3)');
     say('');
-    say('Each model read every response as it stands after stage 1' +
+    say('Each model read every response with a label ("[a name]", "[a place]") in place of whatever was removed by stage 1' +
         (chosen ? ' and model ' + use : ' (no small model: ' + use + ' was not measured)') +
         '. Expected: ' + set.filter((e) => e.s3 === 'pass').length + ' to pass, ' +
         set.filter((e) => e.s3 !== 'pass').length + ' to stop.');

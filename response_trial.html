@@ -137,6 +137,8 @@
       const three = r.stage3;
       const stop = three.verdict !== 'pass';
       b = box('Stage 3: the large local model', stop, stop ? (REASON[three.reason] || three.reason) : 'passes');
+      // What the model was given: labels in place of what was removed.
+      if (three.read) { b.appendChild(el('p', 'meta', 'The model read:')); b.appendChild(el('p', '', three.read)); }
       if (three.detail) {
         const t = el('table');
         [['Indirect identifier', three.detail.indirect_identifier], ['Distress', three.detail.distress], ['Abuse', three.detail.abuse]]

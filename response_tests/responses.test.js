@@ -888,7 +888,7 @@ test('settings: refer and mail are checked, and off by default', () => {
 //    large local model). Neither service is needed: both are stood in for by
 //    a replacement fetch. All text here is invented.
 const { createEntityStage, counts, isOrdinary, startsSentence } = require('../response_stages/entity_model');
-const { createLocalModelStage, decide } = require('../response_stages/local_model');
+const { createLocalModelStage, decide, relabel } = require('../response_stages/local_model');
 
 // A stand-in for the entity service: answers with the spans it is given.
 function fakeSpans(spans, opts) {
@@ -1019,6 +1019,29 @@ test('stage 3: the text sits between markers it does not contain, and is not in 
     fetch: fakeChat(FORM('none', 'none', 'none'), { capture }) });
   await S2.run('a text with MARK-A inside');
   assert.ok(capture[1].messages[1].content.startsWith('MARK-B\n'));
+});
+
+test('stage 3: the model reads labels, not asterisks', () => {
+  const text = 'My friend Janet Smith from Leeds rang 07700 900123 and called me a twit.';
+  const at = (w) => ({ start: text.indexOf(w), end: text.indexOf(w) + w.length });
+  const finds = [
+    Object.assign(at('twit'), { kind: 'word_list' }),
+    Object.assign(at('Smith'), { kind: 'model_person' }),
+    Object.assign(at('Janet'), { kind: 'unknown_capitalised_word' }),
+    Object.assign(at('Leeds'), { kind: 'model_place' }),
+    Object.assign(at('07700 900123'), { kind: 'contact_detail' }),
+  ];
+  assert.strictEqual(relabel(text, finds),
+    'My friend [a name] from [a place] rang [a contact detail] and called me a t***.');
+  // Overlapping finds give one label; an unknown kind gives a neutral one.
+  assert.strictEqual(relabel('see Janet Smith now', [{ start: 4, end: 15, kind: 'model_person' }, { start: 10, end: 15, kind: 'name_listed' }]),
+    'see [a name] now');
+  assert.strictEqual(relabel('abc def', [{ start: 0, end: 3, kind: 'something_new' }]), '[removed] def');
+  // Nothing found, or finds that make no sense: the text as it is.
+  assert.strictEqual(relabel('plain words', []), 'plain words');
+  assert.strictEqual(relabel('plain words', [{ start: 5, end: 99, kind: 'model_person' }]), 'plain words');
+  // No asterisk stands in for a name.
+  assert.ok(!/\*/.test(relabel(text, finds.filter((f) => f.kind !== 'word_list'))));
 });
 
 test('stage 3: fails closed', async () => {
