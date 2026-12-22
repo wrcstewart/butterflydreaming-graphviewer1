@@ -60,6 +60,14 @@
 // {text, kind}: measured 2026-12-22, that form made the model copy out much
 // longer stretches, and four test responses were left too short to go on.)
 //
+// AGES AND WORDS FOR A CHILD ARE LEFT IN (2026-12-22). Measured that day:
+// this stage took "girl next door is twelve" out of an invented response as
+// identifying detail, and the judging step after it (model 2) then could not
+// see that the response was about a child, and passed it. So the model is
+// told to leave such words; and because a model does not always do as it is
+// told, the safety check (response_stages/safety_check.js) reads the text
+// BEFORE this stage removes anything.
+//
 // This file never writes the text, or anything the model says about it, to
 // the console.
 //
@@ -111,7 +119,7 @@ const crypto = require('crypto');
 const { lowered, allAllowed } = require('./entity_model.js');
 const { render, spans: labelSpans, firstName } = require('../response_checks.js');
 
-const VERSION = '2026-12-22m';
+const VERSION = '2026-12-22t';
 
 // A change to this wording is a reason to rerun the standing test set.
 const PROMPT = [
@@ -146,6 +154,11 @@ const PROMPT = [
   '("after a loss", "when my children were small", "my grandmother used to',
   'say"); anything about the poem or tale, its author or its characters;',
   'public figures; figures of speech.',
+  '',
+  'Never list a person\'s age, or a word that says a person is a child or',
+  'young ("girl", "boy", "twelve", "aged nine", "my pupil"). A later check',
+  'needs to see those words. If one sits inside a detail you would list, list',
+  'only the words around it.',
   '',
   'Copy each stretch out exactly as it stands in the text, letter for letter,',
   'changing and adding nothing. Keep each as short as will do the job. If',

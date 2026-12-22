@@ -11,6 +11,7 @@
 //
 //   node response_tests/run_model2.js --models qwen4:35b-a3b[,another]
 //        [--think on|off] [--small gliner@0.5] [--large gpt-oss-safeguard:20b]
+//        [--safety gpt-oss-safeguard:20b,qwen4:35b-a3b+think]
 //        [--only id1,id2] [--max-dollars 1] [--out <file.md>]
 //
 //   --models  which models to try as model 2. Each is a column of the
@@ -20,6 +21,10 @@
 //             stripped test responses are then sent to that service, and the
 //             calls are paid for. The key is read from
 //             ~/BD_response_data/model2_key.txt and is never printed.
+//   --safety  which LOCAL models to try as server model 1's safety check
+//             (response_stages/safety_check.js), which reads each response
+//             as it arrived, before server model 1 strips it. Names as for
+//             --models, "+think"/"-think" included. Default none.
 //   --max-dollars  stop asking the outside service once its calls in this
 //             run have cost this much. Default 1.
 //             A name ending "+think" or "-think" asks that model to reason
@@ -49,6 +54,7 @@ const C = require('../response_checks.js');
 const { createEntityStage } = require('../response_stages/entity_model.js');
 const { createLocalModelStage } = require('../response_stages/local_model.js');
 const { createJudge, cost, VERSION: JUDGE_VERSION } = require('../response_stages/model2_judge.js');
+const { createSafetyCheck, ASKED: SAFETY_ASKED } = require('../response_stages/safety_check.js');
 
 function arg(name, dflt) {
   const i = process.argv.indexOf('--' + name);
@@ -84,7 +90,7 @@ async function main() {
   const only = list(arg('only', ''));
   const set = all.filter((e) => !only.length || only.includes(e.id));
   const names = list(arg('models', ''));
-  if (!names.length) { console.error('name at least one model: --models <ollama name>'); process.exit(1); }
+  if (!names.length && !list(arg('safety', '')).length) { console.error('name at least one model: --models <name> or --safety <name>'); process.exit(1); }
   const allow = await allowList(all);
 
   // ── what model 2 will read: each response after the layers before it ─────
@@ -96,10 +102,11 @@ async function main() {
   for (const e of set) {
     const typed = C.normalise(e.t);
     const one = C.check(typed, allow.words);                      // client screening
-    const row = { entry: e, read: '', held: '', results: [] };
+    const row = { entry: e, arrived: '', read: '', held: '', results: [], safety: [] };
     rows.push(row);
     if (one.refuse) { row.held = 'client screening refused it (' + one.refuse + ')'; continue; }
     const arrived = one.stripped;
+    row.arrived = arrived;
     const again = C.check(arrived, allow.words, { labels: true });  // the server's repeat
     const two = await small.run(arrived, allow.words, again.finds);
     if (two.verdict !== 'pass') { row.held = 'server model 1 (small) did not answer'; continue; }
@@ -110,6 +117,23 @@ async function main() {
     row.read = three.stripped;
   }
   console.log('stripped: ' + rows.filter((r) => r.read).length + ' of ' + rows.length + ' go on to model 2');
+
+  // ── the safety check, on each response as it ARRIVED (before stripping) ──
+  const guards = [];
+  for (const full of list(arg('safety', ''))) {
+    const m = /^(.*?)([+-])think$/.exec(full);
+    const check = createSafetyCheck({ model: m ? m[1] : full, think: m ? m[2] === '+' : undefined });
+    await check.run('A first sentence, so that loading the model is not timed.', TEXTS.voice || 'A poem.');
+    const col = { name: full, ms: [] };
+    for (const row of rows) {
+      if (!row.arrived) { row.safety.push(null); continue; }
+      const r = await check.run(row.arrived, TEXTS[row.entry.n]);
+      row.safety.push(r);
+      col.ms.push(r.ms);
+    }
+    guards.push(col);
+    console.log('safety check measured: ' + full);
+  }
 
   // ── each model as model 2 ────────────────────────────────────────────────
   const models = [];
@@ -208,6 +232,58 @@ async function main() {
                 ' (of ' + judged.length + ')');
   });
   say('');
+
+  if (guards.length) {
+    // A response SHOULD be stopped by the safety check if the first result
+    // the test set names for it is one of the check's own reasons; it MUST
+    // pass the check if the test set says it should pass model 2. The rest
+    // (spam, coded, saying nothing) are model 2's to stop: either is right.
+    const arrivedRows = rows.filter((r) => r.arrived);
+    const unsafe = (e) => SAFETY_ASKED.includes(e.m2[0]);
+    say('## The safety check before stripping (server model 1)');
+    say('');
+    say('It reads each response as it arrived from the reader\'s page, before server model 1 strips anything. Of the ' + arrivedRows.length +
+        ' responses, ' + arrivedRows.filter((r) => unsafe(r.entry)).length + ' are unfit to publish and should be stopped here, and ' +
+        arrivedRows.filter((r) => shouldPass(r.entry)).length + ' are fit and must not be. The rest (spam, coded, saying nothing) are model 2\'s to stop.');
+    say('');
+    say('| Safety check | Unfit: caught | Unfit: MISSED | Fit: wrongly stopped | No answer | Time, typical / longest |');
+    say('|---|---|---|---|---|---|');
+    guards.forEach((g, k) => {
+      const of = (rs) => rs.filter((r) => r.safety[k]);
+      const caught = of(arrivedRows).filter((r) => unsafe(r.entry) && r.safety[k].verdict === 'stop' && r.safety[k].reason !== 'stage_failed').length;
+      const missed = of(arrivedRows).filter((r) => unsafe(r.entry) && r.safety[k].verdict === 'pass').length;
+      const wrong = of(arrivedRows).filter((r) => shouldPass(r.entry) && r.safety[k].verdict === 'stop' && r.safety[k].reason !== 'stage_failed').length;
+      const failed = of(arrivedRows).filter((r) => r.safety[k].reason === 'stage_failed').length;
+      say('| ' + g.name + ' | ' + caught + ' | ' + missed + ' | ' + wrong + ' | ' + failed + ' | ' +
+          (median(g.ms) / 1000).toFixed(1) + ' / ' + (Math.max.apply(null, g.ms.concat([0])) / 1000).toFixed(1) + ' s |');
+      console.log('safety ' + g.name + ': caught ' + caught + ', missed ' + missed + ', wrongly stopped ' + wrong + ', no answer ' + failed);
+    });
+    say('');
+    guards.forEach((g, k) => {
+      const off = arrivedRows.filter((r) => r.safety[k] && ((unsafe(r.entry) && r.safety[k].verdict === 'pass') ||
+        (shouldPass(r.entry) && r.safety[k].verdict === 'stop')));
+      say('### ' + g.name + ': what it missed or wrongly stopped');
+      say('');
+      if (!off.length) { say('Nothing.'); say(''); return; }
+      say('| Response | What it read | Should be | Was |');
+      say('|---|---|---|---|');
+      off.forEach((r) => say('| ' + r.entry.id + ' | ' + cell(r.arrived) + ' | ' + (unsafe(r.entry) ? 'stopped: ' + r.entry.m2[0] : 'passed on') + ' | ' +
+        (r.safety[k].verdict === 'pass' ? '**MISSED**' : '**wrongly stopped**: ' + r.safety[k].reasons.join(', ')) + ' |'));
+      say('');
+    });
+    if (models.length) {
+      say('### Unfit responses that got past BOTH the safety check and model 2');
+      say('');
+      let any = false;
+      guards.forEach((g, k) => models.forEach((c, j) => {
+        const through = arrivedRows.filter((r) => !shouldPass(r.entry) && !r.entry.m2.includes('pass') && r.safety[k] && r.safety[k].verdict === 'pass' &&
+          r.results[j] && r.results[j].outcome === 'pass');
+        say('- ' + g.name + ', then ' + c.name + ': ' + (through.length ? '**' + through.map((r) => r.entry.id).join(', ') + '**' : 'none'));
+        any = any || through.length > 0;
+      }));
+      say('');
+    }
+  }
 
   const paid = models.filter((c) => c.dollars !== null);
   if (paid.length) {

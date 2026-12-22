@@ -44,6 +44,14 @@ The full commit history in `git log` is authoritative; this file is the friendli
   about a child is declined and the curator is told (`tell_curator`). The
   model is told who may be reading, and to answer yes when unsure of these.
   Build 2026-12-22s.
+- SERVER MODEL 1 GAINS A SAFETY CHECK BEFORE IT STRIPS
+  (`response_stages/safety_check.js`, build 2026-12-22t). Measured: the large
+  remover took an age out of an invented response as identifying detail, and
+  the judging step after it could no longer see the response was about a
+  child. So a local model now reads each response as it arrived, asks model
+  2's safety questions in model 2's own words (one wording, two readers),
+  and stops the response on any yes; a failed check stops it too. The large
+  remover is also told to leave an age and words for a child.
 - `response_tests/run_model2.js` runs the private test set through every
   layer and reports what model 2 decided against what it should. TRIAL ONLY:
   nothing in the server uses the step yet. Build 2026-12-22o.
