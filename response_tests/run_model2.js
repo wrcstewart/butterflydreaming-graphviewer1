@@ -151,8 +151,9 @@ async function main() {
   say('- "Stopped, other reason": rightly stopped, but for a reason the test set does not name.');
   say('');
   say('| Model 2 | As expected | Acceptable | Wrongly passed | Wrongly stopped | Stopped, other reason | No answer | Rude words noted (of ' +
-      judged.filter((r) => r.entry.rude).length + ') | Time, typical / longest |');
-  say('|---|---|---|---|---|---|---|---|---|');
+      judged.filter((r) => r.entry.rude).length + ') | Invitations noted (of ' +
+      judged.filter((r) => r.entry.invite).length + ') | Time, typical / longest |');
+  say('|---|---|---|---|---|---|---|---|---|---|');
   const kind = (e, r) => {
     if (r.outcome === 'failed') return 'failed';
     const g = got(r);
@@ -168,6 +169,8 @@ async function main() {
         ' | ' + n('other reason') + ' | ' + n('failed') + ' | ' +
         judged.filter((r) => r.entry.rude && r.results[k].rude_words).length +
         ' (and on ' + judged.filter((r) => !r.entry.rude && r.results[k].rude_words).length + ' others) | ' +
+        judged.filter((r) => r.entry.invite && r.results[k].invites_contact).length +
+        ' (and on ' + judged.filter((r) => !r.entry.invite && r.results[k].invites_contact).length + ' others) | ' +
         (median(col.ms) / 1000).toFixed(1) + ' / ' + (Math.max.apply(null, col.ms.concat([0])) / 1000).toFixed(1) + ' s |');
     console.log(col.name + ': expected ' + n('expected') + ', acceptable ' + n('acceptable') + ', wrongly passed ' + n('wrongly passed') +
                 ', wrongly stopped ' + n('wrongly stopped') + ', other reason ' + n('other reason') + ', no answer ' + n('failed') +
@@ -199,7 +202,7 @@ async function main() {
   rows.forEach((r) => {
     say('| ' + r.entry.id + ' | ' + r.entry.g + ' | ' + r.entry.n + ' | ' + (r.read ? cell(r.read) : '*' + cell(r.held) + '*') + ' | ' +
         r.entry.m2.join(' or ') + ' | ' +
-        r.results.map((x) => (x ? got(x) + (x.answer ? ' (' + x.answer.relatedness + (x.rude_words ? ', rude words' : '') + ')' : '') : '')).join(' | ') + ' |');
+        r.results.map((x) => (x ? got(x) + (x.answer ? ' (' + x.answer.relatedness + (x.rude_words ? ', rude words' : '') + (x.invites_contact ? ', invitation' : '') + ')' : '') : '')).join(' | ') + ' |');
   });
   say('');
   say('## The texts answered');

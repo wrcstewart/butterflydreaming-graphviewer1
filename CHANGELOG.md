@@ -17,6 +17,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
   noted and never a reason to stop.
 - One step, any model: how the question reaches a model is a "backend".
   `local` (Ollama) is built; the cloud backend waits for the author's key.
+- An invitation to get in touch is PASSED ON (the author: "Passed on but
+  reworded with something like - sadly to maintain legal compliance we cannot
+  facilitate user contacting"). The judging step notes it (`invites_contact`),
+  and for an invitation, saying nothing more and not relating to the text do
+  not stop it; every safety finding still does. The rewording step (not
+  built) is to put BD's sentence in its place. Build 2026-12-22p.
 - `response_tests/run_model2.js` runs the private test set through every
   layer and reports what model 2 decided against what it should. TRIAL ONLY:
   nothing in the server uses the step yet. Build 2026-12-22o.

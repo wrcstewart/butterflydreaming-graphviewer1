@@ -1274,7 +1274,7 @@ const M2 = require('../response_stages/model2_judge');
 // An answer in the fixed form: nothing found, a specific remark, unless `over` says otherwise.
 const JUDGED = (over) => JSON.stringify(Object.assign({
   distress: false, identifying: false, contact: false, abuse: false, urges_harm: false, coded: false,
-  instructs_ai: false, spam: false, rude_words: false, says_something: true, refer: false,
+  instructs_ai: false, spam: false, rude_words: false, invites_contact: false, says_something: true, refer: false,
   relatedness: 'specific_engagement' }, over || {}));
 const judge = (content, opts) => M2.createJudge(Object.assign({ backend: 'local', model: 'm', fetch: fakeChat(content) }, opts || {}));
 
@@ -1291,6 +1291,10 @@ test('model 2 judging: the code decides from the findings, most serious first', 
   assert.deepStrictEqual(d({ refer: true }), { outcome: 'refer', reason: 'referred_by_screen', reasons: ['referred_by_screen'] });
   assert.strictEqual(d({ refer: true, abuse: true }).outcome, 'decline');         // a finding outranks refer
   assert.strictEqual(d({ rude_words: true }).outcome, 'pass');                    // rude words never stop a response
+  // An invitation to get in touch is passed on, even with nothing else left of it;
+  // a safety finding still stops it.
+  assert.strictEqual(d({ invites_contact: true, says_something: false, relatedness: 'no_connection' }).outcome, 'pass');
+  assert.deepStrictEqual(d({ invites_contact: true, spam: true, relatedness: 'no_connection' }).reasons, ['spam']);
 });
 
 test('model 2 judging: a run passes, declines, and notes rude words', async () => {
@@ -1331,7 +1335,7 @@ test('model 2 judging: the response is fenced, and the instructions hold none of
   const sent = capture[0];
   assert.strictEqual(sent.stream, false);
   assert.strictEqual(sent.format.additionalProperties, false);
-  assert.strictEqual(sent.format.required.length, 12);
+  assert.strictEqual(sent.format.required.length, 13);
   assert.ok(!('think' in sent));                                    // left to the model unless asked
   assert.ok(!sent.messages[0].content.includes(text));
   const lines = sent.messages[1].content.split('\n');
