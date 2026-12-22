@@ -81,12 +81,12 @@
 //   the service cannot be reached.
 'use strict';
 
-const { render, ordinaryCap } = require('../response_checks.js');
+const { render, ordinaryCap, firstName } = require('../response_checks.js');
 
 const fs = require('fs');
 const path = require('path');
 
-const VERSION = '2026-12-22k';
+const VERSION = '2026-12-22m';
 
 // Ordinary words the 1934 dictionary does not have.
 const MODERN = ['ok', 'okay', 'lol', 'online', 'internet', 'website', 'email', 'blog',
@@ -241,6 +241,12 @@ function createEntityStage(opts) {
       if (!showing) continue;
       if (allAllowed(piece, low)) continue;                                       // one of BD's own words
       if (!counts(text, s.start, s.end, s.label, ordinary)) continue;            // only ordinary words
+      // A FIRST NAME ON ITS OWN STAYS, as in the client screening (the
+      // author, 2026-12-22: only a name with a surname identifies). It goes
+      // if a removed name stands right beside it ("Janet [name]").
+      if ((s.label === 'person' || s.label === 'nickname') && /^[A-Za-z\u00C0-\u024F'\u2019]+$/.test(piece.trim()) &&
+          firstName(piece.trim()) &&
+          !/\[(?:name|person)\] $/.test(text.slice(0, s.start)) && !/^ \[(?:name|person)\]/.test(text.slice(s.end))) continue;
       finds.push({ start: s.start, end: s.end, kind: 'model_' + s.label,
                    score: typeof s.score === 'number' ? s.score : 0 });
     }

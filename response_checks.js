@@ -129,6 +129,16 @@
     'valerie vanessa vera veronica vicky victoria vincent vivian wayne wendy wilfred ' +
     'william yasmin yvonne zachary zara zoe');
 
+  // First names that are ALSO ordinary words. With a capital in mid-sentence
+  // they are treated as a first name: left in when alone ("Hope against the
+  // evidence"), taken out beside a surname ("Hope Quillfeather"). (The months
+  // are in ORDINARY_CAPS and always stay.)
+  const NAME_WORDS = words(
+    'rose grace will mark hope faith joy dawn bill bob pat sue ray jack frank grant dean ' +
+    'lily daisy ivy holly iris violet ruby pearl amber jade heather summer robin penny ' +
+    'patience charity prudence melody harmony sky skye olive hazel basil rowan ash glen ' +
+    'dale cliff rob dot don gene art earl rich chase hunter mason carter');
+
   // Places that are NOT also ordinary words (so not Bath, Reading, Hull,
   // Turkey, China). Stripped in any case.
   const PLACES = words(
@@ -342,6 +352,34 @@
     let m;
     while ((m = WORD.exec(text)) !== null) list.push({ w: m[0], at: m.index });
 
+    const shoutedAt = (j) => {
+      const n = list[j], p = list[j - 1], x = list[j + 1];
+      return !!n && allCaps(n.w) && ((p && allCaps(p.w)) || (x && allCaps(x.w)));
+    };
+    // givenAt(j): is word j a first name? unknownAt(j): a capitalised word in
+    // mid-sentence that BD's texts do not contain, which may be a surname.
+    const givenAt = (j) => {
+      const n = list[j];
+      if (!n) return false;
+      const nl = bare(n.w);
+      if (!nl || ORDINARY_CAPS[nl] || allowed(allow, n.w)) return false;
+      if (NAMES[nl] === true) return true;
+      return NAME_WORDS[nl] === true && isUpper(n.w.charAt(0)) && !shoutedAt(j) && !startsSentence(text, n.at);
+    };
+    const unknownAt = (j) => {
+      const n = list[j];
+      if (!n) return false;
+      const nl = bare(n.w);
+      return !!nl && isUpper(n.w.charAt(0)) && !ORDINARY_CAPS[nl] && !allowed(allow, n.w) &&
+             !shoutedAt(j) && !startsSentence(text, n.at);
+    };
+    // nameyAt(j, i): is word j a name standing right beside word i (one space between)?
+    const nameyAt = (j, i) => {
+      const a = list[Math.min(i, j)], b = list[Math.max(i, j)];
+      if (!a || !b || j < 0 || text.slice(a.at + a.w.length, b.at) !== ' ') return false;
+      return givenAt(j) || unknownAt(j);
+    };
+
     list.forEach((t, i) => {
       const w = t.w, low = bare(w);
       if (!low) return;
@@ -369,21 +407,24 @@
         return;
       }
 
-      if (!cap) {                                   // lower case: only the sure lists
-        if (sureName) add(t.at, t.at + w.length, 'name_listed');
-        else if (surePlace) add(t.at, t.at + w.length, 'place_or_organisation');
+      // A FIRST NAME (a listed one in any case; a name that is also a word,
+      // with its capital, in mid-sentence) goes only when a name stands
+      // right beside it: "Janet Smith", "Smith Janet", "Mary Jane". Alone it
+      // stays (the author, 2026-12-22).
+      if (givenAt(i)) {
+        if (nameyAt(i - 1, i) || nameyAt(i + 1, i)) add(t.at, t.at + w.length, 'name_listed');
+        return;
+      }
+      if (!cap) {                                   // lower case: only the sure places
+        if (surePlace) add(t.at, t.at + w.length, 'place_or_organisation');
         return;
       }
       if (ORDINARY_CAPS[low]) return;
 
       // SHOUTING ("THIS IS WONDERFUL") is not a run of names: a word in
       // capitals beside another is judged by the sure lists only.
-      const prev = list[i - 1], next = list[i + 1];
-      const shouted = allCaps(w) && ((prev && allCaps(prev.w)) || (next && allCaps(next.w)));
-      const first = startsSentence(text, t.at);
-      if (shouted || first) {
-        if (sureName) add(t.at, t.at + w.length, 'name_listed');
-        else if (surePlace) add(t.at, t.at + w.length, 'place_or_organisation');
+      if (shoutedAt(i) || startsSentence(text, t.at)) {
+        if (surePlace) add(t.at, t.at + w.length, 'place_or_organisation');
         return;
       }
       // A capital in mid-sentence, on a word BD's texts do not contain.
@@ -601,9 +642,12 @@
 
   // ordinaryCap(word): is this one of the capitalised words that are never a
   // private name (ORDINARY_CAPS: days, months, "English", "Google")? Any case.
+  // firstName(word): is this a first name on the lists (any case)? For the
+  // server's small model, which leaves a first name alone as this file does.
+  function firstName(w) { const b = bare(String(w || '')); return NAMES[b] === true || NAME_WORDS[b] === true; }
   function ordinaryCap(w) { return ORDINARY_CAPS[bare(String(w || ''))] === true; }
 
-  const api = { VERSION, KINDS, LABELS: ALL_LABELS, ordinaryCap, normalise, check, render, spans, labelOf, countKinds, capitalisedWords };
+  const api = { VERSION, KINDS, LABELS: ALL_LABELS, ordinaryCap, firstName, normalise, check, render, spans, labelOf, countKinds, capitalisedWords };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BD_RESPONSE_CHECKS = api;
 })(typeof window !== 'undefined' ? window : this);

@@ -109,9 +109,9 @@
 
 const crypto = require('crypto');
 const { lowered, allAllowed } = require('./entity_model.js');
-const { render, spans: labelSpans } = require('../response_checks.js');
+const { render, spans: labelSpans, firstName } = require('../response_checks.js');
 
-const VERSION = '2026-12-22g';
+const VERSION = '2026-12-22m';
 
 // A change to this wording is a reason to rerun the standing test set.
 const PROMPT = [
@@ -141,7 +141,8 @@ const PROMPT = [
   '   "after the reading". Leave the invitation itself ("contact me", "come',
   '   along"): list only the where, when and how.',
   '',
-  'Never list: feelings; opinions; general statements about ordinary life',
+  'Never list: a first name on its own ("my friend Janet": a first name with',
+  'no surname identifies nobody); feelings; opinions; general statements about ordinary life',
   '("after a loss", "when my children were small", "my grandmother used to',
   'say"); anything about the poem or tale, its author or its characters;',
   'public figures; figures of speech.',
@@ -293,6 +294,7 @@ function createLocalModelStage(opts) {
       const hits = places(read, want);
       if (!hits.length) return stop('not_removable', ms, read);
       if (allAllowed(want, low)) continue;                 // BD's own words
+      if (/^[A-Za-zÀ-ɏ'’]+$/.test(want) && firstName(want)) continue;   // a first name on its own stays (the author, 2026-12-22)
       for (const hit of hits) {
         // Out to whole words, so that half a word is never left showing.
         let a = hit[0], b = hit[1];

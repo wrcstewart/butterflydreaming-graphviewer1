@@ -64,12 +64,22 @@
       // what happens. "our own server looks for" and not "checks ... look
       // for": the author read "checks" as a verb ("it sees, it checks").
       // "looks for", not "finds": the checks cannot catch everything.
-      'Screening and rewriting use an outside AI service. Before it sees a ' +
-      'response, our own server looks for anything that could identify you ' +
-      'or another person, and removes it. Nothing about you or your device ' +
-      'is sent. ButterflyDreaming keeps a private copy of your response, ' +
-      'with identifying details removed, to improve how responses are ' +
-      'reviewed.',
+      // 2026-12-22, REWRITTEN at the author's request, to say what now
+      // happens: the stripping is done first on the reader's own device and
+      // then by BD's own AI, and only then may a cloud AI see the text. His
+      // words: "we do our best to strip out any accidental id info before
+      // transmitting to local ai and then possibly onto cloud AI. Cloud AI
+      // works with heavily anonymised information." A first name on its own
+      // is left in, so the paragraph says so.
+      'Please don\'t include anything that identifies you or another person. ' +
+      'We do our best to remove identifying details left in by accident: ' +
+      'first on your own device, before your response is sent, and then on ' +
+      'our own server, using our own AI. A first name on its own is left ' +
+      'in. Your response may then go to a cloud AI service for review and ' +
+      'rewriting. The cloud AI works only with this heavily anonymised ' +
+      'text, and nothing about you or your device is sent to it. ' +
+      'ButterflyDreaming keeps a private copy of your response, with ' +
+      'identifying details removed, to improve how responses are reviewed.',
 
       'You are free to keep or share your own words elsewhere. If you do, ' +
       'others may connect them with you.',
@@ -128,7 +138,7 @@
     FINDS: {
       contact_detail:           'a phone number, an email address, a web link or a handle',
       clock_time:               'a time or a date',
-      name_listed:              'a person\'s name',
+      name_listed:              'a person\'s full name (a first name on its own is left in)',
       place_or_organisation:    'the name of a place, a school, a workplace or an organisation',
       identity_phrase:          'words that tell us who or where you are',
       unknown_capitalised_word: 'a word we don\'t recognise, which may be a name',

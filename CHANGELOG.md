@@ -6,6 +6,23 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-22 — a first name on its own stays
+
+- The author: "there is really only a loss of accidental id when there is a
+  surname as well"; the client screening and server model 1 are a backstop
+  for accidents, and model 2 does the finer work. So a first name alone is
+  left in ("my friend Janet"), and a first name with a name beside it goes
+  ("Janet Smith" becomes [person]). A capitalised word BD does not know
+  still goes when alone, since it may be a surname. Places are unchanged.
+- Names that are also words (Hope, Grace, Rose: `NAME_WORDS`) are treated
+  as first names, so "Hope against the evidence" keeps its Hope.
+- Server model 1 follows the same rule in both its models
+  (`firstName()` from `response_checks.js`, version 2026-12-22m).
+- The notice's third paragraph is rewritten to say what now happens: details
+  are removed on the reader's own device, then by BD's own AI, and only
+  then may a cloud AI see the text.
+- Canaries GREEN, build 2026-12-22m.
+
 ## 2026-12-22 — Google is an allowed word
 
 - The author, from a trial: "Google" was stripped as an unknown capitalised

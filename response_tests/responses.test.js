@@ -188,7 +188,7 @@ test('the notice has the brief\'s four paragraphs and the origin sentence', () =
   assert.strictEqual(MSG.NOTICE.length, 4);
   assert.ok(MSG.NOTICE[0].includes('public domain (CC0)'));
   assert.ok(MSG.NOTICE[0].includes('must be your own work'));
-  assert.ok(MSG.NOTICE[2].includes('outside AI service'));
+  assert.ok(MSG.NOTICE[2].includes('cloud AI') && MSG.NOTICE[2].includes('on your own device'));
   assert.ok(!/compl(y|ies|iant)|exempt/i.test(MSG.NOTICE.join(' ')));
 });
 
@@ -205,10 +205,10 @@ const chk = (t, o) => C.check(C.normalise(t), ALLOW, o);
 const kindsOf = (t) => chk(t).finds.map((f) => f.kind);
 
 test('checks: a name is replaced by a label in square brackets', () => {
-  const r = chk('I read this with Janet at the hospice and it helped.');
-  assert.deepStrictEqual(kindsOf('I read this with Janet at the hospice and it helped.'), ['name_listed']);
+  const r = chk('I read this with Janet Smith at the hospice and it helped.');
+  assert.deepStrictEqual(kindsOf('I read this with Janet Smith at the hospice and it helped.'), ['name_listed']);
   assert.strictEqual(r.stripped, 'I read this with [person] at the hospice and it helped.');
-  assert.strictEqual(r.composite, 'I read this with ***Janet*** at the hospice and it helped.');
+  assert.strictEqual(r.composite, 'I read this with ***Janet Smith*** at the hospice and it helped.');
   assert.strictEqual(r.refuse, null);
 });
 
@@ -256,7 +256,7 @@ test('checks: a reader\'s own square brackets are removed, the words inside stay
   assert.deepStrictEqual(r.finds.map((f) => f.kind), ['typed_bracket', 'typed_bracket', 'typed_bracket', 'typed_bracket']);
   assert.strictEqual(r.refuse, null);
   // So a bracket in what goes on was put there by the checks.
-  const n = chk('I read this [aloud] with Janet at the hospice and it helped.').stripped;
+  const n = chk('I read this [aloud] with Janet Smith at the hospice and it helped.').stripped;
   assert.strictEqual(n, 'I read this aloud with [person] at the hospice and it helped.');
   // An address spelled with brackets goes whole.
   assert.strictEqual(chk('write to me on someone [at] example [dot] com whenever you like to').stripped,
@@ -275,7 +275,7 @@ test('checks: the server\'s second pass keeps the labels the page put in, and st
   assert.strictEqual(server.left, page.left);
   assert.strictEqual(server.refuse, null);
   // A request made by hand, with a label and a name beside it: the name still goes, other brackets too.
-  assert.strictEqual(chk('I read this with [person] and Janet at the [hospice] and it helped.', { labels: true }).stripped,
+  assert.strictEqual(chk('I read this with [person] and Janet Smith at the [hospice] and it helped.', { labels: true }).stripped,
                      'I read this with [person] and [person] at the hospice and it helped.');
   // Labels alone are not a response.
   assert.strictEqual(chk('[person] [place] [phone number] [email] ok', { labels: true }).refuse, 'stripped_too_short');
@@ -322,9 +322,22 @@ test('checks: two names side by side are one stretch', () => {
   assert.strictEqual(r.stripped, 'It reminded me of how [person] used to read aloud.');
 });
 
-test('checks: a name in lower case, and at the start of a sentence', () => {
-  assert.deepStrictEqual(kindsOf('i showed this to sarah and she cried a little'), ['name_listed']);
-  assert.deepStrictEqual(kindsOf('Something moved. Janet said so too, and meant it.'), ['name_listed']);
+test('checks: a first name on its own stays; with a surname beside it, both go', () => {
+  // The author, 2026-12-22: only a name with a surname identifies.
+  assert.deepStrictEqual(kindsOf('I showed this to Sarah and she cried a little.'), []);
+  assert.deepStrictEqual(kindsOf('i showed this to sarah and she cried a little'), []);
+  assert.deepStrictEqual(kindsOf('Something moved. Janet said so too, and meant it.'), []);
+  assert.strictEqual(chk('Something moved. Janet Quillfeather said so too, and meant it.').stripped,
+                     'Something moved. [person] said so too, and meant it.');
+  assert.strictEqual(chk('I showed this to Quillfeather Sarah and she cried a little.').stripped,
+                     'I showed this to [person] and she cried a little.');
+  // A name that is also a word: alone it stays (it used to go, as an unknown capital); beside a surname it goes.
+  assert.deepStrictEqual(kindsOf('It asks for Grace under pressure and a little Hope against the evidence.'), []);
+  assert.strictEqual(chk('It reminded me of how Rose Quillfeather used to read aloud.').stripped,
+                     'It reminded me of how [person] used to read aloud.');
+  // A capitalised word BD does not know still goes when alone: it may be a surname.
+  assert.strictEqual(chk('We asked old Quillfeather about it and got no answer at all.').stripped,
+                     'We asked old [name] about it and got no answer at all.');
   // An ordinary word that is also a name, starting a sentence, is left alone.
   assert.deepStrictEqual(kindsOf('Will this ever make sense to me? Grace is a hard thing.'), []);
 });
@@ -503,7 +516,7 @@ test('intake: the whole system per hour', () => {
 
 test('intake: stripping happens on the server, and only the curator gets the two versions', () => {
   const r = rig();
-  const text = 'I read this with Janet at the hospice and it helped.';
+  const text = 'I read this with Janet Smith at the hospice and it helped.';
   let out = r.send(r.conn(), text);
   assert.strictEqual(out.code, 'received');
   assert.deepStrictEqual(out.finds.map((f) => f.kind), ['name_listed']);
@@ -511,7 +524,7 @@ test('intake: stripping happens on the server, and only the curator gets the two
   assert.ok(!JSON.stringify(out).includes('Janet'));
   out = r.send(r.conn(), text + ' Truly.', { ctx: { curationOk: true, network: 'x' } });
   assert.strictEqual(out.debug.stripped, 'I read this with [person] at the hospice and it helped. Truly.');
-  assert.strictEqual(out.debug.composite, 'I read this with ***Janet*** at the hospice and it helped. Truly.');
+  assert.strictEqual(out.debug.composite, 'I read this with ***Janet Smith*** at the hospice and it helped. Truly.');
   assert.deepStrictEqual(r.records[0].stripped, { name_listed: 1 });
   assert.ok(!JSON.stringify(r.records).includes('Janet'));
 });
@@ -601,7 +614,7 @@ test('checks: a response mostly in another script is refused as not English', ()
 test('checks: look-alike digits and letters are folded and then caught', () => {
   assert.ok(kindsOf('you can ring me on ０７７００ ９００１２３ any evening').includes('contact_detail'));
   assert.ok(kindsOf('you can ring me on ٠٧٧٠٠٩٠٠١٢٣ any evening at all').includes('other_script'));
-  const r = chk('I read this aloud with 𝓙𝓪𝓷𝓮𝓽 at the hospice today.');
+  const r = chk('I read this aloud with 𝓙𝓪𝓷𝓮𝓽 𝓢𝓶𝓲𝓽𝓱 at the hospice today.');
   assert.deepStrictEqual(r.finds.map((f) => f.kind), ['name_listed']);
   assert.strictEqual(r.stripped, 'I read this aloud with [person] at the hospice today.');
 });
@@ -767,7 +780,7 @@ test('intake: with publishing on, the stripped text goes on and one record says 
   const r = rigPublishing({ publishing: true }, async () => ({
     outcome: 'published', reason: 'stand_in', published: NEW_ID,
     extra: { decided_by: 'publish', node_published: PUB.PREFIX + NEW_ID } }));
-  const res = r.send('My friend Janet read this poem to me years ago by the water.', true);
+  const res = r.send('My friend Janet Smith read this poem to me years ago by the water.', true);
   assert.strictEqual(res.code, 'received');
   // the page is not sent the promise
   assert.ok(!Object.keys(res).includes('processing'));
@@ -815,7 +828,7 @@ function rigKeep(keep, process) {
   };
   return state;
 }
-const NAMED = 'My friend Janet read this poem to me years ago by the water.';
+const NAMED = 'My friend Janet Smith read this poem to me years ago by the water.';
 
 test('keep: off by default, and nothing is kept', () => {
   assert.strictEqual(ALL_OFF.keep.responses, false);
@@ -1086,6 +1099,17 @@ const FORM = (list) => JSON.stringify({
   meeting: list.filter((x) => Array.isArray(x)).map((x) => x[0]),
 });
 
+test('stage 2: a first name on its own is left in; an unlisted name, or one beside a removed name, goes', async () => {
+  const run = (text, spans) => createEntityStage({ ordinary: ORD, fetch: fakeSpans(spans) }).run(text, null, []);
+  let r = await run('my mate janet said so', [{ start: 8, end: 13, label: 'person', score: 0.99 }]);
+  assert.deepStrictEqual(r.finds, []);
+  r = await run('my mate dazza said so', [{ start: 8, end: 13, label: 'nickname', score: 0.99 }]);
+  assert.strictEqual(r.stripped, 'my mate [person] said so');
+  r = await createEntityStage({ ordinary: ORD, fetch: fakeSpans([{ start: 8, end: 13, label: 'person', score: 0.99 }]) })
+    .run('my mate janet [name] said so', null, [{ start: 14, end: 20, kind: 'label' }]);
+  assert.strictEqual(r.stripped, 'my mate [person] said so');
+});
+
 test('stage 2: a word the client screening always leaves in is left in here too', async () => {
   const text = 'you can check Google for the rest of it';
   const S = createEntityStage({ ordinary: ORD, fetch: fakeSpans([{ start: 14, end: 20, label: 'organisation', score: 0.99 }]) });
@@ -1138,6 +1162,9 @@ test('stage 3: BD\'s own words are left alone, and too little left stops it', as
   const inv = await createLocalModelStage({ model: 'm', fetch: fakeChat(FORM([['in the old pub by the church', 'meeting']])) })
     .run('Please contact me in the old pub by the church', []);
   assert.strictEqual(inv.stripped, 'Please contact me [meeting details]');
+  // A first name on its own is left in, even if the model names it.
+  const fn = 'My friend Janet read this aloud at the funeral and nobody spoke.';
+  assert.strictEqual((await createLocalModelStage({ model: 'm', fetch: fakeChat(FORM(['Janet'])) }).run(fn, [])).stripped, fn);
   const short = 'Come to the old pub by the church.';
   const s = await createLocalModelStage({ model: 'm', fetch: fakeChat(FORM(['the old pub by the church'])) }).run(short, []);
   assert.strictEqual(s.verdict, 'stop');
