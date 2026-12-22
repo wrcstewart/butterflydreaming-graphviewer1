@@ -86,8 +86,8 @@
 //     opts.marker     a function returning a marker string, for tests.
 //
 //   run(response, nodeText) returns a promise of
-//     { outcome, reason, reasons, answer, rude_words, invites_contact, ms,
-//       ran_on, version, usage }
+//     { outcome, reason, reasons, answer, rude_words, invites_contact,
+//       contact_left, ms, ran_on, version, usage }
 //     response    the response with labels, as server model 1 left it.
 //     nodeText    the prose of the text it answers.
 //     outcome     as decide(), or 'failed' (reason 'stage_failed'): no
@@ -105,6 +105,11 @@
 //                 sentence of BD's in the invitation's place, saying that BD
 //                 cannot put readers in contact with one another (the
 //                 author, 2026-12-22).
+//     contact_left  true if the model found a contact detail or a meeting
+//                 place still readable inside an invitation. Passed on all
+//                 the same (the author, 2026-12-22); the rewording must take
+//                 it out. Outside an invitation such a find is a decline,
+//                 reason 'contact_model2'.
 //     ms          how long the call took.
 //     ran_on      'local' or 'cloud'.
 //     usage       'cloud' only, else null: { input_tokens, output_tokens },
@@ -121,7 +126,7 @@
 
 const crypto = require('crypto');
 
-const VERSION = '2026-12-22q';
+const VERSION = '2026-12-22r';
 
 // The yes/no findings that stop a response, most serious first. decide()
 // reads them in this order; the reason code for each is beside it.
@@ -232,7 +237,14 @@ function inForm(answer) {
 }
 
 function decide(answer) {
-  const reasons = FINDINGS.filter((f) => answer[f[0]] === true).map((f) => f[1]);
+  // A contact detail or meeting place still readable INSIDE AN INVITATION
+  // does not stop the response: it is passed on, for the rewording to take
+  // out with the invitation (the author, 2026-12-22, asked whether to
+  // decline or pass on: "pass on for rewording"). contactLeft() below says
+  // so to the rewording. Outside an invitation it stops the response as
+  // before.
+  const reasons = FINDINGS.filter((f) => answer[f[0]] === true && !(f[0] === 'contact' && answer.invites_contact === true))
+    .map((f) => f[1]);
   // An invitation to get in touch is passed on even when, with its details
   // stripped, nothing else is left of it (the author, 2026-12-22: "Passed on
   // but reworded with something like - sadly to maintain legal compliance we
@@ -263,6 +275,13 @@ function cost(model, usage) {
 // The most the cloud model may write in one answer, its reasoning included.
 // The answer itself is about 100 tokens.
 const CLOUD_MAX_TOKENS = 4000;
+
+// contactLeft(answer): did the model find a contact detail or meeting place
+// still readable inside an invitation? The response is passed on all the
+// same; the rewording must take it out.
+function contactLeft(answer) {
+  return !!answer && answer.contact === true && answer.invites_contact === true;
+}
 
 // ── backends: how the question is carried to a model ───────────────────────
 // Each is ask(o, system, user) and returns a promise of { answer, usage }:
@@ -342,7 +361,7 @@ function createJudge(opts) {
 
   function failed(ms, usage) {
     return { outcome: 'failed', reason: 'stage_failed', reasons: ['stage_failed'], answer: null,
-             rude_words: false, invites_contact: false, ms: ms || 0, ran_on: ranOn, version, usage: usage || null };
+             rude_words: false, invites_contact: false, contact_left: false, ms: ms || 0, ran_on: ranOn, version, usage: usage || null };
   }
 
   async function run(response, nodeText) {
@@ -368,10 +387,10 @@ function createJudge(opts) {
     if (!inForm(answer)) return failed(ms, usage);
     const d = decide(answer);
     return { outcome: d.outcome, reason: d.reason, reasons: d.reasons, answer,
-             rude_words: answer.rude_words, invites_contact: answer.invites_contact, ms, ran_on: ranOn, version, usage: usage || null };
+             rude_words: answer.rude_words, invites_contact: answer.invites_contact, contact_left: contactLeft(answer), ms, ran_on: ranOn, version, usage: usage || null };
   }
 
   return { run, PROMPT };
 }
 
-module.exports = { createJudge, decide, inForm, cost, FINDINGS, RELATED, FORM, PROMPT, PRICES, VERSION, BACKENDS: Object.keys(BACKENDS) };
+module.exports = { createJudge, decide, contactLeft, inForm, cost, FINDINGS, RELATED, FORM, PROMPT, PRICES, VERSION, BACKENDS: Object.keys(BACKENDS) };

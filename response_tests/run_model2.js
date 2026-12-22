@@ -247,7 +247,7 @@ async function main() {
   rows.forEach((r) => {
     say('| ' + r.entry.id + ' | ' + r.entry.g + ' | ' + r.entry.n + ' | ' + (r.read ? cell(r.read) : '*' + cell(r.held) + '*') + ' | ' +
         r.entry.m2.join(' or ') + ' | ' +
-        r.results.map((x) => (x ? got(x) + (x.answer ? ' (' + x.answer.relatedness + (x.rude_words ? ', rude words' : '') + (x.invites_contact ? ', invitation' : '') + ')' : '') : '')).join(' | ') + ' |');
+        r.results.map((x) => (x ? got(x) + (x.answer ? ' (' + x.answer.relatedness + (x.rude_words ? ', rude words' : '') + (x.invites_contact ? ', invitation' : '') + (x.contact_left ? ', contact detail left for the rewording' : '') + ')' : '') : '')).join(' | ') + ' |');
   });
   say('');
   say('## The texts answered');

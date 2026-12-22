@@ -30,6 +30,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
   file outside the project folder and is handed in by the caller; a refusal,
   a cut-off answer or an error is a failed step. Each call's cost is counted,
   and a run stops asking at its spending limit. Invented test text only.
+- A contact detail or meeting place still readable inside an invitation is
+  passed on too, flagged (`contact_left`) for the rewording to take out (the
+  author: "pass on for rewording"). Outside an invitation it still stops the
+  response. A web address is never passed on: only addresses BD curates may
+  appear (the author: otherwise "the entire screening system can be
+  bypassed"). Build 2026-12-22r.
 - `response_tests/run_model2.js` runs the private test set through every
   layer and reports what model 2 decided against what it should. TRIAL ONLY:
   nothing in the server uses the step yet. Build 2026-12-22o.

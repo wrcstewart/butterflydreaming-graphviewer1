@@ -1295,6 +1295,12 @@ test('model 2 judging: the code decides from the findings, most serious first', 
   // a safety finding still stops it.
   assert.strictEqual(d({ invites_contact: true, says_something: false, relatedness: 'no_connection' }).outcome, 'pass');
   assert.deepStrictEqual(d({ invites_contact: true, spam: true, relatedness: 'no_connection' }).reasons, ['spam']);
+  // A contact detail or meeting place left readable in an invitation is passed on, for the
+  // rewording to take out; outside an invitation it stops the response.
+  assert.strictEqual(d({ invites_contact: true, contact: true }).outcome, 'pass');
+  assert.strictEqual(M2.contactLeft(JSON.parse(JUDGED({ invites_contact: true, contact: true }))), true);
+  assert.strictEqual(M2.contactLeft(JSON.parse(JUDGED({ contact: true }))), false);
+  assert.deepStrictEqual(d({ invites_contact: true, contact: true, identifying: true }).reasons, ['identifying_model2']);
 });
 
 test('model 2 judging: a run passes, declines, and notes rude words', async () => {
