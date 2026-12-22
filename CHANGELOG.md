@@ -6,6 +6,13 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-22 — the notice no longer says a first name is left in
+
+- The author: saying so "might encourage" a reader who wants to be identified
+  to run a first name and surname together as one word. The rule itself is
+  unchanged; the reader's notice and the list under the response box simply
+  do not state it. The list now says "a person's name". Build 2026-12-22n.
+
 ## 2026-12-22 — a first name on its own stays
 
 - The author: "there is really only a loss of accidental id when there is a
