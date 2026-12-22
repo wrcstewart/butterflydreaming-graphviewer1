@@ -78,7 +78,10 @@
 //     opts.timeoutMs  how long to wait, in thousandths of a second. Default
 //                     120000 (the design's limit for this stage).
 //     opts.minLeft    the fewest letters of the writer's own that may be
-//                     left. Default 20, stage 1's number.
+//                     left. Default 10 (the author, 2026-12-22: it was 20,
+//                     stage 1's number, and "Please contact me at
+//                     [meeting details]" stopped; whether what is left is
+//                     worth publishing is for the outside service).
 //     opts.fetch      a replacement for fetch, for tests.
 //     opts.marker     a function returning a marker string, for tests.
 //
@@ -108,7 +111,7 @@ const crypto = require('crypto');
 const { lowered, allAllowed } = require('./entity_model.js');
 const { render, spans: labelSpans } = require('../response_checks.js');
 
-const VERSION = '2026-12-22f';
+const VERSION = '2026-12-22g';
 
 // A change to this wording is a reason to rerun the standing test set.
 const PROMPT = [
@@ -220,7 +223,7 @@ function createLocalModelStage(opts) {
   const o = opts || {};
   const url = (o.url || 'http://127.0.0.1:11434').replace(/\/+$/, '');
   const timeoutMs = o.timeoutMs > 0 ? o.timeoutMs : 120000;
-  const minLeft = Number.isInteger(o.minLeft) && o.minLeft >= 0 ? o.minLeft : 20;
+  const minLeft = Number.isInteger(o.minLeft) && o.minLeft >= 0 ? o.minLeft : 10;
   const doFetch = o.fetch || fetch;
   const newMarker = o.marker || (() => '=== ' + crypto.randomBytes(9).toString('hex') + ' ===');
   const version = VERSION + '/' + (o.model || 'none');

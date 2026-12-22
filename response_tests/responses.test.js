@@ -1086,6 +1086,10 @@ test('stage 3: BD\'s own words are left alone, and too little left stops it', as
   const allow = new Set(['Hardy']);
   const r = await createLocalModelStage({ model: 'm', fetch: fakeChat(FORM(['Hardy'])) }).run(text, [], allow);
   assert.strictEqual(r.stripped, text);
+  // A short invitation goes on once its where is gone: ten letters of the writer's own are enough.
+  const inv = await createLocalModelStage({ model: 'm', fetch: fakeChat(FORM([['in the old pub by the church', 'meeting']])) })
+    .run('Please contact me in the old pub by the church', []);
+  assert.strictEqual(inv.stripped, 'Please contact me [meeting details]');
   const short = 'Come to the old pub by the church.';
   const s = await createLocalModelStage({ model: 'm', fetch: fakeChat(FORM(['the old pub by the church'])) }).run(short, []);
   assert.strictEqual(s.verdict, 'stop');

@@ -30,6 +30,10 @@ The full commit history in `git log` is authoritative; this file is the friendli
   stage 2, and answers in two lists, "identifying" and "meeting", which
   only choose the label.
 - The speaking voice pauses for a label, as it did for the squares.
+- Later the same day: the fewest letters of the writer's own that the large
+  local model may leave is 10, not 20, so a short invitation goes on once
+  its where is removed (`minLeft` in `response_stages/local_model.js`).
+  Canaries GREEN, build 2026-12-22g.
 - Canaries RED, build 2026-12-22f.
 
 ## 2026-12-22 — a removed stretch is three squares, with no first letter
