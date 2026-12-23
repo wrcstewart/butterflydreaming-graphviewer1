@@ -76,6 +76,12 @@ module.exports = {
     model2_cloud:       'off',
     model2_cloud_name:  '',      // e.g. 'claude-haiku-5-5'. The key is a file of
                                     // its own beside this one: model2_key.txt
+    // Model 2's rewording step, tried on up to three models side by side.
+    reword:             'off',
+    reword_local_name:  '',
+    reword_local_think: true,
+    reword_cloud_a:     '',      // e.g. 'claude-sonnet-5-5'
+    reword_cloud_b:     '',      // e.g. 'claude-opus-5-5'
   },
   // The most the outside service may cost in a calendar month, in US
   // dollars. The server keeps its own running total and stops calling at

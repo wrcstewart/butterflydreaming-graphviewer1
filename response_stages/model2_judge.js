@@ -347,6 +347,8 @@ function decide(answer) {
 // a setting: check it there when a model is added.
 const PRICES = {
   'claude-haiku-5-5': [0.10, 0.50],
+  'claude-sonnet-5-5': [2, 10],        // added 2026-12-23, for the rewording step
+  'claude-opus-5-5': [4, 20],
 };
 
 function cost(model, usage) {
@@ -405,7 +407,7 @@ const BACKENDS = {
   cloud: async (o, system, user, form) => {
     const reply = await o.client.messages.create({
       model: o.model,
-      max_tokens: CLOUD_MAX_TOKENS,
+      max_tokens: o.maxTokens > 0 ? o.maxTokens : CLOUD_MAX_TOKENS,
       system,
       messages: [{ role: 'user', content: user }],
       output_config: { format: { type: 'json_schema', schema: form } },

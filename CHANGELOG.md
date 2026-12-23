@@ -6,6 +6,34 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-23 — increment 6 begun: model 2's rewording step, on the trial page
+
+- `response_stages/model2_reword.js`. A response the judging step passed on
+  is put into other words. The author's decisions: the reader's voice is
+  kept (first person stays first person); the node is to be named "An
+  edited response by Anon", with no "Anon said:" in the text and no
+  separate note; an invitation is taken out and one of BD's fixed sentences
+  put in its place, which never addresses the reader:
+  "ButterflyDreaming cannot help people to arrange meetings." and "To
+  comply with the law, ButterflyDreaming cannot put readers in contact with
+  one another."
+- The model writes, the code checks. The model returns the new text and
+  whether it took an invitation out; the code adds the fixed sentence. The
+  text is not used if it is too long, has a square bracket in it, holds
+  anything the pattern checks would take out (a contact detail, a web
+  address, a capitalised word that neither BD's texts nor the response
+  had), or keeps more than half of the reader's own three-word runs.
+- Trial page: a box for each model the rewording is tried on (one local,
+  two of the outside service's), with what would be published, how much of
+  the reader's wording was kept, the time and the cost. Settings
+  `stages.reword`, `reword_local_name`, `reword_cloud_a`, `reword_cloud_b`.
+- The server's monthly limit covers the rewording calls. Prices for
+  claude-sonnet-5-5 and claude-opus-5-5 added.
+- NOT built: the final screen (a second reading by a model before anything
+  is published), publishing a reworded response, taking a fixed sentence
+  out of a node after some days. Nothing here acts on a real response.
+- 123 tests pass. Canaries RED, build 2026-12-23g.
+
 ## 2026-12-23 — trial page: what model 2 read is shown once, above both boxes
 
 - It was shown in the local box only, so the cloud box looked as if the

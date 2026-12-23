@@ -137,6 +137,14 @@ const ALL_OFF = Object.freeze({
     model2_local_think: true,
     model2_cloud:       'off',   // model 2's judging step on the outside service
     model2_cloud_name:  '',      // the service's name for the model, e.g. claude-haiku-5-5
+    // MODEL 2'S REWORDING STEP (increment 6). In trial it can be tried on up
+    // to three models side by side: one local, two of the outside service's.
+    // A name left empty is not tried.
+    reword:             'off',
+    reword_local_name:  '',      // an Ollama name
+    reword_local_think: true,
+    reword_cloud_a:     '',      // e.g. claude-sonnet-5-5
+    reword_cloud_b:     '',      // e.g. claude-opus-5-5
   }),
   // WHAT THE OUTSIDE SERVICE MAY COST (response_stages/spend_limit.js). The
   // server stops calling it when this many US dollars have been spent in a
@@ -151,8 +159,8 @@ const STAGE_MODES = ['off', 'trial'];
 // name. Each switch needs the name beside it.
 const STAGE_SWITCHES = { entity_model: null, local_model: 'local_name', safety_check: 'safety_name',
                          name_judge: 'name_judge_name',
-                         model2_local: 'model2_local_name', model2_cloud: 'model2_cloud_name' };
-const STAGE_BOOLEANS = ['safety_think', 'model2_local_think', 'name_judge_think'];
+                         model2_local: 'model2_local_name', model2_cloud: 'model2_cloud_name', reword: null };
+const STAGE_BOOLEANS = ['safety_think', 'model2_local_think', 'name_judge_think', 'reword_local_think'];
 const SPEND_RANGE = [0, 1000];
 // The outside service's models the server knows the price of. One it cannot
 // price it cannot count the cost of, so it is refused.
@@ -363,6 +371,14 @@ function loadResponseSettings(filePath) {
       if (!bad && stages.model2_cloud !== 'off' && CLOUD_NAMES.indexOf(stages.model2_cloud_name) === -1) {
         bad = true; problems.push('stages.model2_cloud_name must be one of: ' + CLOUD_NAMES.join(', '));
       }
+      ['reword_cloud_a', 'reword_cloud_b'].forEach((k) => {
+        if (!bad && stages[k] && CLOUD_NAMES.indexOf(stages[k]) === -1) {
+          bad = true; problems.push('stages.' + k + ' must be empty or one of: ' + CLOUD_NAMES.join(', '));
+        }
+      });
+      if (!bad && stages.reword !== 'off' && !(stages.reword_local_name || stages.reword_cloud_a || stages.reword_cloud_b)) {
+        bad = true; problems.push('stages.reword is not off but no model is named for it');
+      }
     }
   }
 
@@ -435,6 +451,8 @@ function describeResponseSettings(loaded) {
          (s.stages.model2_local !== 'off' ? '(' + s.stages.model2_local_name + (s.stages.model2_local_think ? '+think' : '') + ')' : '') +
          ' model2_cloud=' + s.stages.model2_cloud +
          (s.stages.model2_cloud !== 'off' ? '(' + s.stages.model2_cloud_name + ')' : '') +
+         ' reword=' + s.stages.reword +
+         (s.stages.reword !== 'off' ? '(' + [s.stages.reword_local_name, s.stages.reword_cloud_a, s.stages.reword_cloud_b].filter(Boolean).join(',') + ')' : '') +
          ' cloud_monthly_dollars=' + s.spend.cloud_monthly_dollars +
          ' (from ' + loaded.source + ')' +
          (loaded.problems.length ? ' PROBLEMS: ' + loaded.problems.join('; ') : '');

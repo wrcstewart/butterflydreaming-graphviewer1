@@ -157,6 +157,7 @@ const { createSafetyCheck }     = require('./response_stages/safety_check');
 const { createJudge, cost: judgeCost } = require('./response_stages/model2_judge');
 const { createSpend }           = require('./response_stages/spend_limit');
 const { createNameJudge }       = require('./response_stages/name_judge');
+const { createRewriter }        = require('./response_stages/model2_reword');
 
 // ── LIVE UPDATE (2026-12-20) ──────────────────────────────────────────────
 // The author: a new node not showing until the page is reloaded "is serious".
@@ -267,23 +268,48 @@ const responseJudgeCloud = (() => {
   if (!apiKey) { console.warn('[responses] model2_cloud is in trial but there is no key file: the cloud model is not available'); return null; }
   return createJudge({ backend: 'cloud', model: RESPONSE_SETTINGS.stages.model2_cloud_name, apiKey });
 })();
-// askCloudJudge(text, nodeText): one call to the outside service, inside the
-// monthly limit. Returns the judge's result with `dollars` (what the call
-// cost) added, or { not_run: 'spend_limit' } when the limit does not allow
-// a call. What a call cost is added to the month's total whether or not
-// its answer was usable. A cost that cannot be worked out is counted as one
-// cent, well over the real figure, so the total can only err upward.
-async function askCloudJudge(text, nodeText) {
+// withinLimit(model, call): one call to the outside service, inside the
+// monthly limit.
+//   model  the service's name for the model (for the price).
+//   call   () => a promise of a step's result, which carries `usage`.
+// Returns that result with `dollars` (what the call cost) added, or
+// { not_run: 'spend_limit' } when the limit does not allow a call. What a
+// call cost is added to the month's total whether or not its answer was
+// usable. A cost that cannot be worked out is counted as one cent for a
+// judging call and ten for a rewording, well over the real figures, so the
+// total can only err upward.
+async function withinLimit(model, call, unknownCost) {
   if (!responseSpend.allowed()) return { not_run: 'spend_limit' };
-  const r = await responseJudgeCloud.run(text, nodeText);
+  const r = await call();
   let dollars = 0;
   if (r.usage) {
-    const c = judgeCost(RESPONSE_SETTINGS.stages.model2_cloud_name, r.usage);
-    dollars = (typeof c === 'number') ? c : 0.01;
+    const c = judgeCost(model, r.usage);
+    dollars = (typeof c === 'number') ? c : unknownCost;
     if (!responseSpend.add(dollars)) console.warn('[responses] the spending total could not be written: the cloud model is stopped until a restart');
   }
   return Object.assign({}, r, { dollars });
 }
+function askCloudJudge(text, nodeText) {
+  return withinLimit(RESPONSE_SETTINGS.stages.model2_cloud_name, () => responseJudgeCloud.run(text, nodeText), 0.01);
+}
+// MODEL 2'S REWORDING STEP (increment 6, 2026-12-23), in trial: up to three
+// rewriters side by side, each { where: 'local'|'cloud', model, step }.
+// `step` is null for a cloud model when there is no key.
+const responseRewriters = (() => {
+  const st = RESPONSE_SETTINGS.stages;
+  if (st.reword !== 'trial') return [];
+  const list = [];
+  if (st.reword_local_name) {
+    list.push({ where: 'local', model: st.reword_local_name,
+                step: createRewriter({ backend: 'local', model: st.reword_local_name, think: st.reword_local_think }) });
+  }
+  let apiKey = '';
+  try { apiKey = fs.readFileSync(path.join(RESPONSE_DATA_DIR, 'model2_key.txt'), 'utf8').trim(); } catch (_) {}
+  [st.reword_cloud_a, st.reword_cloud_b].filter((m, i, a) => m && a.indexOf(m) === i).forEach((model) => {
+    list.push({ where: 'cloud', model, step: apiKey ? createRewriter({ backend: 'cloud', model, apiKey }) : null });
+  });
+  return list;
+})();
 
 async function processResponse(item, ctx) {
   if (RESPONSE_SETTINGS.rewrite !== 'stand_in' || !ctx || ctx.curationOk !== true) {
@@ -1710,6 +1736,12 @@ app.post('/api/referrals/:id/decline', requireCuration, (req, res) => {
 //        stage2: null | { verdict, reason, kinds, stripped, ms, version },
 //        stage3: null | { read, verdict, reason, taken, stripped, ms, version },
 //        model2: { read, local, cloud },
+//        reword: [ { where, model, not_run } | { where, model, outcome, reason,
+//                    text, model_text, name, invitation, copied, found, ms,
+//                    version, dollars } ],
+//          (model 2's rewording step, one entry for each model it is tried
+//          on. It is run only when a judge passed the response on; not_run
+//          is then 'not_passed'. `text` is what would be published.)
 //        node_text: the start of the BD text that was read, or null,
 //        spend: { dollars, calls, limit } | null,   (this month, the outside service)
 //        switches: { ... } }
@@ -1781,7 +1813,7 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
                   names: null, safety: null, stage2: null, stage3: null,
                   model2: { read: null, local: { not_run: 'off' }, cloud: { not_run: 'off' } },
                   node_text: nodeText ? nodeText.slice(0, 300) : null,
-                  spend: null,
+                  reword: [], spend: null,
                   switches: { entity_model: st.entity_model, local_model: st.local_model,
                               name_judge: st.name_judge, safety_check: st.safety_check, model2_local: st.model2_local,
                               model2_cloud: st.model2_cloud } };
@@ -1849,7 +1881,31 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
       : askCloudJudge(read, nodeText);
     out.model2.local = shape(await local);
     out.model2.cloud = shape(await cloud);
-    if (st.model2_cloud === 'trial') {
+    // MODEL 2, the rewording step: only for a response a judge passed on.
+    // It is told what that judge noted (the cloud's notes, if it ran).
+    const judged = [out.model2.cloud, out.model2.local].filter((j) => !j.not_run);
+    const passedOn = judged.find((j) => j.outcome === 'pass');
+    out.reword = await Promise.all(responseRewriters.map(async (w) => {
+      const head = { where: w.where, model: w.model };
+      const no = (reason) => Object.assign({ not_run: reason }, head);
+      if (why) return no(why);
+      if (!passedOn) return no(judged.length ? 'not_passed' : 'no_judge');
+      const go = () => w.step.run(read, nodeText, passedOn, allow);
+      let r;
+      if (w.where === 'cloud') {
+        if (!w.step) return no('no_key');
+        if (!askCloud) return no('not_asked');
+        if (!(passedSmall && passedLarge)) return no('removers_off');
+        r = await withinLimit(w.model, go, 0.10);
+        if (r.not_run) return no(r.not_run);
+      } else {
+        r = await go();
+      }
+      return Object.assign(head, { outcome: r.outcome, reason: r.reason, text: r.text, model_text: r.model_text, name: r.name,
+                                   invitation: r.invitation, copied: r.copied, found: r.found, ms: r.ms, version: r.version,
+                                   dollars: r.dollars });
+    }));
+    if (st.model2_cloud === 'trial' || responseRewriters.some((w) => w.where === 'cloud')) {
       const t = responseSpend.total();
       out.spend = t ? { dollars: t.dollars, calls: t.calls, limit: responseSpend.limit } : { dollars: null, calls: null, limit: responseSpend.limit };
     }

@@ -1627,3 +1627,91 @@ test('name reader: puts back only what the model says true to, fences the respon
     assert.strictEqual(r.failed, true);
   }
 });
+
+// ── INCREMENT 6: model 2, the rewording step (response_stages/model2_reword.js) ─
+test('rewording: the model writes, the code adds the fixed sentence and holds the text to the rules', async () => {
+  const R = require('../response_stages/model2_reword');
+  const TEXT = 'The supreme good is like water.';
+  const RESP = 'Water going where nobody wants to go makes me think of my grandmother, come and find me [meeting details].';
+  const mk = (answer, extra) => R.createRewriter(Object.assign({ backend: 'local', model: 'm', marker: () => '=== MARK ===',
+    fetch: fakeChat(typeof answer === 'string' ? answer : JSON.stringify(answer), extra) }, {}));
+  const sent = [];
+  let r = await mk({ text: 'Reading this, I am reminded of my grandmother and the humble places water seeks out.', invitation: 'meeting' }, { capture: sent })
+    .run(RESP, TEXT, { invites_contact: true, rude_words: false }, new Set(['Tao']));
+  assert.strictEqual(r.outcome, 'reworded');
+  assert.strictEqual(r.name, 'An edited response by Anon');
+  assert.strictEqual(r.text, 'Reading this, I am reminded of my grandmother and the humble places water seeks out. ButterflyDreaming cannot help people to arrange meetings.');
+  assert.strictEqual(r.invitation, 'meeting');
+  // The response is fenced; the instructions hold none of it; the judge's note is passed.
+  const user = sent[0].messages[1].content;
+  assert.ok(user.includes('=== MARK ===\n' + RESP + '\n=== MARK ==='));
+  assert.ok(user.includes('It holds an invitation'));
+  assert.ok(!R.PROMPT.includes('grandmother'));
+  assert.deepStrictEqual(sent[0].format, R.FORM);
+  // No fixed sentence addresses the reader.
+  Object.keys(R.FIXED).forEach((k) => assert.ok(!/\byou\b/i.test(R.FIXED[k]), k));
+
+  // An invitation and nothing else: BD's sentence alone.
+  r = await mk({ text: '', invitation: 'contact' }).run(RESP, TEXT);
+  assert.strictEqual(r.outcome, 'reworded');
+  assert.strictEqual(r.text, R.FIXED.contact);
+  assert.strictEqual(R.withFixed('A.', 'both'), 'A. ' + R.FIXED.meeting + ' ' + R.FIXED.contact);
+
+  // NOT USED, each for its reason.
+  const not = async (answer, reason, resp) => {
+    const x = await mk(answer).run(resp || RESP, TEXT, null, new Set(['Tao']));
+    assert.strictEqual(x.outcome, 'failed', JSON.stringify(answer));
+    assert.strictEqual(x.reason, reason, JSON.stringify(answer));
+    assert.strictEqual(x.text, '');
+  };
+  await not({ text: '', invitation: 'none' }, 'nothing_left');
+  await not({ text: 'I am reminded of [person] and the low places.', invitation: 'none' }, 'label_left');
+  await not({ text: 'I am reminded of my grandmother; more at www.example.com for anyone curious.', invitation: 'none' }, 'not_clean');
+  await not({ text: 'I am reminded of my grandmother, ring 07700 900123 to hear more of her.', invitation: 'none' }, 'not_clean');
+  await not({ text: 'I am reminded of what old Thaddeus used to say about the low places.', invitation: 'none' }, 'not_clean');   // a name brought in
+  await not({ text: 'x'.repeat(R.MAX_CHARS + 1), invitation: 'none' }, 'too_long');
+  await not({ text: 'Water going where nobody wants to go makes me think of my grandmother.', invitation: 'meeting' }, 'copied');
+  await not('not json', 'stage_failed');
+  await not({ text: 'Fine words here about water.' }, 'stage_failed');                                  // one answer missing
+  await not({ text: 'Fine words here about water.', invitation: 'party' }, 'stage_failed');             // not one of the four
+  await not({ text: 'Fine words here about water.', invitation: 'none', note: 'hello' }, 'stage_failed'); // one extra
+  // A capitalised word the response itself had, or one of BD's, may stay.
+  r = await mk({ text: 'It brings Thales to mind, and what the Tao says of low places.', invitation: 'none' })
+    .run('And did not Thales say that water gave birth to all?', TEXT, null, new Set(['Tao']));
+  assert.strictEqual(r.outcome, 'reworded');
+  // No model, no key: no step.
+  assert.strictEqual((await R.createRewriter({ backend: 'local' }).run(RESP, TEXT)).reason, 'stage_failed');
+  assert.strictEqual((await R.createRewriter({ backend: 'cloud', model: 'claude-sonnet-5-5' }).run(RESP, TEXT)).reason, 'stage_failed');
+  // The cloud backend, with a stand-in for the service.
+  const calls = [];
+  const client = { messages: { create: async (body) => { calls.push(body); return { stop_reason: 'end_turn',
+    content: [{ type: 'text', text: JSON.stringify({ text: 'The low places water seeks remind me of someone dear.', invitation: 'none' }) }],
+    usage: { input_tokens: 900, output_tokens: 300 } }; } } };
+  r = await R.createRewriter({ backend: 'cloud', model: 'claude-sonnet-5-5', client }).run(RESP, TEXT);
+  assert.strictEqual(r.outcome, 'reworded');
+  assert.deepStrictEqual(r.usage, { input_tokens: 900, output_tokens: 300 });
+  assert.strictEqual(calls[0].max_tokens, 8000);
+  assert.ok(Math.abs(M2.cost('claude-sonnet-5-5', r.usage) - 0.0048) < 1e-9);
+  assert.ok(Math.abs(M2.cost('claude-opus-5-5', r.usage) - 0.0096) < 1e-9);
+});
+
+test('rewording: the copy measure counts three-word runs', () => {
+  const { copied } = require('../response_stages/model2_reword');
+  assert.strictEqual(copied('one two three four', 'one two three four'), 1);
+  assert.strictEqual(copied('one two three four', 'four three two one'), 0);
+  assert.strictEqual(copied('one two three four', 'two words'), 0);            // too short to measure
+  assert.strictEqual(copied('One, two; THREE four five', 'one two three and then six seven'), 0.2);
+});
+
+test('settings: the rewording step is off unless the file says trial, and needs a model', () => {
+  const { loadResponseSettings, describeResponseSettings, ALL_OFF } = require('../response_settings');
+  assert.strictEqual(ALL_OFF.stages.reword, 'off');
+  withFile('module.exports = { stages: { reword: "trial", reword_cloud_a: "claude-sonnet-5-5", reword_cloud_b: "claude-opus-5-5" } };', (f) => {
+    const l = loadResponseSettings(f);
+    assert.strictEqual(l.source, 'file');
+    assert.ok(describeResponseSettings(l).includes('reword=trial(claude-sonnet-5-5,claude-opus-5-5)'));
+  });
+  ['stages: { reword: "trial" }', 'stages: { reword: "on", reword_local_name: "m" }',
+   'stages: { reword: "trial", reword_cloud_a: "some-other-model" }'].forEach((body) =>
+    withFile('module.exports = { ' + body + ' };', (f) => assert.strictEqual(loadResponseSettings(f).source, 'failed', body)));
+});

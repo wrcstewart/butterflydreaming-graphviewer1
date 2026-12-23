@@ -66,7 +66,7 @@
 <body>
 <main>
   <h1>Response trial</h1>
-  <p class="sub">Type an invented sentence to see what the client screening, server model 1 and model 2 would do with it. Nothing typed here is published or logged. It is stored only if you send a comment on it (below the result). Please do not paste a real reader's words.</p>
+  <p class="sub">Type an invented sentence to see what the client screening, server model 1 and model 2 (judging, then rewording) would do with it. Nothing typed here is published or logged. It is stored only if you send a comment on it (below the result). Please do not paste a real reader's words.</p>
 
   <label for="code">Curation code</label>
   <input id="code" type="password" autocomplete="off" inputmode="numeric" maxlength="8">
@@ -77,7 +77,7 @@
   <label for="text">An invented response</label>
   <textarea id="text" maxlength="2000" spellcheck="false"></textarea>
 
-  <label class="tick"><input id="cloud" type="checkbox" checked><span>Ask the cloud model as well. What is left of the sentence after server model 1 is sent to the outside AI service, and each sentence costs a fraction of a cent.</span></label>
+  <label class="tick"><input id="cloud" type="checkbox" checked><span>Ask the cloud models as well. What is left of the sentence after server model 1 is sent to the outside AI service. Judging costs a fraction of a cent; rewording on two cloud models costs about a cent or two.</span></label>
   <label class="tick"><input id="carry" type="checkbox"><span>If the safety check stops the sentence, show what the later parts would have said anyway. (In real use a stop is a stop.)</span></label>
 
   <button id="go" type="button">Try it</button>
@@ -259,6 +259,37 @@
     if (sc.tell_curator) b.appendChild(el('p', 'found', 'The curator would be told of this one.'));
     b.appendChild(el('p', 'meta', 'Time ' + (sc.ms / 1000).toFixed(1) + ' s. ' + sc.version));
   }
+  // showReword(w): one model's rewording. `w` is one entry of the server's
+  // `reword` list.
+  const REWORD_FAIL = {
+    stage_failed: 'the model gave no usable answer', nothing_left: 'nothing of the response was left',
+    too_long: 'the new text was too long', label_left: 'the new text had a square bracket in it',
+    not_clean: 'the pattern checks found something in the new text', copied: 'too much of the reader\'s own wording was kept',
+  };
+  const REWORD_NOT_RUN = Object.assign({}, NOT_RUN, {
+    not_passed: 'Not run: model 2\'s judging did not pass the response on.',
+    no_judge: 'Not run: no judging step ran, so nothing was passed on.',
+  });
+  function showReword(w) {
+    const title = 'Model 2, rewording (' + w.where + ': ' + w.model + ')';
+    if (w.not_run) { off(title, REWORD_NOT_RUN[w.not_run] || 'Not run.'); return; }
+    const stop = w.outcome !== 'reworded';
+    const b = el('div', 'stage' + (stop ? ' stop' : ''));
+    b.appendChild(el('h2', '', title));
+    b.appendChild(el('p', 'verdict', stop ? '✖ NOT USED: ' + (REWORD_FAIL[w.reason] || w.reason) : '✔ REWORDED'));
+    outEl.appendChild(b);
+    if (!stop) {
+      b.appendChild(el('p', 'meta', 'What would be published, as a node named “' + w.name + '”:'));
+      b.appendChild(el('div', 'quote', w.text));
+      if (w.invitation !== 'none') b.appendChild(el('p', 'found', 'An invitation (' + w.invitation + ') was taken out. The last sentence is BD\'s own fixed sentence, added by the server, not by the model.'));
+    } else if (w.model_text) {
+      b.appendChild(el('p', 'meta', 'What the model wrote (not used):'));
+      b.appendChild(el('div', 'quote', w.model_text));
+      if (w.found) b.appendChild(el('p', 'meta', 'Found in it: ' + Object.keys(w.found).map((k) => KIND[k] || REASON[k] || k).join(', ') + '.'));
+    }
+    b.appendChild(el('p', 'meta', 'Wording kept from the response: ' + Math.round((w.copied || 0) * 100) + '% of its three-word runs. ' +
+      'Time ' + (w.ms / 1000).toFixed(1) + ' s. ' + (typeof w.dollars === 'number' ? 'This call cost $' + w.dollars.toFixed(4) + '. ' : '') + (w.version || '')));
+  }
   // showJudge(where, j): one of model 2's two boxes. `where` is 'local' or
   // 'cloud'; `j` is what the server answered for it.
   function showJudge(where, j) {
@@ -349,7 +380,9 @@
         ? 'The cloud model\'s spending total could not be read, so the cloud model is stopped.'
         : 'Cloud model this month: $' + r.spend.dollars.toFixed(4) + ' spent in ' + r.spend.calls + ' calls. The server stops at $' + r.spend.limit + '.'));
     }
-    outEl.appendChild(el('p', 'meta', 'Model 2\'s rewording step is not built yet, so nothing is reworded here.'));
+    (r.reword || []).forEach(showReword);
+    if (!(r.reword || []).length) outEl.appendChild(el('p', 'meta', 'Model 2\'s rewording step is switched off (stages.reword).'));
+    else outEl.appendChild(el('p', 'meta', 'The reworded text has had pattern checks only. The final screen, a second reading by a model before anything is published, is not built.'));
   }
 
   // The BD texts a trial sentence can answer. Fetched once the code is in.
