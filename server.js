@@ -119,6 +119,8 @@ async function buildResponseAllow() {
         if (typeof v === 'string' && v) responseChecks.capitalisedWords(v, set);
       });
     });
+    // Single names always left in (KNOWN_NAMES in response_checks.js).
+    responseChecks.KNOWN_NAMES.forEach((w) => set.add(w));
     RESPONSE_ALLOW = { words: set, at: Date.now(), building: null };
     console.log('[responses] allow-list built: ' + set.size + ' capitalised words from BD\'s texts' +
                 ' (' + left_out + ' response nodes left out)');

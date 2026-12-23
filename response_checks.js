@@ -66,7 +66,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = '2026-12-23c';
+  const VERSION = '2026-12-23d';
 
   const KINDS = ['contact_detail', 'clock_time', 'name_listed', 'place_or_organisation',
                  'identity_phrase', 'unknown_capitalised_word', 'hidden_text', 'typed_bracket',
@@ -667,6 +667,13 @@
     'hans christian andersen', 'ralph waldo emerson', 'henry david thoreau', 'william james',
     'bertrand russell', 'ludwig wittgenstein', 'rene descartes', 'blaise pascal', 'galileo galilei',
   ]);
+  // KNOWN_NAMES: single names that are ALWAYS left in, without asking any
+  // model (the author, 2026-12-23: "Put Zeno in the list", after the name
+  // reader left it as a label once). The server adds them to the words
+  // BD's own texts contain, so every part leaves them in. With their
+  // capitals. A private person of the same name is left in too: that is
+  // the price of a list, so keep it to names hardly anyone bears today.
+  const KNOWN_NAMES = ['Zeno'];
   function words2(list) { const o = Object.create(null); list.forEach((w) => { o[w] = true; }); return o; }
   const HELD_MAX = 5;                      // the most words of one response a model looks at again
   const HELD_WORD = /^[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F'\u2019-]{1,29}$/;
@@ -736,7 +743,7 @@
   function ordinaryCap(w) { return ORDINARY_CAPS[bare(String(w || ''))] === true; }
 
   const api = { VERSION, KINDS, LABELS: ALL_LABELS, ordinaryCap, firstName, normalise, check, render, spans, labelOf, countKinds, capitalisedWords,
-                held, heldWord, checkedHeld, putBack, HELD_MAX };
+                held, heldWord, checkedHeld, putBack, HELD_MAX, KNOWN_NAMES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BD_RESPONSE_CHECKS = api;
 })(typeof window !== 'undefined' ? window : this);

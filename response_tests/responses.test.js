@@ -1562,6 +1562,9 @@ test('held words: only a single capitalised word, or a listed full name, may be 
   assert.deepStrictEqual(r.h.map((h) => h.word), ['Carl Friedrich Gauss']);
   // A number, an address, a listed name beside a name: never.
   assert.deepStrictEqual(of('Ring me on 07700 900123 or write to someone@example.com, says Janet Whitcombe of Leeds.').h, []);
+  // A name on KNOWN_NAMES is in the allowed words, so it is never taken out.
+  assert.ok(C.KNOWN_NAMES.includes('Zeno'));
+  assert.ok(C.check(C.normalise('I keep coming back to what Zeno said about the arrow that never arrives.'), new Set(C.KNOWN_NAMES)).stripped.includes('Zeno'));
   // At most HELD_MAX.
   assert.ok(of('I thought of Aaa, of Bbb, of Ccc, of Ddd, of Eee, of Fff and of Ggg while reading this chapter.').h.length <= C.HELD_MAX);
 

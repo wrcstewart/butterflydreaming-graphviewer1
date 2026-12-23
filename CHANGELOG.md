@@ -6,6 +6,14 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-23 — "Zeno" is always left in
+
+- `KNOWN_NAMES` in `response_checks.js`: single names always left in,
+  without asking a model (the author: "Put Zeno in the list"). The server
+  adds them to the words BD's texts contain. Present-day fiction put back
+  by the name reader ("Hogwarts") is fine by him: no change.
+- 120 tests pass. Canaries RED, build 2026-12-23d.
+
 ## 2026-12-23 — server model 1 gains a name reader (trial page only)
 
 - The author tried "And did not Thales the first philosopher ... propose
