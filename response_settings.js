@@ -122,10 +122,37 @@ const ALL_OFF = Object.freeze({
     entity_threshold: 0.5,       // how sure it must be, above 0 and below 1
     local_model:      'off',     // stage 3, the large local model
     local_name:       '',        // its Ollama name, e.g. gpt-oss-safeguard:20b
+    // 2026-12-23. The author's names: SERVER MODEL 1 is the safety check and
+    // the two removers above; MODEL 2 is the editing model, on this machine
+    // or on the outside service. Both of model 2's can be in trial at once,
+    // so the trial page can show them side by side.
+    safety_check:       'off',   // server model 1's safety check, read before the removers
+    safety_name:        '',      // its Ollama name, e.g. qwen4:35b-a3b
+    safety_think:       true,    // true: the model reasons before it answers
+    model2_local:       'off',   // model 2's judging step on a local model
+    model2_local_name:  '',      // its Ollama name
+    model2_local_think: true,
+    model2_cloud:       'off',   // model 2's judging step on the outside service
+    model2_cloud_name:  '',      // the service's name for the model, e.g. claude-haiku-5-5
+  }),
+  // WHAT THE OUTSIDE SERVICE MAY COST (response_stages/spend_limit.js). The
+  // server stops calling it when this many US dollars have been spent in a
+  // calendar month. 0: it is never called.
+  spend: Object.freeze({
+    cloud_monthly_dollars: 0,
   }),
 });
 
 const STAGE_MODES = ['off', 'trial'];
+// Which of the stage settings are a switch, a true-or-false, or a model's
+// name. Each switch needs the name beside it.
+const STAGE_SWITCHES = { entity_model: null, local_model: 'local_name', safety_check: 'safety_name',
+                         model2_local: 'model2_local_name', model2_cloud: 'model2_cloud_name' };
+const STAGE_BOOLEANS = ['safety_think', 'model2_local_think'];
+const SPEND_RANGE = [0, 1000];
+// The outside service's models the server knows the price of. One it cannot
+// price it cannot count the cost of, so it is refused.
+const CLOUD_NAMES = Object.keys(require('./response_stages/model2_judge').PRICES);
 const ENTITY_NAMES = ['gliner', 'gliner2', 'opf'];
 
 // The allowed range of each number, [least, most].
@@ -310,20 +337,45 @@ function loadResponseSettings(filePath) {
       Object.keys(raw.stages).forEach((k) => {
         if (!(k in ALL_OFF.stages)) { problems.push('unknown name ignored: stages.' + k); return; }
         const v = raw.stages[k];
-        if (k === 'entity_model' || k === 'local_model') {
+        if (k in STAGE_SWITCHES) {
           if (STAGE_MODES.indexOf(v) === -1) { bad = true; problems.push('stages.' + k + ' must be one of: ' + STAGE_MODES.join(', ')); return; }
         } else if (k === 'entity_name') {
           if (ENTITY_NAMES.indexOf(v) === -1) { bad = true; problems.push('stages.entity_name must be one of: ' + ENTITY_NAMES.join(', ')); return; }
         } else if (k === 'entity_threshold') {
           if (typeof v !== 'number' || !(v > 0 && v < 1)) { bad = true; problems.push('stages.entity_threshold must be a number above 0 and below 1'); return; }
+        } else if (STAGE_BOOLEANS.indexOf(k) !== -1) {
+          if (typeof v !== 'boolean') { bad = true; problems.push('stages.' + k + ' must be true or false'); return; }
         } else if (typeof v !== 'string' || v.length > 100 || !/^[A-Za-z0-9._:\/-]*$/.test(v)) {
-          bad = true; problems.push('stages.local_name must be a model name'); return;
+          bad = true; problems.push('stages.' + k + ' must be a model name'); return;
         }
         stages[k] = v;
       });
-      if (!bad && stages.local_model !== 'off' && !stages.local_name) {
-        bad = true; problems.push('stages.local_model is not off but stages.local_name is empty');
+      Object.keys(STAGE_SWITCHES).forEach((k) => {
+        const name = STAGE_SWITCHES[k];
+        if (!bad && name && stages[k] !== 'off' && !stages[name]) {
+          bad = true; problems.push('stages.' + k + ' is not off but stages.' + name + ' is empty');
+        }
+      });
+      if (!bad && stages.model2_cloud !== 'off' && CLOUD_NAMES.indexOf(stages.model2_cloud_name) === -1) {
+        bad = true; problems.push('stages.model2_cloud_name must be one of: ' + CLOUD_NAMES.join(', '));
       }
+    }
+  }
+
+  const spend = Object.assign({}, ALL_OFF.spend);
+  if ('spend' in raw) {
+    if (!raw.spend || typeof raw.spend !== 'object') {
+      bad = true; problems.push('spend must be a group of settings');
+    } else {
+      Object.keys(raw.spend).forEach((k) => {
+        if (!(k in ALL_OFF.spend)) { problems.push('unknown name ignored: spend.' + k); return; }
+        const v = raw.spend[k];
+        if (typeof v !== 'number' || !(v >= SPEND_RANGE[0] && v <= SPEND_RANGE[1])) {
+          bad = true; problems.push('spend.' + k + ' must be a number from ' + SPEND_RANGE[0] + ' to ' + SPEND_RANGE[1]);
+          return;
+        }
+        spend[k] = v;
+      });
     }
   }
 
@@ -345,7 +397,8 @@ function loadResponseSettings(filePath) {
                               keep:   Object.freeze(keep),
                               refer:  Object.freeze(refer),
                               mail:   Object.freeze(mail),
-                              stages: Object.freeze(stages) }),
+                              stages: Object.freeze(stages),
+                              spend:  Object.freeze(spend) }),
     source: 'file',
     problems,
   };
@@ -370,9 +423,16 @@ function describeResponseSettings(loaded) {
          (s.stages.entity_model !== 'off' ? '(' + s.stages.entity_name + '@' + s.stages.entity_threshold + ')' : '') +
          ' local_model=' + s.stages.local_model +
          (s.stages.local_model !== 'off' ? '(' + s.stages.local_name + ')' : '') +
+         ' safety_check=' + s.stages.safety_check +
+         (s.stages.safety_check !== 'off' ? '(' + s.stages.safety_name + (s.stages.safety_think ? '+think' : '') + ')' : '') +
+         ' model2_local=' + s.stages.model2_local +
+         (s.stages.model2_local !== 'off' ? '(' + s.stages.model2_local_name + (s.stages.model2_local_think ? '+think' : '') + ')' : '') +
+         ' model2_cloud=' + s.stages.model2_cloud +
+         (s.stages.model2_cloud !== 'off' ? '(' + s.stages.model2_cloud_name + ')' : '') +
+         ' cloud_monthly_dollars=' + s.spend.cloud_monthly_dollars +
          ' (from ' + loaded.source + ')' +
          (loaded.problems.length ? ' PROBLEMS: ' + loaded.problems.join('; ') : '');
 }
 
 module.exports = { loadResponseSettings, describeResponseSettings, privateFilePath,
-                   ALL_OFF, REWRITE_MODES, STAGE_MODES, ENTITY_NAMES };
+                   ALL_OFF, REWRITE_MODES, STAGE_MODES, ENTITY_NAMES, CLOUD_NAMES };

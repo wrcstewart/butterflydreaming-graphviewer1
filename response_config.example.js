@@ -59,5 +59,23 @@ module.exports = {
     entity_threshold: 0.5,        // how sure it must be, above 0 and below 1
     local_model:      'off',      // stage 3, the large local model
     local_name:       '',         // its Ollama name, e.g. 'gpt-oss-safeguard:20b'
+    // Server model 1's safety check, read before the two removers above.
+    safety_check:       'off',
+    safety_name:        '',      // its Ollama name, e.g. 'qwen4:35b-a3b'
+    safety_think:       true,       // true: the model reasons before it answers
+    // Model 2's judging step, on a local model and on the outside service.
+    // Both can be in trial at once: the trial page shows them side by side.
+    model2_local:       'off',
+    model2_local_name:  '',
+    model2_local_think: true,
+    model2_cloud:       'off',
+    model2_cloud_name:  '',      // e.g. 'claude-haiku-5-5'. The key is a file of
+                                    // its own beside this one: model2_key.txt
+  },
+  // The most the outside service may cost in a calendar month, in US
+  // dollars. The server keeps its own running total and stops calling at
+  // this figure. 0: the service is never called.
+  spend: {
+    cloud_monthly_dollars: 0,
   },
 };

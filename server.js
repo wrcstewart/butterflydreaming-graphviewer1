@@ -151,6 +151,9 @@ const { createReferrals } = require('./response_referrals');
 const { createMailer }    = require('./response_mail');
 const { createEntityStage }     = require('./response_stages/entity_model');
 const { createLocalModelStage } = require('./response_stages/local_model');
+const { createSafetyCheck }     = require('./response_stages/safety_check');
+const { createJudge, cost: judgeCost } = require('./response_stages/model2_judge');
+const { createSpend }           = require('./response_stages/spend_limit');
 
 // ── LIVE UPDATE (2026-12-20) ──────────────────────────────────────────────
 // The author: a new node not showing until the page is reloaded "is serious".
@@ -229,6 +232,49 @@ const responseEntityStage = RESPONSE_SETTINGS.stages.entity_model === 'trial'
 const responseLocalStage = RESPONSE_SETTINGS.stages.local_model === 'trial'
   ? createLocalModelStage({ model: RESPONSE_SETTINGS.stages.local_name })
   : null;
+
+// THE SAFETY CHECK AND MODEL 2 (increment 5, 2026-12-23), in trial like the
+// layers above: they answer the trial page and decide nothing about any
+// response. The author's names: the safety check is part of SERVER MODEL 1
+// and reads before the removers; MODEL 2 is the editing model, on this
+// machine or on the outside service, and here only its judging step exists.
+const responseSafetyCheck = RESPONSE_SETTINGS.stages.safety_check === 'trial'
+  ? createSafetyCheck({ model: RESPONSE_SETTINGS.stages.safety_name, think: RESPONSE_SETTINGS.stages.safety_think })
+  : null;
+const responseJudgeLocal = RESPONSE_SETTINGS.stages.model2_local === 'trial'
+  ? createJudge({ backend: 'local', model: RESPONSE_SETTINGS.stages.model2_local_name,
+                  think: RESPONSE_SETTINGS.stages.model2_local_think })
+  : null;
+// The outside service. Its key is a file of its own in the private data
+// folder, holding the key and nothing else. It is read here, handed to the
+// judge, and never logged or sent to a page. No key: no cloud judge.
+// The server's own monthly limit is in response_stages/spend_limit.js.
+const responseSpend = createSpend({ file: path.join(RESPONSE_DATA_DIR, 'model2_spend.json'),
+                                    limit: RESPONSE_SETTINGS.spend.cloud_monthly_dollars });
+const responseJudgeCloud = (() => {
+  if (RESPONSE_SETTINGS.stages.model2_cloud !== 'trial') return null;
+  let apiKey = '';
+  try { apiKey = fs.readFileSync(path.join(RESPONSE_DATA_DIR, 'model2_key.txt'), 'utf8').trim(); } catch (_) {}
+  if (!apiKey) { console.warn('[responses] model2_cloud is in trial but there is no key file: the cloud model is not available'); return null; }
+  return createJudge({ backend: 'cloud', model: RESPONSE_SETTINGS.stages.model2_cloud_name, apiKey });
+})();
+// askCloudJudge(text, nodeText): one call to the outside service, inside the
+// monthly limit. Returns the judge's result with `dollars` (what the call
+// cost) added, or { not_run: 'spend_limit' } when the limit does not allow
+// a call. What a call cost is added to the month's total whether or not
+// its answer was usable. A cost that cannot be worked out is counted as one
+// cent, well over the real figure, so the total can only err upward.
+async function askCloudJudge(text, nodeText) {
+  if (!responseSpend.allowed()) return { not_run: 'spend_limit' };
+  const r = await responseJudgeCloud.run(text, nodeText);
+  let dollars = 0;
+  if (r.usage) {
+    const c = judgeCost(RESPONSE_SETTINGS.stages.model2_cloud_name, r.usage);
+    dollars = (typeof c === 'number') ? c : 0.01;
+    if (!responseSpend.add(dollars)) console.warn('[responses] the spending total could not be written: the cloud model is stopped until a restart');
+  }
+  return Object.assign({}, r, { dollars });
+}
 
 async function processResponse(item, ctx) {
   if (RESPONSE_SETTINGS.rewrite !== 'stand_in' || !ctx || ctx.curationOk !== true) {
@@ -1633,18 +1679,71 @@ app.post('/api/referrals/:id/decline', requireCuration, (req, res) => {
 // (A trial is kept only if the curator then sends a comment on it: see
 // /api/response-trial-comment below.)
 //
-// POST /api/response-trial   body { text }   (text at most 2000 characters)
-//   text is what the trial page's own stage 1 left: stripped, with labels.
-//   -> { stage1: { refuse, kinds, stripped },   (the server's second pass)
+// POST /api/response-trial   body { text, node, carry_on, cloud }
+//   text      what the trial page's own client screening left: stripped,
+//             with labels. At most 2000 characters.
+//   node      the address (uuid) of the BD text the sentence answers. The
+//             safety check and model 2 read that text beside the response.
+//             Without it, or if it has no text, neither is run.
+//   carry_on  true: if the safety check stops the sentence, run the later
+//             parts all the same, to see what they would have said. In real
+//             use a stop is a stop.
+//   cloud     false: do not ask the outside service this time.
+//   -> { stage1: { refuse, kinds, stripped },   (the server backstop)
+//        safety: null | { verdict, reason, reasons, tell_curator, answer, ms, version },
 //        stage2: null | { verdict, reason, kinds, stripped, ms, version },
-//        stage3: null | { read, verdict, reason, taken, stripped, ms, version } }
-//   stage3.read is what the model was given; stage3.taken the stretches it
-//   took out, as typed.
-//   stage2 is null when its switch is off; stage3 likewise, and also when
-//   stage 1 or 2 stopped the text (a later stage never reads what an earlier
-//   one stopped).
+//        stage3: null | { read, verdict, reason, taken, stripped, ms, version },
+//        model2: { read, local, cloud },
+//        node_text: the start of the BD text that was read, or null,
+//        spend: { dollars, calls, limit } | null,   (this month, the outside service)
+//        switches: { ... } }
+//   stage2 and stage3 are server model 1's small and large removers.
+//   stage3.read is what the large remover was given; stage3.taken the
+//   stretches it took out, as typed.
+//   model2.read is the text model 2 was given. model2.local and model2.cloud
+//   are each { not_run: why } or { outcome, reason, reasons, answer,
+//   rude_words, invites_contact, contact_left, tell_curator, ms, version }
+//   (cloud also `dollars`). not_run is one of: 'off', 'no_key', 'no_text',
+//   'stopped_earlier', 'not_asked', 'removers_off', 'spend_limit'.
+//   A part is null when its switch is off or an earlier part stopped the
+//   text (a later part never reads what an earlier one stopped, except the
+//   safety check's stop with carry_on).
+//   THE OUTSIDE SERVICE is sent only text that BOTH removers have been over
+//   and passed: nothing that has not been through server model 1 leaves
+//   this machine.
+//
+// GET /api/response-trial-texts   (curation code required)
+//   -> { texts: [ { node, start } ] }: BD texts the trial page offers to
+//   answer. `start` is the first 70 characters.
+const TRIAL_TEXTS = [
+  'bbd64bf8-fcb0-41e0-9180-70642ceef1f8',     // Tao Te Ching, chapter 8 (water)
+  '85e4efc7-1f68-4bed-b334-28f3b249f4e7',     // Zhuangzi, the butterfly dream
+  '70cf8525-c5c1-4799-a7c3-7bdbebea71ef',     // Hardy, The Voice
+];
+// trialNodeText(uuid): the prose of one BD text, directive lines dropped, at
+// most 6000 characters. '' if there is none or it cannot be read.
+async function trialNodeText(uuid) {
+  if (!responseNodeInfo.isUuid(uuid)) return '';
+  const s = driver.session({ database: 'memgraph' });
+  try {
+    const r = await s.run('MATCH (n) WHERE n.url = $url RETURN n.text AS text LIMIT 1',
+                          { url: 'butterflydreaming.org/n/' + String(uuid).toLowerCase() });
+    const t = r.records.length ? r.records[0].get('text') : '';
+    if (typeof t !== 'string') return '';
+    return t.split('\n').filter((l) => !/^\s*%%bd_/.test(l)).join('\n').trim().slice(0, 6000);
+  } catch (_) { return ''; } finally { await s.close(); }
+}
 app.get('/response-trial', (req, res) => {
   res.sendFile(require('path').join(__dirname, 'response_trial.html'));
+});
+
+app.get('/api/response-trial-texts', requireCuration, async (req, res) => {
+  const texts = [];
+  for (const node of TRIAL_TEXTS) {
+    const t = await trialNodeText(node);
+    if (t) texts.push({ node, start: t.replace(/\s+/g, ' ').slice(0, 70) });
+  }
+  res.json({ texts });
 });
 
 app.post('/api/response-trial', requireCuration, async (req, res) => {
@@ -1652,23 +1751,40 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
   if (typeof typed !== 'string' || !typed.trim() || typed.length > 2000) {
     return res.status(400).json({ error: 'bad_text' });
   }
+  const carryOn = req.body.carry_on === true;
+  const askCloud = req.body.cloud !== false;
   try {
     try { await refreshResponseAllow(); } catch (_) {}
     const text = responseChecks.normalise(typed);
+    const nodeText = await trialNodeText(req.body.node);
     // The trial page strips before it sends, as the reader's page does, so
     // this is the server's second pass over text that carries labels.
     const one = responseChecks.check(text, RESPONSE_ALLOW.words, { labels: true });
+    const st = RESPONSE_SETTINGS.stages;
     const out = { stage1: { refuse: one.refuse, kinds: responseChecks.countKinds(one.finds, text), stripped: one.stripped },
-                  stage2: null, stage3: null,
-                  switches: { entity_model: RESPONSE_SETTINGS.stages.entity_model,
-                              local_model: RESPONSE_SETTINGS.stages.local_model } };
+                  safety: null, stage2: null, stage3: null,
+                  model2: { read: null, local: { not_run: 'off' }, cloud: { not_run: 'off' } },
+                  node_text: nodeText ? nodeText.slice(0, 300) : null,
+                  spend: null,
+                  switches: { entity_model: st.entity_model, local_model: st.local_model,
+                              safety_check: st.safety_check, model2_local: st.model2_local,
+                              model2_cloud: st.model2_cloud } };
     let finds = one.finds;               // every find so far
     let stopped = !!one.refuse;
+    // SERVER MODEL 1, the safety check: reads the response as it arrived,
+    // before the removers take anything more out.
+    if (!stopped && responseSafetyCheck && nodeText) {
+      const sc = await responseSafetyCheck.run(text, nodeText);
+      out.safety = { verdict: sc.verdict, reason: sc.reason, reasons: sc.reasons, tell_curator: sc.tell_curator,
+                     answer: sc.answer, ms: sc.ms, version: sc.version };
+      if (sc.verdict !== 'pass' && !(carryOn && sc.reason !== 'stage_failed')) stopped = true;
+    }
+    let passedSmall = false, passedLarge = false, read = text;
     if (!stopped && responseEntityStage) {
       const two = await responseEntityStage.run(text, RESPONSE_ALLOW.words, one.finds);
       out.stage2 = { verdict: two.verdict, reason: two.reason, kinds: responseChecks.countKinds(two.finds),
                      stripped: two.stripped, ms: two.ms, version: two.version };
-      if (two.verdict === 'pass') finds = finds.concat(two.finds); else stopped = true;
+      if (two.verdict === 'pass') { finds = finds.concat(two.finds); passedSmall = true; read = two.stripped; } else stopped = true;
     }
     if (!stopped && responseLocalStage) {
       // The model reads the labelled text, as it goes on from stage 2: see local_model.js.
@@ -1676,6 +1792,29 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
       out.stage3 = { read: three.read, verdict: three.verdict, reason: three.reason,
                      taken: three.finds.map((f) => text.slice(f.start, f.end)),
                      stripped: three.stripped, ms: three.ms, version: three.version };
+      if (three.verdict === 'pass') { passedLarge = true; read = three.stripped; } else stopped = true;
+    }
+    // MODEL 2, the judging step. Local and cloud are asked at the same time.
+    const shape = (r) => (r.not_run ? { not_run: r.not_run } : {
+      outcome: r.outcome, reason: r.reason, reasons: r.reasons, answer: r.answer, rude_words: r.rude_words,
+      invites_contact: r.invites_contact, contact_left: r.contact_left, tell_curator: r.tell_curator,
+      ms: r.ms, version: r.version, dollars: r.dollars });
+    const why = stopped ? 'stopped_earlier' : (!nodeText ? 'no_text' : null);
+    out.model2.read = why ? null : read;
+    const local = st.model2_local !== 'trial' ? { not_run: 'off' }
+      : why ? { not_run: why }
+      : responseJudgeLocal.run(read, nodeText);
+    const cloud = st.model2_cloud !== 'trial' ? { not_run: 'off' }
+      : !responseJudgeCloud ? { not_run: 'no_key' }
+      : why ? { not_run: why }
+      : !askCloud ? { not_run: 'not_asked' }
+      : !(passedSmall && passedLarge) ? { not_run: 'removers_off' }
+      : askCloudJudge(read, nodeText);
+    out.model2.local = shape(await local);
+    out.model2.cloud = shape(await cloud);
+    if (st.model2_cloud === 'trial') {
+      const t = responseSpend.total();
+      out.spend = t ? { dollars: t.dollars, calls: t.calls, limit: responseSpend.limit } : { dollars: null, calls: null, limit: responseSpend.limit };
     }
     res.json(out);
   } catch (_) {

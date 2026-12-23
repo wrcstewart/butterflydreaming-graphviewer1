@@ -6,6 +6,35 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-23 — the safety check and model 2 can be tried on the trial page
+
+- The trial page (`/response-trial`, curator only) now shows the whole chain
+  for an invented sentence: client screening, server model 1's safety check,
+  its small and large removers, then model 2's judging step on a local model
+  and on the outside service, side by side. Each box says what the model
+  answered yes to; model 2's boxes also say how the response relates to the
+  text. The rewording step is not built.
+- The safety check and model 2 read the BD text beside the response, so the
+  page has a picker for which text the sentence answers (three texts, read
+  from the database by `GET /api/response-trial-texts`).
+- Two tick boxes: ask the cloud model or not; and, if the safety check stops
+  the sentence, show what the later parts would have said anyway (trial
+  only: in real use a stop is a stop).
+- New settings, all 'off' unless the private file says 'trial':
+  `stages.safety_check` (+ `safety_name`, `safety_think`),
+  `stages.model2_local` (+ `model2_local_name`, `model2_local_think`),
+  `stages.model2_cloud` (+ `model2_cloud_name`, which must be a model the
+  server knows the price of). They decide nothing about any real response.
+- THE SERVER'S OWN SPENDING LIMIT: `response_stages/spend_limit.js` and the
+  setting `spend.cloud_monthly_dollars`. The server adds up what each call
+  to the outside service cost, from what the service says the call used,
+  keeps the month's total in a private file and stops calling at the limit.
+  0, no setting, or a total that cannot be read: no call.
+- The outside service is sent only text that BOTH removers have been over
+  and passed. Its key is read from a file of its own in the private data
+  folder and is never logged or sent to a page.
+- 118 tests pass. Canaries RED, build 2026-12-23a.
+
 ## 2026-12-22 — increment 5 begun: model 2's judging step, on a local model
 
 - Model 2 (the author's term: "the forthcoming editing model, whether cloud

@@ -1487,3 +1487,63 @@ test('stage 3: the model is told to leave an age and words for a child', () => {
   const { PROMPT: P3 } = require('../response_stages/local_model');
   assert.ok(/Never list a person's age, or a word that says a person is a child/.test(P3));
 });
+
+// ── 2026-12-23: the safety check and model 2 as trial settings; the limit ──
+test('settings: the safety check and model 2 are off unless the file says trial, and each needs its model named', () => {
+  const { loadResponseSettings, describeResponseSettings, ALL_OFF } = require('../response_settings');
+  ['safety_check', 'model2_local', 'model2_cloud'].forEach((k) => assert.strictEqual(ALL_OFF.stages[k], 'off'));
+  assert.strictEqual(ALL_OFF.spend.cloud_monthly_dollars, 0);
+  withFile('module.exports = { stages: { safety_check: "trial", safety_name: "qwen4:35b-a3b", model2_local: "trial", model2_local_name: "qwen4:35b-a3b", model2_local_think: false, model2_cloud: "trial", model2_cloud_name: "claude-haiku-5-5" }, spend: { cloud_monthly_dollars: 95 } };', (f) => {
+    const l = loadResponseSettings(f);
+    assert.strictEqual(l.source, 'file');
+    const d = describeResponseSettings(l);
+    assert.ok(d.includes('safety_check=trial(qwen4:35b-a3b+think)'));
+    assert.ok(d.includes('model2_local=trial(qwen4:35b-a3b)'));
+    assert.ok(d.includes('model2_cloud=trial(claude-haiku-5-5)'));
+    assert.ok(d.includes('cloud_monthly_dollars=95'));
+  });
+  [ 'stages: { safety_check: "on", safety_name: "m" }',          // no such mode
+    'stages: { safety_check: "trial" }',                         // no model named
+    'stages: { model2_local: "trial" }',
+    'stages: { model2_cloud: "trial" }',
+    'stages: { model2_cloud: "trial", model2_cloud_name: "some-other-model" }',   // a model with no known price
+    'stages: { safety_think: "yes" }',
+    'spend: { cloud_monthly_dollars: -1 }',
+    'spend: { cloud_monthly_dollars: "95" }',
+    'spend: { cloud_monthly_dollars: 5000 }',
+  ].forEach((body) => withFile('module.exports = { ' + body + ' };', (f) => {
+    assert.strictEqual(loadResponseSettings(f).source, 'failed', body);
+  }));
+});
+
+test('spending limit: counts the month, stops at the limit, starts again next month, fails closed', () => {
+  const { createSpend, RESERVE } = require('../response_stages/spend_limit');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bd-spend-'));
+  const file = path.join(dir, 'spend.json');
+  let when = new Date('2026-12-23T10:00:00Z');
+  const sp = createSpend({ file, limit: 1, now: () => when });
+  assert.strictEqual(sp.allowed(), true);                       // no file yet: nothing spent
+  assert.deepStrictEqual(sp.total(), { month: '2026-12', dollars: 0, calls: 0 });
+  assert.strictEqual(sp.add(0.5), true);
+  assert.strictEqual(sp.add(0.25), true);
+  assert.deepStrictEqual(sp.total(), { month: '2026-12', dollars: 0.75, calls: 2 });
+  assert.strictEqual(fs.statSync(file).mode & 0o777, 0o600);
+  // A second server reading the same file sees the same total.
+  assert.strictEqual(createSpend({ file, limit: 1, now: () => when }).total().dollars, 0.75);
+  sp.add(0.25 - RESERVE / 2);                                   // less than the reserve is left
+  assert.strictEqual(sp.allowed(), false);
+  when = new Date('2027-01-01T00:00:01Z');                      // a new month
+  assert.strictEqual(sp.allowed(), true);
+  assert.strictEqual(sp.total().dollars, 0);
+  // No limit, or a limit of 0: never.
+  assert.strictEqual(createSpend({ file, limit: 0 }).allowed(), false);
+  assert.strictEqual(createSpend({ file }).allowed(), false);
+  // A file that cannot be understood: never, and nothing is added to it.
+  fs.writeFileSync(file, 'not json');
+  const broken = createSpend({ file, limit: 1 });
+  assert.strictEqual(broken.allowed(), false);
+  assert.strictEqual(broken.total(), null);
+  assert.strictEqual(broken.add(0.1), false);
+  assert.strictEqual(fs.readFileSync(file, 'utf8'), 'not json');
+  fs.rmSync(dir, { recursive: true, force: true });
+});

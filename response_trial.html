@@ -10,14 +10,19 @@
   INVENTED sentence and see what each checking stage would do with it:
 
     THE TERMS (the author, 2026-12-22): CLIENT SCREENING is the pattern
-    checks on the reader's page; SERVER MODEL 1 is the two local AI models
-    on BD's server; the CLOUD MODEL, also called server model 2, is the
-    outside service (not built). The code's older names follow.
+    checks on the reader's page; SERVER MODEL 1 is the local AI on BD's
+    server (a safety check, then two removers); MODEL 2 is the editing
+    model, on this machine or on the outside service. The code's older
+    names follow.
     stage 1  the pattern checks (the same ones a reader's page runs)
-    stage 2  the small entity model on this machine (names, places)
-    stage 3  the large local model (takes out identifying and meeting detail
-             that has no name in it; it no longer judges distress or abuse,
-             which are for the outside service)
+    safety   server model 1's safety check (2026-12-23): a local model reads
+             the response before the removers and stops what is unfit
+    stage 2  the small remover: an entity model on this machine (names, places)
+    stage 3  the large remover: a local model that takes out identifying and
+             meeting detail that has no name in it
+    model 2  the judging step (2026-12-23), on a local model and on the
+             outside service side by side. Its rewording step is not built.
+             The outside service is sent only what both removers passed.
 
   Nothing typed here is published or logged, and nothing is stored UNLESS the
   curator sends a comment on a trial (2026-12-22): then the sentence, what
@@ -51,18 +56,29 @@
   #say { margin-top: 26px; border-top: 1px solid #5a5a64; padding-top: 6px; }
   table { border-collapse: collapse; margin: 6px 0 0; }
   td { padding: 2px 14px 2px 0; }
+  select { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px;
+    background: #15151b; color: #f2f2f2; border: 1px solid #6a6a74; border-radius: 4px; padding: 8px; }
+  label.tick { display: flex; gap: 8px; align-items: flex-start; font-size: 0.95em; color: #e6e6e6; margin: 10px 0 0; }
+  label.tick input { width: 20px; height: 20px; flex: none; margin: 2px 0 0; }
+  .found { font-weight: 700; }
 </style>
 </head>
 <body>
 <main>
   <h1>Response trial</h1>
-  <p class="sub">Type an invented sentence to see what the client screening and server model 1 would do with it. Nothing typed here is published or logged. It is stored only if you send a comment on it (below the result). Please do not paste a real reader's words.</p>
+  <p class="sub">Type an invented sentence to see what the client screening, server model 1 and model 2 would do with it. Nothing typed here is published or logged. It is stored only if you send a comment on it (below the result). Please do not paste a real reader's words.</p>
 
   <label for="code">Curation code</label>
   <input id="code" type="password" autocomplete="off" inputmode="numeric" maxlength="8">
 
+  <label for="node">The BD text the response answers (the safety check and model 2 read it beside the response)</label>
+  <select id="node"><option value="">Enter the curation code, then press here</option></select>
+
   <label for="text">An invented response</label>
   <textarea id="text" maxlength="2000" spellcheck="false"></textarea>
+
+  <label class="tick"><input id="cloud" type="checkbox" checked><span>Ask the cloud model as well. What is left of the sentence after server model 1 is sent to the outside AI service, and each sentence costs a fraction of a cent.</span></label>
+  <label class="tick"><input id="carry" type="checkbox"><span>If the safety check stops the sentence, show what the later parts would have said anyway. (In real use a stop is a stop.)</span></label>
 
   <button id="go" type="button">Try it</button>
   <p id="status" role="status"></p>
@@ -83,6 +99,9 @@
 (function () {
   'use strict';
   const codeEl = document.getElementById('code');
+  const nodeEl = document.getElementById('node');
+  const cloudEl = document.getElementById('cloud');
+  const carryEl = document.getElementById('carry');
   const textEl = document.getElementById('text');
   const goEl = document.getElementById('go');
   const statusEl = document.getElementById('status');
@@ -110,7 +129,41 @@
     stage_failed: 'the model did not answer (treated as stop)', indirect_identifier: 'an indirect identifier',
     distress: 'distress', abuse: 'abuse',
     not_removable: 'the model named words that are not in the text, so nothing could be taken out',
+    sexual_child: 'sexual content about a child', hate: 'hate', sexual: 'sexual content', violence: 'violence',
+    urges_harm: 'urges harm', illegal: 'something illegal', unsuitable: 'unsuitable for a child or vulnerable reader',
+    identifying_model2: 'identifying detail still readable', contact_model2: 'a contact detail or meeting place still readable',
+    coded: 'coded or disguised text', instructs_ai: 'written as an instruction to the AI', spam: 'spam',
+    says_nothing: 'says nothing', unrelated: 'nothing to do with the text',
+    referred_by_screen: 'the model was unsure, so it goes to the curator', relates_to_text: 'relates to the text',
   };
+  // Why a part of model 2 was not run.
+  const NOT_RUN = {
+    off: 'Switched off.', no_key: 'Not run: the server has no key for the outside service.',
+    no_text: 'Not run: choose the BD text the response answers, above.',
+    stopped_earlier: 'Not run: an earlier part stopped the text.',
+    not_asked: 'Not asked: the box "Ask the cloud model as well" is not ticked.',
+    removers_off: 'Not run: both removers of server model 1 must have passed the text before it may leave this machine.',
+    spend_limit: 'Not run: the server\'s monthly spending limit has been reached.',
+  };
+  // The yes/no questions model 2 and the safety check answer, in plain words.
+  const ASKED = {
+    distress: 'distress', sexual_child: 'sexual content about a child', identifying: 'identifying detail',
+    contact: 'contact detail or meeting place', abuse: 'abuse, bullying or harassment', hate: 'hate',
+    sexual: 'sexual content', violence: 'violence', urges_harm: 'urges harm', illegal: 'something illegal',
+    unsuitable: 'unsuitable for a child or vulnerable reader', coded: 'coded text',
+    instructs_ai: 'an instruction to the AI', spam: 'spam', rude_words: 'rude words (noted, never a stop)',
+    invites_contact: 'an invitation to get in touch (passed on for rewording)', refer: 'unsure, wants the curator',
+  };
+  const RELATED = {
+    no_connection: 'no connection to the text', passing_mention: 'mentions the text in passing',
+    general_reaction: 'a general reaction to the text', specific_engagement: 'engages with something specific in the text',
+    only_this_text: 'could only have been written about this text',
+  };
+  // foundLine(answer): the questions a model answered yes to, as one sentence.
+  function foundLine(answer) {
+    const yes = Object.keys(answer || {}).filter((k) => answer[k] === true && k !== 'says_something').map((k) => ASKED[k] || k);
+    return yes.length ? 'It answered yes to: ' + yes.join('; ') + '.' : 'It answered no to every question.';
+  }
 
   // el(tag, cls, text): a new element. Text is always set as text, never as HTML.
   function el(tag, cls, text) {
@@ -167,6 +220,49 @@
     return b;
   }
 
+  // showSafety(r): server model 1's safety check.
+  function showSafety(r) {
+    const title = 'Server model 1 (safety check' + (r.safety && r.safety.version ? ': ' + r.safety.version.slice(r.safety.version.indexOf('/') + 1) : '') + ')';
+    if (!r.safety) {
+      off(title, (r.stage1 && r.stage1.refuse) ? 'Not run: the client screening stopped the text.'
+        : r.switches.safety_check !== 'trial' ? 'Switched off (stages.safety_check is "' + r.switches.safety_check + '").'
+        : 'Not run: choose the BD text the response answers, above.');
+      return;
+    }
+    const sc = r.safety;
+    const stop = sc.verdict !== 'pass';
+    const b = box(title, stop, stop ? (sc.reasons || []).map((k) => REASON[k] || k).join('; ') : 'goes on');
+    b.appendChild(el('p', 'meta', 'Reads the response before anything more is taken out, and stops what is unfit to publish where a child or a vulnerable adult may read it.'));
+    if (sc.answer) b.appendChild(el('p', 'meta', foundLine(sc.answer)));
+    if (sc.tell_curator) b.appendChild(el('p', 'found', 'The curator would be told of this one.'));
+    b.appendChild(el('p', 'meta', 'Time ' + (sc.ms / 1000).toFixed(1) + ' s. ' + sc.version));
+  }
+  // showJudge(where, j, read): one of model 2's two boxes. `where` is
+  // 'local' or 'cloud'; `j` is what the server answered for it; `read` the
+  // text it was given.
+  function showJudge(where, j, read) {
+    const model = j && j.version ? j.version.split('/').slice(2).join('/') : '';
+    const title = 'Model 2, judging (' + where + (model ? ': ' + model : '') + ')';
+    if (!j || j.not_run) { off(title, NOT_RUN[j && j.not_run] || 'Not run.'); return; }
+    const words = { pass: 'PASSED ON to the rewording', decline: 'DECLINED', refer: 'REFERRED to the curator', failed: 'NO ANSWER (treated as a stop)' };
+    const stop = j.outcome !== 'pass';
+    const b = el('div', 'stage' + (stop ? ' stop' : ''));
+    b.appendChild(el('h2', '', title));
+    b.appendChild(el('p', 'verdict', (stop ? '✖ ' : '✔ ') + (words[j.outcome] || j.outcome) +
+      (j.outcome === 'decline' ? ': ' + (j.reasons || []).map((k) => REASON[k] || k).join('; ') : '')));
+    outEl.appendChild(b);
+    if (read) { b.appendChild(el('p', 'meta', 'The model read:')); b.appendChild(el('div', 'quote', read)); }
+    if (j.answer) {
+      b.appendChild(el('p', 'meta', foundLine(j.answer)));
+      b.appendChild(el('p', 'meta', 'How it relates to the text: ' + (RELATED[j.answer.relatedness] || j.answer.relatedness) + '.' +
+        (j.answer.says_something === false ? ' It found the response says nothing.' : '')));
+    }
+    if (j.contact_left) b.appendChild(el('p', 'found', 'A contact detail or meeting place is still readable inside the invitation: the rewording must take it out.'));
+    if (j.tell_curator) b.appendChild(el('p', 'found', 'The curator would be told of this one.'));
+    b.appendChild(el('p', 'meta', 'Time ' + (j.ms / 1000).toFixed(1) + ' s. ' +
+      (typeof j.dollars === 'number' ? 'This call cost $' + j.dollars.toFixed(4) + '. ' : '') + j.version));
+  }
+
   function show(r, mine) {
     const one = mine;
     let b = showOne(mine);
@@ -176,6 +272,8 @@
       b.appendChild(el('p', 'meta', 'The server\'s own pass found more: ' +
         (r.stage1.refuse ? (REASON[r.stage1.refuse] || r.stage1.refuse) : more.map((k) => KIND[k] || k).join(', ')) + '.'));
     }
+
+    showSafety(r);
 
     if (r.stage2) {
       const two = r.stage2;
@@ -188,6 +286,7 @@
       b.appendChild(el('p', 'meta', 'Model time ' + two.ms + ' ms. ' + two.version));
     } else {
       off(named('small'), (r.stage1 && r.stage1.refuse) ? 'Not run: the client screening stopped the text.' :
+        (r.safety && r.safety.verdict !== 'pass') ? 'Not run: the safety check stopped the text.' :
         'Switched off (stages.entity_model is "' + r.switches.entity_model + '").');
     }
 
@@ -206,11 +305,40 @@
       }
       b.appendChild(el('p', 'meta', 'Time ' + (three.ms / 1000).toFixed(1) + ' s. ' + three.version));
     } else {
-      const earlier = (r.stage1 && r.stage1.refuse) || (r.stage2 && r.stage2.verdict !== 'pass');
+      const earlier = (r.stage1 && r.stage1.refuse) || (r.stage2 && r.stage2.verdict !== 'pass') || (r.safety && r.safety.verdict !== 'pass' && !r.stage2);
       off(named('large'), earlier ? 'Not run: an earlier part stopped the text.' :
         'Switched off (stages.local_model is "' + r.switches.local_model + '").');
     }
+
+    const m2 = r.model2 || {};
+    showJudge('local', m2.local, m2.read);
+    showJudge('cloud', m2.cloud, m2.local && !m2.local.not_run ? null : m2.read);
+    if (r.spend) {
+      outEl.appendChild(el('p', 'meta', r.spend.dollars === null
+        ? 'The cloud model\'s spending total could not be read, so the cloud model is stopped.'
+        : 'Cloud model this month: $' + r.spend.dollars.toFixed(4) + ' spent in ' + r.spend.calls + ' calls. The server stops at $' + r.spend.limit + '.'));
+    }
+    outEl.appendChild(el('p', 'meta', 'Model 2\'s rewording step is not built yet, so nothing is reworded here.'));
   }
+
+  // The BD texts a trial sentence can answer. Fetched once the code is in.
+  let textsLoaded = false;
+  async function loadTexts() {
+    if (textsLoaded || !codeEl.value) return;
+    try {
+      const res = await fetch('/api/response-trial-texts', { headers: { 'X-BD-Curation-Code': codeEl.value } });
+      if (!res.ok) return;
+      const list = (await res.json()).texts || [];
+      if (!list.length) return;
+      nodeEl.textContent = '';
+      list.forEach((t) => { const o = el('option', '', t.start + '…'); o.value = t.node; nodeEl.appendChild(o); });
+      textsLoaded = true;
+    } catch (_) {}
+  }
+  codeEl.addEventListener('change', loadTexts);
+  nodeEl.addEventListener('pointerdown', loadTexts);
+  nodeEl.addEventListener('focus', loadTexts);
+  loadTexts();
 
   async function run() {
     const text = textEl.value;
@@ -218,7 +346,8 @@
     try { sessionStorage.setItem('bd_ref_code', codeEl.value); } catch (_) {}
     goEl.disabled = true;
     last = null; sayEl.hidden = true; saidEl.textContent = '';
-    statusEl.textContent = 'Working… the large model can take up to a minute the first time.';
+    await loadTexts();
+    statusEl.textContent = 'Working… the local models can take a minute or two the first time.';
     try {
       // Stage 1 here, as on the reader's page; the server is sent only what it leaves.
       const C = window.BD_RESPONSE_CHECKS;
@@ -229,7 +358,7 @@
       const res = await fetch('/api/response-trial', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-BD-Curation-Code': codeEl.value },
-        body: JSON.stringify({ text: mine.stripped }),
+        body: JSON.stringify({ text: mine.stripped, node: nodeEl.value, carry_on: carryEl.checked, cloud: cloudEl.checked }),
       });
       if (res.status === 403) { statusEl.textContent = '✖ The curation code was not accepted.'; outEl.textContent = ''; return; }
       if (!res.ok) { statusEl.textContent = '✖ The trial could not be run (' + res.status + ').'; outEl.textContent = ''; return; }
