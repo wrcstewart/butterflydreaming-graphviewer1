@@ -1841,6 +1841,21 @@ app.get('/api/response-trial-text', requireCuration, async (req, res) => {
 // Forgotten after two hours, on a restart, and beyond the newest 80.
 const trialPublishable = new Map();
 const TRIAL_PUBLISH_MS = 2 * 3600 * 1000;
+// THE CURATOR'S RATINGS OF THE REWORDINGS (2026-12-23), for statistics later.
+// cleanRatings(list): what the trial page sent, made safe to keep:
+//   [ { model, where, gold, rating } ]   rating = a whole number 0 to 10, or
+//   null for "not rated". At most 10 entries. Anything malformed -> null.
+function cleanRatings(list) {
+  if (list === undefined || list === null) return [];
+  if (!Array.isArray(list) || list.length > 10) return null;
+  const out = [];
+  for (const r of list) {
+    if (!r || typeof r.model !== 'string' || !r.model || r.model.length > 80) return null;
+    if (r.rating !== null && !(Number.isInteger(r.rating) && r.rating >= 0 && r.rating <= 10)) return null;
+    out.push({ model: r.model, where: r.where === 'local' ? 'local' : 'cloud', gold: r.gold === true, rating: r.rating });
+  }
+  return out;
+}
 function rememberPublishable(entry) {
   const now = Date.now();
   for (const [k, v] of trialPublishable) if (now - v.at > TRIAL_PUBLISH_MS) trialPublishable.delete(k);
@@ -1963,8 +1978,10 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
       }
       // A usable rewording may be published by the curator: see trialPublishable.
       if (r.outcome === 'reworded' && answered && RESPONSE_SETTINGS.responses.publishing) {
+        // `result`: the whole of this trial's answer (every part's result),
+        // kept with the record if this version is published.
         head.publish_id = rememberPublishable({ group, node: answered, text: r.text, name: r.name,
-                                                model: w.model, where: w.where, gold: w.gold === true, read });
+                                                model: w.model, where: w.where, gold: w.gold === true, read, result: out });
       }
       return Object.assign(head, { outcome: r.outcome, reason: r.reason, text: r.text, model_text: r.model_text, name: r.name,
                                    invitation: r.invitation, copied: r.copied, found: r.found, ms: r.ms, version: r.version,
@@ -1986,7 +2003,9 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
 // to show the kind of response BD hopes for. He is the final screen for
 // these (his decision); no reader's response can come this way, because the
 // route needs the curation code and an id only a trial hands out.
-//   body  { id }   the `publish_id` the trial gave with that rewording.
+//   body  { id, ratings }
+//     id       the `publish_id` the trial gave with that rewording.
+//     ratings  optional: the curator's ratings of the rewordings (cleanRatings).
 //   -> { published: <uuid>, placed, recorded }
 //      `recorded` false: the node is published but the private record of it
 //      could not be written.
@@ -1996,7 +2015,9 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
 // page is told (`corpus_updated`) and shows it without a reload.
 // THE PRIVATE RECORD: one line in demonstrations.jsonl in the private data
 // folder: which node it is, which text it answers, which model's version was
-// chosen and which were offered, what model 2 read and what was published.
+// chosen and which were offered, his ratings, what model 2 read, what was
+// published, and `result`: what every part of the trial answered (the same
+// shape /api/response-trial returns), for analysis later.
 // It is how these nodes can be told from readers' responses (nothing public
 // marks them: his decision) and how the rewording models are compared.
 const DEMONSTRATIONS_FILE = path.join(RESPONSE_DATA_DIR, 'demonstrations.jsonl');
@@ -2005,6 +2026,7 @@ app.post('/api/response-trial-publish', requireCuration, async (req, res) => {
   const e = trialPublishable.get(id);
   if (!e || Date.now() - e.at > TRIAL_PUBLISH_MS) return res.status(410).json({ error: 'gone' });
   if (!RESPONSE_SETTINGS.responses.publishing) return res.status(409).json({ error: 'publishing_off' });
+  const ratings = cleanRatings(req.body.ratings) || [];
   // Taken out before publishing, so a second press cannot publish it twice.
   const versions = [];
   for (const [k, v] of trialPublishable) if (v.group === e.group) { versions.push([k, v]); trialPublishable.delete(k); }
@@ -2018,7 +2040,7 @@ app.post('/api/response-trial-publish', requireCuration, async (req, res) => {
       fs.appendFileSync(DEMONSTRATIONS_FILE, JSON.stringify({
         at: new Date().toISOString(), published: responsePublish.toUrl(out.published), answers: responsePublish.toUrl(e.node),
         model: e.model, where: e.where, gold: e.gold, offered: versions.map(([, v]) => v.model),
-        read: e.read, text: e.text,
+        ratings, read: e.read, text: e.text, result: e.result,
       }) + '\n', { mode: 0o600 });
       recorded = true;
     } catch (_) { console.warn('[responses] a demonstration was published but its private record could not be written'); }
@@ -2036,9 +2058,11 @@ app.post('/api/response-trial-publish', requireCuration, async (req, res) => {
 // it and the comment go, as one line, into trial_comments.jsonl in the private
 // data folder (outside the served folder, readable by this user only).
 // Nothing is logged. A trial with no comment sent is still kept nowhere.
-//   body  { text, comment, result }
+//   body  { text, comment, ratings, result }
 //     text     the invented sentence as typed, at most 5000 characters.
-//     comment  the curator's words, at most 2000 characters.
+//     comment  the curator's words, at most 2000 characters. May be empty
+//              if at least one rewording is rated.
+//     ratings  optional: his ratings of the rewordings (cleanRatings).
 //     result   what /api/response-trial answered for that sentence (the page
 //              sends back what it was shown), at most 80000 characters as JSON.
 //   -> { saved: true }, or 400 { error: 'bad_comment' }, or 500 { error: 'not_saved' }
@@ -2047,15 +2071,17 @@ app.post('/api/response-trial-comment', requireCuration, (req, res) => {
   const b = req.body || {};
   let result = null;
   try { result = JSON.stringify(b.result === undefined ? null : b.result); } catch (_) {}
+  const ratings = cleanRatings(b.ratings);
+  const rated = !!ratings && ratings.some((r) => r.rating !== null);
   if (typeof b.text !== 'string' || !b.text.trim() || b.text.length > 5000 ||
-      typeof b.comment !== 'string' || !b.comment.trim() || b.comment.length > 2000 ||
-      result === null || result.length > 80000) {
+      typeof b.comment !== 'string' || b.comment.length > 2000 || (!b.comment.trim() && !rated) ||
+      ratings === null || result === null || result.length > 80000) {
     return res.status(400).json({ error: 'bad_comment' });
   }
   try {
     fs.mkdirSync(RESPONSE_DATA_DIR, { recursive: true, mode: 0o700 });
     fs.appendFileSync(TRIAL_COMMENTS_FILE, JSON.stringify({
-      at: new Date().toISOString(), text: b.text, comment: b.comment.trim(), result: JSON.parse(result),
+      at: new Date().toISOString(), text: b.text, comment: b.comment.trim(), ratings, result: JSON.parse(result),
     }) + '\n', { mode: 0o600 });
     res.json({ saved: true });
   } catch (_) {

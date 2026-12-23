@@ -6,6 +6,14 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-23 — trial page: a rating for each rewording
+
+- Under each rewording, a drop-down: Not rated, or 0 to 10. The ratings go
+  into the private comment record (a comment may now be empty if a rewording
+  is rated) and into the private record of a published demonstration, which
+  now also keeps what every part of the trial answered, for analysis later.
+  Canaries BLUE, build 2026-12-23l.
+
 ## 2026-12-23 — demonstration responses: BD's box to the trial page, and a publish button
 
 - The author writes demonstration responses himself, to show the kind of

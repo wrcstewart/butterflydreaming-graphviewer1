@@ -57,6 +57,7 @@
   #say { margin-top: 26px; border-top: 1px solid #5a5a64; padding-top: 6px; }
   table { border-collapse: collapse; margin: 6px 0 0; }
   td { padding: 2px 14px 2px 0; }
+  select.rating { width: auto; min-width: 9em; display: block; margin-top: 3px; }
   select { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px;
     background: #15151b; color: #f2f2f2; border: 1px solid #6a6a74; border-radius: 4px; padding: 8px; }
   label.tick { display: flex; gap: 8px; align-items: flex-start; font-size: 0.95em; color: #e6e6e6; margin: 10px 0 0; }
@@ -96,10 +97,10 @@
   <div id="out"></div>
 
   <div id="say" hidden>
-    <label for="comment">Your comment on how the screening and the model did with this sentence</label>
+    <label for="comment">Your comment on how the screening and the models did with this response (it may be left empty if you have rated a rewording above)</label>
     <textarea id="comment" maxlength="2000"></textarea>
-    <p class="meta">Sending saves this sentence as you typed it, what each part did with it, and your comment, in a private file on the Mac. (A comment is the one case where the typed sentence goes to the server.) Then tell Claude there are comments to read.</p>
-    <button id="send" type="button">Send comment</button>
+    <p class="meta">Sending saves this response as you typed it, what every part did with it, your ratings of the rewordings and your comment, in a private file on the Mac. (This is the one case where the typed words go to the server.) Then tell Claude there are comments to read.</p>
+    <button id="send" type="button">Send comment and ratings</button>
     <p id="said" role="status"></p>
   </div>
 </main>
@@ -292,6 +293,22 @@
     parent_gone: 'the text it answers is no longer there.', parent_not_allowed: 'this node takes no response.',
     publishing_off: 'publishing is switched off on the server.',
   };
+  // ratingPicker(b, w): the curator's mark for one rewording, "Not rated" or
+  // 0 to 10. Kept in `ratings` until the comment is sent or a version is
+  // published; both carry every rating on the page (ratingsNow).
+  let ratings = [];           // [{ model, where, gold, rating }] for the trial on screen
+  function ratingPicker(b, w) {
+    const entry = { model: w.model, where: w.where, gold: w.gold === true, rating: null };
+    ratings.push(entry);
+    const lab = el('label', '', 'Your rating of this rewording (0 poor, 10 excellent)');
+    const sel = el('select', 'rating');
+    const none = el('option', '', 'Not rated'); none.value = ''; sel.appendChild(none);
+    for (let i = 0; i <= 10; i++) { const o = el('option', '', String(i)); o.value = String(i); sel.appendChild(o); }
+    sel.addEventListener('change', () => { entry.rating = sel.value === '' ? null : Number(sel.value); saidEl.textContent = ''; });
+    lab.appendChild(sel);
+    b.appendChild(lab);
+  }
+  function ratingsNow() { return ratings.map((r) => Object.assign({}, r)); }
   function publishButton(b, w) {
     const btn = el('button', 'publish', 'Publish this one');
     btn.type = 'button';
@@ -306,7 +323,7 @@
       try {
         res = await fetch('/api/response-trial-publish', {
           method: 'POST', headers: { 'Content-Type': 'application/json', 'X-BD-Curation-Code': codeEl.value },
-          body: JSON.stringify({ id: w.publish_id }),
+          body: JSON.stringify({ id: w.publish_id, ratings: ratingsNow() }),
         });
         j = await res.json();
       } catch (_) {}
@@ -336,6 +353,7 @@
       b.appendChild(el('p', 'meta', 'What would be published, as a node named “' + w.name + '”:'));
       b.appendChild(el('div', 'quote', w.text));
       if (w.invitation !== 'none') b.appendChild(el('p', 'found', 'An invitation (' + w.invitation + ') was taken out. The last sentence is BD\'s own fixed sentence, added by the server, not by the model.'));
+      ratingPicker(b, w);
       if (w.publish_id) publishButton(b, w);
     } else if (w.model_text) {
       b.appendChild(el('p', 'meta', 'What the model wrote (not used):'));
@@ -370,7 +388,7 @@
   }
 
   function show(r, mine) {
-    const one = mine;
+    ratings = [];
     let b = showOne(mine);
     // The server runs the same checks again on what arrives. It should find nothing new.
     const more = Object.keys((r.stage1 && r.stage1.kinds) || {}).filter((k) => k.charAt(0) !== '[');
@@ -609,14 +627,15 @@
   // whatever has since been typed in the box above).
   async function send() {
     if (!last) return;
-    if (!commentEl.value.trim()) { saidEl.textContent = 'Write a comment first.'; return; }
+    const marks = ratingsNow();
+    if (!commentEl.value.trim() && !marks.some((r) => r.rating !== null)) { saidEl.textContent = 'Write a comment or rate a rewording first.'; return; }
     sendEl.disabled = true;
     saidEl.textContent = 'Saving…';
     try {
       const res = await fetch('/api/response-trial-comment', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-BD-Curation-Code': codeEl.value },
-        body: JSON.stringify({ text: last.text, comment: commentEl.value, result: last.result }),
+        body: JSON.stringify({ text: last.text, comment: commentEl.value, ratings: marks, result: last.result }),
       });
       let saved = false;
       try { saved = res.ok && (await res.json()).saved === true; } catch (_) {}
