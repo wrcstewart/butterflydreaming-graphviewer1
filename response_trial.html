@@ -78,6 +78,7 @@
   <textarea id="text" maxlength="2000" spellcheck="false"></textarea>
 
   <label class="tick"><input id="cloud" type="checkbox" checked><span>Ask the cloud models as well. What is left of the sentence after server model 1 is sent to the outside AI service. Judging costs a fraction of a cent; rewording on two cloud models costs about a cent or two.</span></label>
+  <label class="tick"><input id="gold" type="checkbox" checked><span>Ask the gold standard as well: the cloud's most capable model rewords the sentence too, for comparison. It costs a few cents a sentence. (Only when the box above is ticked.)</span></label>
   <label class="tick"><input id="carry" type="checkbox"><span>If the safety check stops the sentence, show what the later parts would have said anyway. (In real use a stop is a stop.)</span></label>
 
   <button id="go" type="button">Try it</button>
@@ -102,6 +103,7 @@
   const nodeEl = document.getElementById('node');
   const cloudEl = document.getElementById('cloud');
   const carryEl = document.getElementById('carry');
+  const goldEl = document.getElementById('gold');
   const textEl = document.getElementById('text');
   const goEl = document.getElementById('go');
   const statusEl = document.getElementById('status');
@@ -269,9 +271,10 @@
   const REWORD_NOT_RUN = Object.assign({}, NOT_RUN, {
     not_passed: 'Not run: model 2\'s judging did not pass the response on.',
     no_judge: 'Not run: no judging step ran, so nothing was passed on.',
+    gold_not_asked: 'Not asked: the box "Ask the gold standard as well" is not ticked.',
   });
   function showReword(w) {
-    const title = 'Model 2, rewording (' + w.where + ': ' + w.model + ')';
+    const title = 'Model 2, rewording (' + (w.gold ? 'gold standard' : w.where) + ': ' + w.model + ')';
     if (w.not_run) { off(title, REWORD_NOT_RUN[w.not_run] || 'Not run.'); return; }
     const stop = w.outcome !== 'reworded';
     const b = el('div', 'stage' + (stop ? ' stop' : ''));
@@ -426,7 +429,7 @@
       const res = await fetch('/api/response-trial', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-BD-Curation-Code': codeEl.value },
-        body: JSON.stringify({ text: mine.stripped, held: mine.held, node: nodeEl.value, carry_on: carryEl.checked, cloud: cloudEl.checked }),
+        body: JSON.stringify({ text: mine.stripped, held: mine.held, node: nodeEl.value, carry_on: carryEl.checked, cloud: cloudEl.checked, gold: goldEl.checked }),
       });
       if (res.status === 403) { statusEl.textContent = '✖ The curation code was not accepted.'; outEl.textContent = ''; return; }
       if (!res.ok) { statusEl.textContent = '✖ The trial could not be run (' + res.status + ').'; outEl.textContent = ''; return; }

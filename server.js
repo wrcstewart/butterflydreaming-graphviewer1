@@ -305,8 +305,10 @@ const responseRewriters = (() => {
   }
   let apiKey = '';
   try { apiKey = fs.readFileSync(path.join(RESPONSE_DATA_DIR, 'model2_key.txt'), 'utf8').trim(); } catch (_) {}
-  [st.reword_cloud_a, st.reword_cloud_b].filter((m, i, a) => m && a.indexOf(m) === i).forEach((model) => {
-    list.push({ where: 'cloud', model, step: apiKey ? createRewriter({ backend: 'cloud', model, apiKey }) : null });
+  [st.reword_cloud_a, st.reword_cloud_b, st.reword_cloud_gold].filter((m, i, a) => m && a.indexOf(m) === i).forEach((model) => {
+    // `gold`: the gold standard, asked only when the trial page's box is ticked.
+    list.push({ where: 'cloud', model, gold: model === st.reword_cloud_gold,
+                step: apiKey ? createRewriter({ backend: 'cloud', model, apiKey }) : null });
   });
   return list;
 })();
@@ -1724,6 +1726,7 @@ app.post('/api/referrals/:id/decline', requireCuration, (req, res) => {
 //             parts all the same, to see what they would have said. In real
 //             use a stop is a stop.
 //   cloud     false: do not ask the outside service this time.
+//   gold      false: do not ask the gold-standard rewording model this time.
 //   held      the capitalised words the page took out that a local model
 //             may look at again: [{ at, word }], from held() in
 //             response_checks.js. Checked here (checkedHeld); anything out
@@ -1801,6 +1804,7 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
   }
   const carryOn = req.body.carry_on === true;
   const askCloud = req.body.cloud !== false;
+  const askGold = req.body.gold !== false;
   try {
     try { await refreshResponseAllow(); } catch (_) {}
     const text = responseChecks.normalise(typed);
@@ -1886,7 +1890,7 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
     const judged = [out.model2.cloud, out.model2.local].filter((j) => !j.not_run);
     const passedOn = judged.find((j) => j.outcome === 'pass');
     out.reword = await Promise.all(responseRewriters.map(async (w) => {
-      const head = { where: w.where, model: w.model };
+      const head = { where: w.where, model: w.model, gold: w.gold === true };
       const no = (reason) => Object.assign({ not_run: reason }, head);
       if (why) return no(why);
       if (!passedOn) return no(judged.length ? 'not_passed' : 'no_judge');
@@ -1895,8 +1899,9 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
       if (w.where === 'cloud') {
         if (!w.step) return no('no_key');
         if (!askCloud) return no('not_asked');
+        if (w.gold && !askGold) return no('gold_not_asked');
         if (!(passedSmall && passedLarge)) return no('removers_off');
-        r = await withinLimit(w.model, go, 0.10);
+        r = await withinLimit(w.model, go, w.gold ? 0.50 : 0.10);
         if (r.not_run) return no(r.not_run);
       } else {
         r = await go();

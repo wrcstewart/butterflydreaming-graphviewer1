@@ -349,6 +349,10 @@ const PRICES = {
   'claude-haiku-5-5': [0.10, 0.50],
   'claude-sonnet-5-5': [2, 10],        // added 2026-12-23, for the rewording step
   'claude-opus-5-5': [4, 20],
+  // From the service's pricing page, read 2026-12-23.
+  'claude-sonnet-5-6': [2, 10],
+  'claude-opus-5-6': [4, 20],
+  'claude-fable-5-2': [8, 40],
 };
 
 function cost(model, usage) {

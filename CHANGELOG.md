@@ -6,6 +6,14 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-23 — rewording: newer models, and a gold standard
+
+- The rewording is tried on claude-sonnet-5-6 and claude-opus-5-6 (same
+  prices as 5.5) and, as a gold standard to compare them against, on
+  claude-fable-5-2 (setting `stages.reword_cloud_gold`). The trial page has
+  a tick box for the gold standard, on by default. Prices added from the
+  service's pricing page. Canaries GREEN, build 2026-12-23h.
+
 ## 2026-12-23 — increment 6 begun: model 2's rewording step, on the trial page
 
 - `response_stages/model2_reword.js`. A response the judging step passed on

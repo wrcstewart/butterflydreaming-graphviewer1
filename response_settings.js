@@ -145,6 +145,9 @@ const ALL_OFF = Object.freeze({
     reword_local_think: true,
     reword_cloud_a:     '',      // e.g. claude-sonnet-5-5
     reword_cloud_b:     '',      // e.g. claude-opus-5-5
+    // THE GOLD STANDARD: the service's most capable model, to compare the
+    // others against. Asked only when the trial page's box is ticked.
+    reword_cloud_gold:  '',      // e.g. claude-fable-5-2
   }),
   // WHAT THE OUTSIDE SERVICE MAY COST (response_stages/spend_limit.js). The
   // server stops calling it when this many US dollars have been spent in a
@@ -371,12 +374,12 @@ function loadResponseSettings(filePath) {
       if (!bad && stages.model2_cloud !== 'off' && CLOUD_NAMES.indexOf(stages.model2_cloud_name) === -1) {
         bad = true; problems.push('stages.model2_cloud_name must be one of: ' + CLOUD_NAMES.join(', '));
       }
-      ['reword_cloud_a', 'reword_cloud_b'].forEach((k) => {
+      ['reword_cloud_a', 'reword_cloud_b', 'reword_cloud_gold'].forEach((k) => {
         if (!bad && stages[k] && CLOUD_NAMES.indexOf(stages[k]) === -1) {
           bad = true; problems.push('stages.' + k + ' must be empty or one of: ' + CLOUD_NAMES.join(', '));
         }
       });
-      if (!bad && stages.reword !== 'off' && !(stages.reword_local_name || stages.reword_cloud_a || stages.reword_cloud_b)) {
+      if (!bad && stages.reword !== 'off' && !(stages.reword_local_name || stages.reword_cloud_a || stages.reword_cloud_b || stages.reword_cloud_gold)) {
         bad = true; problems.push('stages.reword is not off but no model is named for it');
       }
     }
@@ -452,7 +455,7 @@ function describeResponseSettings(loaded) {
          ' model2_cloud=' + s.stages.model2_cloud +
          (s.stages.model2_cloud !== 'off' ? '(' + s.stages.model2_cloud_name + ')' : '') +
          ' reword=' + s.stages.reword +
-         (s.stages.reword !== 'off' ? '(' + [s.stages.reword_local_name, s.stages.reword_cloud_a, s.stages.reword_cloud_b].filter(Boolean).join(',') + ')' : '') +
+         (s.stages.reword !== 'off' ? '(' + [s.stages.reword_local_name, s.stages.reword_cloud_a, s.stages.reword_cloud_b, s.stages.reword_cloud_gold].filter(Boolean).join(',') + ')' : '') +
          ' cloud_monthly_dollars=' + s.spend.cloud_monthly_dollars +
          ' (from ' + loaded.source + ')' +
          (loaded.problems.length ? ' PROBLEMS: ' + loaded.problems.join('; ') : '');
