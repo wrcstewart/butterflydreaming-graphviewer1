@@ -2552,7 +2552,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-23i' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-23j' };
 
 let bdViewTitleText = '';
 
@@ -10930,6 +10930,38 @@ function rememberCurationCode(code) {
 function forgetCurationCode() {
   try { localStorage.removeItem(CURATION_STORE_KEY); } catch (_) {}
 }
+
+
+// ── THE TRIAL PAGE FOLLOWS BD (2026-12-23) ────────────────────────────────
+// The curator works with BD in one window and the response trial page
+// (/response-trial) in another, in the SAME browser. When a node is opened
+// here, its id and name are posted on a BroadcastChannel, which reaches only
+// other pages of this site open in this browser: nothing goes to the server.
+// Posted only while the curation code field is full, so a reader's page
+// never posts. The trial page may also ask ({ type: 'ask' }) which node is
+// open now; the answer is the same message.
+//   message: { type: 'node', uuid, name }   uuid = the node's id, lower case
+(function () {
+  let trialChannel = null;
+  let lastRead = null;                    // { uuid, name } of the node last opened
+  function post() {
+    if (!lastRead || !curationCodePresent()) return;
+    try {
+      if (!trialChannel) {
+        if (typeof BroadcastChannel !== 'function') return;
+        trialChannel = new BroadcastChannel('bd-response-trial');
+        trialChannel.onmessage = (e) => { if (e.data && e.data.type === 'ask') post(); };
+      }
+      trialChannel.postMessage({ type: 'node', uuid: lastRead.uuid, name: lastRead.name });
+    } catch (_) { /* an extra: reading never depends on it */ }
+  }
+  document.addEventListener('bd:node-read', (e) => {
+    const d = e && e.detail;
+    if (!d || typeof d.uuid !== 'string') return;
+    lastRead = { uuid: d.uuid, name: String(d.name || '').slice(0, 200) };
+    post();
+  });
+})();
 
 
 async function init() {

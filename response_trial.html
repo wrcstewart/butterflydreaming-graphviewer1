@@ -62,6 +62,8 @@
   label.tick { display: flex; gap: 8px; align-items: flex-start; font-size: 0.95em; color: #e6e6e6; margin: 10px 0 0; }
   label.tick input { width: 20px; height: 20px; flex: none; margin: 2px 0 0; }
   .found { font-weight: 700; }
+  #nodetext { white-space: pre-wrap; max-height: 38vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    background: #17171d; border: 1px solid #6a6a74; border-left: 4px solid #8a8a94; border-radius: 4px; padding: 8px 10px; min-height: 3em; }
 </style>
 </head>
 <body>
@@ -76,6 +78,10 @@
   <input id="find" type="search" autocomplete="off" placeholder="Type a few words to narrow the list below (for example: butterfly)">
   <select id="node" style="margin-top:6px"><option value="">Enter the curation code, then press here</option></select>
   <p class="meta" id="count"></p>
+  <label class="tick"><input id="follow" type="checkbox" checked><span>Follow BD: when you open a text in BD (in another window of this browser, with the curation code entered there too), choose it here.</span></label>
+  <p class="meta" id="followed"></p>
+  <label for="nodetext">The text chosen, in full (scroll to read)</label>
+  <div id="nodetext" tabindex="0"></div>
 
   <label for="text">An invented response</label>
   <textarea id="text" maxlength="2000" spellcheck="false"></textarea>
@@ -408,7 +414,72 @@
     if (shown.some((t) => t.node === was)) nodeEl.value = was;
     countEl.textContent = shown.length + ' of ' + allTexts.length + ' texts shown. The list goes by the opening words of each text.';
   }
-  findEl.addEventListener('input', fillTexts);
+  findEl.addEventListener('input', () => { fillTexts(); showChosen(); });
+
+  // THE TEXT CHOSEN, IN FULL (2026-12-23). showChosen() fetches the whole of
+  // the text now in the picker and shows it in the scrolling box. Only the
+  // answer to the newest request is shown.
+  const nodeTextEl = document.getElementById('nodetext');
+  let shownNode = null;       // the node whose text is in the box (or being fetched)
+  async function showChosen() {
+    const node = nodeEl.value;
+    if (node === shownNode) return;
+    shownNode = node;
+    if (!node) { nodeTextEl.textContent = ''; return; }
+    nodeTextEl.textContent = 'Fetching the text…';
+    let text = null;
+    try {
+      const res = await fetch('/api/response-trial-text?node=' + encodeURIComponent(node), { headers: { 'X-BD-Curation-Code': codeEl.value } });
+      if (res.ok) text = (await res.json()).text;
+    } catch (_) {}
+    if (shownNode !== node) return;
+    if (typeof text !== 'string') { nodeTextEl.textContent = '✖ The text could not be fetched.'; shownNode = null; return; }
+    nodeTextEl.textContent = text || '(This node has no text.)';
+    nodeTextEl.scrollTop = 0;
+  }
+  nodeEl.addEventListener('change', showChosen);
+
+  // FOLLOW BD (2026-12-23). BD's page (viewer.js) posts the node the curator
+  // has opened on a BroadcastChannel, which reaches only pages of this site
+  // in this browser. If the node is a text a response can answer, it is
+  // chosen here; if not, the choice stays and the line says so.
+  //   message: { type: 'node', uuid, name }
+  const followEl = document.getElementById('follow');
+  const followedEl = document.getElementById('followed');
+  let bdNode = null;          // the newest { uuid, name } BD has posted
+  function follow() {
+    if (!followEl.checked || !bdNode) return;
+    const called = bdNode.name ? '“' + bdNode.name + '”' : 'a node';
+    if (!allTexts.length) { followedEl.textContent = 'BD is on ' + called + '. Enter the curation code above to follow it.'; return; }
+    if (!allTexts.some((t) => t.node === bdNode.uuid)) {
+      followedEl.textContent = 'BD is on ' + called + ', which is not a text a response can answer. The text below has not changed.';
+      return;
+    }
+    if (nodeEl.value !== bdNode.uuid) {
+      if (findEl.value) findEl.value = '';
+      fillTexts();
+      nodeEl.value = bdNode.uuid;
+    }
+    followedEl.textContent = '✔ Following BD: ' + called + '.';
+    showChosen();
+  }
+  let channel = null;
+  try {
+    if (typeof BroadcastChannel === 'function') {
+      channel = new BroadcastChannel('bd-response-trial');
+      channel.onmessage = (e) => {
+        const d = e.data;
+        if (!d || d.type !== 'node' || typeof d.uuid !== 'string') return;
+        bdNode = { uuid: d.uuid.toLowerCase(), name: typeof d.name === 'string' ? d.name : '' };
+        follow();
+      };
+      channel.postMessage({ type: 'ask' });       // which node is BD on now?
+    } else followedEl.textContent = 'This browser cannot follow BD. Choose the text by hand.';
+  } catch (_) {}
+  followEl.addEventListener('change', () => {
+    if (!followEl.checked) { followedEl.textContent = ''; return; }
+    if (bdNode) follow(); else if (channel) { try { channel.postMessage({ type: 'ask' }); } catch (_) {} }
+  });
   async function loadTexts() {
     if (textsLoaded || !codeEl.value) return;
     try {
@@ -419,6 +490,8 @@
       allTexts = list;
       fillTexts();
       textsLoaded = true;
+      follow();
+      showChosen();
     } catch (_) {}
   }
   codeEl.addEventListener('change', loadTexts);

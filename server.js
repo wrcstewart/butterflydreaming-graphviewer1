@@ -1821,6 +1821,14 @@ app.get('/api/response-trial-texts', requireCuration, async (req, res) => {
   } finally { await s.close(); }
 });
 
+// GET /api/response-trial-text?node=<uuid>   (curation code required)
+//   -> { text }: the whole prose of one BD text (directive lines dropped, at
+//   most 6000 characters), for the trial page to show beside the response
+//   box. '' if the node has no text. (2026-12-23: the trial page follows BD.)
+app.get('/api/response-trial-text', requireCuration, async (req, res) => {
+  res.json({ text: await trialNodeText(String(req.query.node || '')) });
+});
+
 app.post('/api/response-trial', requireCuration, async (req, res) => {
   const typed = req.body && req.body.text;
   if (typeof typed !== 'string' || !typed.trim() || typed.length > 2000) {

@@ -6,6 +6,18 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-23 — the trial page follows BD
+
+- With BD and the trial page open in the same browser, both with the
+  curation code, opening a text in BD chooses it on the trial page (a
+  BroadcastChannel between the two pages; nothing goes to the server, and a
+  reader's page never posts). A tick box turns the following off.
+- The trial page shows the chosen text in full, in a scrolling box
+  (`GET /api/response-trial-text`, curation code required).
+- First step of the author's plan to write demonstration responses while
+  browsing; the publish button is the second step, not built.
+  Canaries RED, build 2026-12-23j.
+
 ## 2026-12-23 — trial page: every BD text can be answered
 
 - The picker offered three texts. It now offers every text a response could
