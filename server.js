@@ -154,6 +154,7 @@ const { createLocalModelStage } = require('./response_stages/local_model');
 const { createSafetyCheck }     = require('./response_stages/safety_check');
 const { createJudge, cost: judgeCost } = require('./response_stages/model2_judge');
 const { createSpend }           = require('./response_stages/spend_limit');
+const { createNameJudge }       = require('./response_stages/name_judge');
 
 // ── LIVE UPDATE (2026-12-20) ──────────────────────────────────────────────
 // The author: a new node not showing until the page is reloaded "is serious".
@@ -238,6 +239,12 @@ const responseLocalStage = RESPONSE_SETTINGS.stages.local_model === 'trial'
 // response. The author's names: the safety check is part of SERVER MODEL 1
 // and reads before the removers; MODEL 2 is the editing model, on this
 // machine or on the outside service, and here only its judging step exists.
+// The name reader (2026-12-23): see response_stages/name_judge.js. 45 s at
+// most: when it does not answer, nothing is put back and the rest goes on.
+const responseNameJudge = RESPONSE_SETTINGS.stages.name_judge === 'trial'
+  ? createNameJudge({ model: RESPONSE_SETTINGS.stages.name_judge_name, think: RESPONSE_SETTINGS.stages.name_judge_think,
+                      timeoutMs: 45000 })
+  : null;
 const responseSafetyCheck = RESPONSE_SETTINGS.stages.safety_check === 'trial'
   ? createSafetyCheck({ model: RESPONSE_SETTINGS.stages.safety_name, think: RESPONSE_SETTINGS.stages.safety_think })
   : null;
@@ -1679,7 +1686,7 @@ app.post('/api/referrals/:id/decline', requireCuration, (req, res) => {
 // (A trial is kept only if the curator then sends a comment on it: see
 // /api/response-trial-comment below.)
 //
-// POST /api/response-trial   body { text, node, carry_on, cloud }
+// POST /api/response-trial   body { text, node, carry_on, cloud, held }
 //   text      what the trial page's own client screening left: stripped,
 //             with labels. At most 2000 characters.
 //   node      the address (uuid) of the BD text the sentence answers. The
@@ -1689,7 +1696,14 @@ app.post('/api/referrals/:id/decline', requireCuration, (req, res) => {
 //             parts all the same, to see what they would have said. In real
 //             use a stop is a stop.
 //   cloud     false: do not ask the outside service this time.
+//   held      the capitalised words the page took out that a local model
+//             may look at again: [{ at, word }], from held() in
+//             response_checks.js. Checked here (checkedHeld); anything out
+//             of order and none is looked at. Never logged, never kept.
 //   -> { stage1: { refuse, kinds, stripped },   (the server backstop)
+//        names: null | { words: [{ word, kept }], text, ms, version, failed },
+//          (server model 1's name reader: `text` is the response with the
+//          kept words put back; every later part reads that)
 //        safety: null | { verdict, reason, reasons, tell_curator, answer, ms, version },
 //        stage2: null | { verdict, reason, kinds, stripped, ms, version },
 //        stage3: null | { read, verdict, reason, taken, stripped, ms, version },
@@ -1762,35 +1776,56 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
     const one = responseChecks.check(text, RESPONSE_ALLOW.words, { labels: true });
     const st = RESPONSE_SETTINGS.stages;
     const out = { stage1: { refuse: one.refuse, kinds: responseChecks.countKinds(one.finds, text), stripped: one.stripped },
-                  safety: null, stage2: null, stage3: null,
+                  names: null, safety: null, stage2: null, stage3: null,
                   model2: { read: null, local: { not_run: 'off' }, cloud: { not_run: 'off' } },
                   node_text: nodeText ? nodeText.slice(0, 300) : null,
                   spend: null,
                   switches: { entity_model: st.entity_model, local_model: st.local_model,
-                              safety_check: st.safety_check, model2_local: st.model2_local,
+                              name_judge: st.name_judge, safety_check: st.safety_check, model2_local: st.model2_local,
                               model2_cloud: st.model2_cloud } };
     let finds = one.finds;               // every find so far
     let stopped = !!one.refuse;
+    // SERVER MODEL 1, the name reader. `work` is the response every later
+    // part reads: as it arrived, with the names of public knowledge put
+    // back. Those words join the allowed words for this response, so the
+    // removers leave them in. The checks are run again on `work`: a word
+    // put back is still held to every other rule.
+    let work = text, allow = RESPONSE_ALLOW.words;
+    if (!stopped && responseNameJudge) {
+      const list = responseChecks.checkedHeld(text, req.body.held);
+      const nj = await responseNameJudge.run(text, list);
+      out.names = { words: list.map((h, i) => ({ word: h.word, kept: nj.keep[i] === true })), text: nj.text,
+                    ms: nj.ms, version: nj.version, failed: nj.failed };
+      if (nj.words.length) {
+        allow = new Set(RESPONSE_ALLOW.words);
+        nj.words.forEach((w) => allow.add(w));
+        const again = responseChecks.check(nj.text, allow, { labels: true });
+        work = nj.text; finds = again.finds;
+        out.names.text = again.stripped;
+        if (again.refuse) stopped = true;
+      }
+    }
+    const firstFinds = finds;
     // SERVER MODEL 1, the safety check: reads the response as it arrived,
     // before the removers take anything more out.
     if (!stopped && responseSafetyCheck && nodeText) {
-      const sc = await responseSafetyCheck.run(text, nodeText);
+      const sc = await responseSafetyCheck.run(responseChecks.render(work, finds), nodeText);
       out.safety = { verdict: sc.verdict, reason: sc.reason, reasons: sc.reasons, tell_curator: sc.tell_curator,
                      answer: sc.answer, ms: sc.ms, version: sc.version };
       if (sc.verdict !== 'pass' && !(carryOn && sc.reason !== 'stage_failed')) stopped = true;
     }
-    let passedSmall = false, passedLarge = false, read = text;
+    let passedSmall = false, passedLarge = false, read = responseChecks.render(work, finds);
     if (!stopped && responseEntityStage) {
-      const two = await responseEntityStage.run(text, RESPONSE_ALLOW.words, one.finds);
+      const two = await responseEntityStage.run(work, allow, firstFinds);
       out.stage2 = { verdict: two.verdict, reason: two.reason, kinds: responseChecks.countKinds(two.finds),
                      stripped: two.stripped, ms: two.ms, version: two.version };
       if (two.verdict === 'pass') { finds = finds.concat(two.finds); passedSmall = true; read = two.stripped; } else stopped = true;
     }
     if (!stopped && responseLocalStage) {
       // The model reads the labelled text, as it goes on from stage 2: see local_model.js.
-      const three = await responseLocalStage.run(text, finds, RESPONSE_ALLOW.words);
+      const three = await responseLocalStage.run(work, finds, allow);
       out.stage3 = { read: three.read, verdict: three.verdict, reason: three.reason,
-                     taken: three.finds.map((f) => text.slice(f.start, f.end)),
+                     taken: three.finds.map((f) => work.slice(f.start, f.end)),
                      stripped: three.stripped, ms: three.ms, version: three.version };
       if (three.verdict === 'pass') { passedLarge = true; read = three.stripped; } else stopped = true;
     }

@@ -126,6 +126,9 @@ const ALL_OFF = Object.freeze({
     // the two removers above; MODEL 2 is the editing model, on this machine
     // or on the outside service. Both of model 2's can be in trial at once,
     // so the trial page can show them side by side.
+    name_judge:         'off',   // server model 1's name reader: puts back names of public knowledge
+    name_judge_name:    '',      // its Ollama name
+    name_judge_think:   true,
     safety_check:       'off',   // server model 1's safety check, read before the removers
     safety_name:        '',      // its Ollama name, e.g. qwen4:35b-a3b
     safety_think:       true,    // true: the model reasons before it answers
@@ -147,8 +150,9 @@ const STAGE_MODES = ['off', 'trial'];
 // Which of the stage settings are a switch, a true-or-false, or a model's
 // name. Each switch needs the name beside it.
 const STAGE_SWITCHES = { entity_model: null, local_model: 'local_name', safety_check: 'safety_name',
+                         name_judge: 'name_judge_name',
                          model2_local: 'model2_local_name', model2_cloud: 'model2_cloud_name' };
-const STAGE_BOOLEANS = ['safety_think', 'model2_local_think'];
+const STAGE_BOOLEANS = ['safety_think', 'model2_local_think', 'name_judge_think'];
 const SPEND_RANGE = [0, 1000];
 // The outside service's models the server knows the price of. One it cannot
 // price it cannot count the cost of, so it is refused.
@@ -423,6 +427,8 @@ function describeResponseSettings(loaded) {
          (s.stages.entity_model !== 'off' ? '(' + s.stages.entity_name + '@' + s.stages.entity_threshold + ')' : '') +
          ' local_model=' + s.stages.local_model +
          (s.stages.local_model !== 'off' ? '(' + s.stages.local_name + ')' : '') +
+         ' name_judge=' + s.stages.name_judge +
+         (s.stages.name_judge !== 'off' ? '(' + s.stages.name_judge_name + (s.stages.name_judge_think ? '+think' : '') + ')' : '') +
          ' safety_check=' + s.stages.safety_check +
          (s.stages.safety_check !== 'off' ? '(' + s.stages.safety_name + (s.stages.safety_think ? '+think' : '') + ')' : '') +
          ' model2_local=' + s.stages.model2_local +

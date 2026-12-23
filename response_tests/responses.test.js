@@ -1547,3 +1547,80 @@ test('spending limit: counts the month, stops at the limit, starts again next mo
   assert.strictEqual(fs.readFileSync(file, 'utf8'), 'not json');
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+// ── 2026-12-23: words a local model may look at again; the name reader ──────
+test('held words: only a single capitalised word, or a listed full name, may be looked at again', () => {
+  const C = require('../response_checks.js');
+  const of = (t) => { const x = C.normalise(t); const f = C.check(x, new Set()); return { f, h: C.held(x, f.finds) }; };
+  let r = of('And did not Thales the first philosopher propose that water gave birth to all things?');
+  assert.deepStrictEqual(r.h.map((h) => h.word), ['Thales']);
+  assert.strictEqual(r.f.stripped.slice(r.h[0].at, r.h[0].at + 6), '[name]');
+  // Two unknown names side by side are a full name: not sent.
+  assert.deepStrictEqual(of('I heard it from Zorblat Quendish at the meeting and thought about it for days.').h, []);
+  // A full name on the list is.
+  r = of('This reminds me of what Carl Friedrich Gauss said about numbers and about patience too.');
+  assert.deepStrictEqual(r.h.map((h) => h.word), ['Carl Friedrich Gauss']);
+  // A number, an address, a listed name beside a name: never.
+  assert.deepStrictEqual(of('Ring me on 07700 900123 or write to someone@example.com, says Janet Whitcombe of Leeds.').h, []);
+  // At most HELD_MAX.
+  assert.ok(of('I thought of Aaa, of Bbb, of Ccc, of Ddd, of Eee, of Fff and of Ggg while reading this chapter.').h.length <= C.HELD_MAX);
+
+  // The server's check of what a page sent.
+  const s = 'And did not [name] say so, as [phone number] and [person] know?';
+  assert.strictEqual(C.checkedHeld(s, [{ at: 12, word: 'Thales' }]).length, 1);
+  [ [{ at: 12, word: 'Bill Smith' }],                 // two words, not on the list
+    [{ at: 12, word: '07700900123' }],                // not a word
+    [{ at: 12, word: 'thales' }],                     // no capital
+    [{ at: 11, word: 'Thales' }],                     // not on a label
+    [{ at: 30, word: 'Thales' }],                     // on a label of another kind
+    [{ at: 12, word: 'Thales' }, { at: 12, word: 'Zeno' }],   // the same label twice
+    [{ at: 49, word: 'Thales' }],                     // [person] takes only a listed full name
+    'Thales', null, new Array(6).fill({ at: 12, word: 'Thales' }),
+  ].forEach((bad) => assert.deepStrictEqual(C.checkedHeld(s, bad), [], JSON.stringify(bad)));
+  assert.strictEqual(C.checkedHeld(s, [{ at: 49, word: 'Carl Friedrich Gauss' }]).length, 1);
+
+  const list = C.checkedHeld(s, [{ at: 12, word: 'Thales' }, { at: 49, word: 'Carl Friedrich Gauss' }]);
+  assert.deepStrictEqual(C.putBack(s, list, [true, false]), { text: 'And did not Thales say so, as [phone number] and [person] know?', words: ['Thales'] });
+  assert.strictEqual(C.putBack(s, list, [true, true]).text, 'And did not Thales say so, as [phone number] and Carl Friedrich Gauss know?');
+  assert.strictEqual(C.putBack(s, list, []).text, s);
+});
+
+test('name reader: puts back only what the model says true to, fences the response, fails closed', async () => {
+  const C = require('../response_checks.js');
+  const { createNameJudge, PROMPT } = require('../response_stages/name_judge');
+  const s = 'Did not [name] say so, and my neighbour [name] too?';
+  const list = C.checkedHeld(s, [{ at: 8, word: 'Thales' }, { at: 40, word: 'Zorblat' }]);
+  assert.strictEqual(list.length, 2);
+  const sent = [];
+  let r = await createNameJudge({ model: 'm', marker: () => '=== MARK ===',
+    fetch: fakeChat('{"word_1":true,"word_2":false}', { capture: sent }) }).run(s, list);
+  assert.deepStrictEqual(r.keep, [true, false]);
+  assert.strictEqual(r.text, 'Did not Thales say so, and my neighbour [name] too?');
+  assert.deepStrictEqual(r.words, ['Thales']);
+  assert.strictEqual(r.failed, false);
+  // The model read the response whole, between markers, and the list of words.
+  const user = sent[0].messages[1].content;
+  assert.ok(user.includes('=== MARK ===\nDid not Thales say so, and my neighbour Zorblat too?\n=== MARK ==='));
+  assert.ok(user.endsWith('WORDS:\n1. Thales\n2. Zorblat'));
+  assert.strictEqual(sent[0].messages[0].content, PROMPT);
+  assert.ok(!PROMPT.includes('Zorblat'));
+  assert.deepStrictEqual(sent[0].format.required, ['word_1', 'word_2']);
+  // Nothing to look at: no call is made.
+  r = await createNameJudge({ model: 'm', fetch: fakeChat('', { throws: true }) }).run(s, []);
+  assert.strictEqual(r.text, s); assert.strictEqual(r.failed, false);
+  // Fail closed: nothing is put back.
+  for (const o of [
+    { model: 'm', fetch: fakeChat('', { throws: true }) },
+    { model: 'm', fetch: fakeChat('', { ok: false }) },
+    { model: 'm', fetch: fakeChat('yes to all') },
+    { model: 'm', fetch: fakeChat('{"word_1":true}') },                              // one answer missing
+    { model: 'm', fetch: fakeChat('{"word_1":true,"word_2":"true"}') },              // not true or false
+    { model: 'm', fetch: fakeChat('{"word_1":true,"word_2":true,"word_3":true}') },  // one extra
+    { fetch: fakeChat('{"word_1":true,"word_2":true}') },                            // no model named
+  ]) {
+    r = await createNameJudge(o).run(s, list);
+    assert.strictEqual(r.text, s);
+    assert.deepStrictEqual(r.keep, [false, false]);
+    assert.strictEqual(r.failed, true);
+  }
+});

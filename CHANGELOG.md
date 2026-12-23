@@ -6,6 +6,31 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-23 — server model 1 gains a name reader (trial page only)
+
+- The author tried "And did not Thales the first philosopher ... propose
+  that water gave birth to all?" on the trial page. The client screening
+  took "Thales" out as a capitalised word BD's texts do not contain, so no
+  later part ever saw it. His decision: the page may send such a word to
+  BD's own server for a local model to read in its sentence. His limits:
+  only a SINGLE capitalised word standing alone, plus full names on a list
+  of exceptions ("Carl Friedrich Gauss").
+- `response_checks.js`: `held()` says which removed words may be looked at
+  again, `checkedHeld()` is the server's check of what a page sent, and
+  `putBack()` restores the ones kept. `FULL_NAMES` is the list of
+  exceptions. Numbers, addresses, listed names and places are never sent.
+- `response_stages/name_judge.js`: the name reader, a local model. It says
+  true only for a name it knows itself as a figure of public knowledge,
+  used as such in the response; a name it does not recognise, someone in
+  the writer's own life, or a present-day place in the writer's life stays
+  a label. No answer: nothing is put back. The words are not logged or kept.
+- A word put back joins the allowed words for that response, so the two
+  removers leave it in, and the checks are run again on the result.
+- Setting `stages.name_judge` (+ `name_judge_name`, `name_judge_think`),
+  'off' unless the private file says 'trial'. TRIAL PAGE ONLY: the reader's
+  page still sends nothing that was taken out.
+- 120 tests pass. Canaries BLUE, build 2026-12-23c.
+
 ## 2026-12-23 — the safety check leaves invitations to model 2
 
 - The safety check stopped an invented invitation to meet as "unsuitable".

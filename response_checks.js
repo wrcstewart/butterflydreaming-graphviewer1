@@ -66,7 +66,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = '2026-12-22k';
+  const VERSION = '2026-12-23c';
 
   const KINDS = ['contact_detail', 'clock_time', 'name_listed', 'place_or_organisation',
                  'identity_phrase', 'unknown_capitalised_word', 'hidden_text', 'typed_bracket',
@@ -640,6 +640,94 @@
     return set;
   }
 
+  // ── WORDS A LOCAL MODEL MAY LOOK AT AGAIN (the author, 2026-12-23) ───────
+  // A capitalised word BD's texts do not contain is taken out, so "Thales"
+  // went with every private name. The author's decision: the page may send
+  // such a word to BD's own server, where a LOCAL model reads it in its
+  // sentence and puts back the ones that are plainly figures of public
+  // knowledge (response_stages/name_judge.js). His limits:
+  //   - only a SINGLE word standing alone ("most such figures get only 1").
+  //     Two names side by side are a person's full name and stay out;
+  //   - except full names on the list below ("Carl Friedrich Gauss").
+  // Nothing else that is taken out (numbers, addresses, listed names,
+  // places) is ever sent. The outside service never sees a word the local
+  // model did not put back.
+  //
+  // FULL_NAMES: well-known figures usually written with more than one name.
+  // Lower case, one space between words. Add to it as needed.
+  const FULL_NAMES = words2([
+    'carl friedrich gauss', 'william shakespeare', 'thomas hardy', 'william blake', 'john keats',
+    'emily dickinson', 'william wordsworth', 'samuel taylor coleridge', 'percy bysshe shelley',
+    'gerard manley hopkins', 'walt whitman', 'john donne', 'john milton', 'geoffrey chaucer',
+    'isaac newton', 'albert einstein', 'charles darwin', 'marcus aurelius', 'julius caesar',
+    'alexander the great', 'leonardo da vinci', 'johann sebastian bach', 'ludwig van beethoven',
+    'wolfgang amadeus mozart', 'carl jung', 'sigmund freud', 'immanuel kant', 'friedrich nietzsche',
+    'lao tzu', 'chuang tzu', 'james legge', 'ursula le guin', 'jane austen', 'charles dickens',
+    'george eliot', 'virginia woolf', 'james joyce', 'emily bronte', 'charlotte bronte',
+    'hans christian andersen', 'ralph waldo emerson', 'henry david thoreau', 'william james',
+    'bertrand russell', 'ludwig wittgenstein', 'rene descartes', 'blaise pascal', 'galileo galilei',
+  ]);
+  function words2(list) { const o = Object.create(null); list.forEach((w) => { o[w] = true; }); return o; }
+  const HELD_MAX = 5;                      // the most words of one response a model looks at again
+  const HELD_WORD = /^[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F'\u2019-]{1,29}$/;
+  function fullName(s) { return FULL_NAMES[String(s || '').replace(/\u2019/g, "'").replace(/\s+/g, ' ').trim().toLowerCase()] === true; }
+  // heldWord(word, label): may this removed stretch, which left `label`, be
+  // looked at again? A single capitalised word that left [name], or a full
+  // name on the list that left [name] or [person].
+  function heldWord(word, label) {
+    if (typeof word !== 'string') return false;
+    if (label === '[name]' && HELD_WORD.test(word) && isUpper(word.charAt(0))) return true;
+    return (label === '[name]' || label === '[person]') && word.length <= 60 && fullName(word);
+  }
+  // held(text, finds): the removed words of `text` that may be looked at
+  // again. Arguments as for spans().
+  // Returns [{ at, word }], at most HELD_MAX, in order: `word` is what was
+  // typed, `at` where its label starts in render(text, finds).
+  function held(text, finds) {
+    const out = [];
+    let shift = 0;                         // how far the rendered text has moved from `text`
+    spans(text, finds).forEach((sp) => {
+      const word = text.slice(sp.start, sp.end);
+      if (out.length < HELD_MAX && heldWord(word, sp.label)) out.push({ at: sp.start + shift, word });
+      shift += sp.label.length - (sp.end - sp.start);
+    });
+    return out;
+  }
+  // checkedHeld(stripped, list): the server's check of what a page sent as
+  // held(). Returns the entries that are in order: a list of at most
+  // HELD_MAX { at, word }, ascending, each sitting on a label in `stripped`
+  // that heldWord() accepts. Anything out of order: an empty list, so
+  // nothing is put back.
+  function checkedHeld(stripped, list) {
+    if (typeof stripped !== 'string' || !Array.isArray(list) || list.length > HELD_MAX) return [];
+    const out = [];
+    let after = 0;
+    for (let i = 0; i < list.length; i++) {
+      const h = list[i];
+      if (!h || !Number.isInteger(h.at) || h.at < after || typeof h.word !== 'string') return [];
+      const label = stripped.startsWith('[name]', h.at) ? '[name]' : stripped.startsWith('[person]', h.at) ? '[person]' : '';
+      if (!label || !heldWord(h.word, label)) return [];
+      out.push({ at: h.at, word: h.word, label });
+      after = h.at + label.length;
+    }
+    return out;
+  }
+  // putBack(stripped, list, keep): `stripped` with the label of each entry
+  // of `list` (from checkedHeld) for which keep[i] is true replaced by its
+  // word. Returns { text, words }: the new text, and the single words put
+  // back (a full name gives each of its words).
+  function putBack(stripped, list, keep) {
+    let text = stripped;
+    const back = [];
+    for (let i = list.length - 1; i >= 0; i--) {
+      if (!keep || keep[i] !== true) continue;
+      const h = list[i];
+      text = text.slice(0, h.at) + h.word + text.slice(h.at + h.label.length);
+      h.word.split(/\s+/).forEach((w) => { if (w) back.push(w); });
+    }
+    return { text, words: back };
+  }
+
   // ordinaryCap(word): is this one of the capitalised words that are never a
   // private name (ORDINARY_CAPS: days, months, "English", "Google")? Any case.
   // firstName(word): is this a first name on the lists (any case)? For the
@@ -647,7 +735,8 @@
   function firstName(w) { const b = bare(String(w || '')); return NAMES[b] === true || NAME_WORDS[b] === true; }
   function ordinaryCap(w) { return ORDINARY_CAPS[bare(String(w || ''))] === true; }
 
-  const api = { VERSION, KINDS, LABELS: ALL_LABELS, ordinaryCap, firstName, normalise, check, render, spans, labelOf, countKinds, capitalisedWords };
+  const api = { VERSION, KINDS, LABELS: ALL_LABELS, ordinaryCap, firstName, normalise, check, render, spans, labelOf, countKinds, capitalisedWords,
+                held, heldWord, checkedHeld, putBack, HELD_MAX };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BD_RESPONSE_CHECKS = api;
 })(typeof window !== 'undefined' ? window : this);

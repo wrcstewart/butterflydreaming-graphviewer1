@@ -59,6 +59,11 @@ module.exports = {
     entity_threshold: 0.5,        // how sure it must be, above 0 and below 1
     local_model:      'off',      // stage 3, the large local model
     local_name:       '',         // its Ollama name, e.g. 'gpt-oss-safeguard:20b'
+    // Server model 1's name reader: looks again at single capitalised words
+    // the page took out and puts back names of public knowledge ("Thales").
+    name_judge:         'off',
+    name_judge_name:    '',
+    name_judge_think:   true,
     // Server model 1's safety check, read before the two removers above.
     safety_check:       'off',
     safety_name:        '',      // its Ollama name, e.g. 'qwen4:35b-a3b'

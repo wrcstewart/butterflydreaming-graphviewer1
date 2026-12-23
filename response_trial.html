@@ -94,7 +94,7 @@
   </div>
 </main>
 
-<script src="/response_checks.js"></script>
+<script src="/response_checks.js?v=2026-12-23c"></script>
 <script>
 (function () {
   'use strict';
@@ -215,11 +215,33 @@
     const b = box('Client screening', !!one.refuse, one.refuse ? (REASON[one.refuse] || one.refuse) : 'goes on');
     b.appendChild(el('p', 'meta', 'The pattern checks, run on this page. ' + kindsLine(one.kinds)));
     b.appendChild(el('div', 'quote', one.stripped));
+    const again = (one.held || []).map((h) => '“' + h.word + '”');
     b.appendChild(el('p', 'meta', one.refuse ? 'Nothing was sent to the server.'
+      : again.length ? 'The text above was sent to the server, and with it, for a second look by the local model there: ' + again.join(', ') +
+          '. Nothing else that was taken out left this page.'
       : 'Only the text above was sent to the server. What was taken out did not leave this page.'));
     return b;
   }
 
+  // showNames(r): server model 1's name reader.
+  function showNames(r) {
+    const n = r.names;
+    const title = 'Server model 1 (name reader' + (n && n.version ? ': ' + n.version.slice(n.version.indexOf('/') + 1) : '') + ')';
+    if (!n) {
+      off(title, (r.stage1 && r.stage1.refuse) ? 'Not run: the client screening stopped the text.'
+        : 'Switched off (stages.name_judge is "' + r.switches.name_judge + '").');
+      return;
+    }
+    if (!n.words.length) { off(title, 'Nothing to look at: no single capitalised word was taken out by the client screening.'); return; }
+    const kept = n.words.filter((w) => w.kept).map((w) => '“' + w.word + '”');
+    const left = n.words.filter((w) => !w.kept).map((w) => '“' + w.word + '”');
+    const b = box(title, false, n.failed ? 'the model did not answer, so nothing was put back' : kept.length ? 'put back: ' + kept.join(', ') : 'nothing put back');
+    b.appendChild(el('p', 'meta', 'Looks again at single capitalised words the client screening took out, and puts back names of public knowledge (a historical or mythical figure, a poet, a people). A private name stays a label.'));
+    if (left.length) b.appendChild(el('p', 'meta', 'Left as a label: ' + left.join(', ') + '.'));
+    b.appendChild(el('p', 'meta', 'What goes on:'));
+    b.appendChild(el('div', 'quote', n.text));
+    b.appendChild(el('p', 'meta', 'Time ' + (n.ms / 1000).toFixed(1) + ' s. ' + n.version));
+  }
   // showSafety(r): server model 1's safety check.
   function showSafety(r) {
     const title = 'Server model 1 (safety check' + (r.safety && r.safety.version ? ': ' + r.safety.version.slice(r.safety.version.indexOf('/') + 1) : '') + ')';
@@ -273,6 +295,7 @@
         (r.stage1.refuse ? (REASON[r.stage1.refuse] || r.stage1.refuse) : more.map((k) => KIND[k] || k).join(', ')) + '.'));
     }
 
+    showNames(r);
     showSafety(r);
 
     if (r.stage2) {
@@ -352,13 +375,17 @@
       // Stage 1 here, as on the reader's page; the server is sent only what it leaves.
       const C = window.BD_RESPONSE_CHECKS;
       if (!C) { statusEl.textContent = '✖ The checks could not be loaded on this page, so nothing was sent.'; return; }
-      const found = C.check(C.normalise(text), await loadAllow());
-      const mine = { refuse: found.refuse, kinds: C.countKinds(found.finds), stripped: found.stripped };
+      const typed = C.normalise(text);
+      const found = C.check(typed, await loadAllow());
+      // The single capitalised words taken out, for the server's local model
+      // to look at again (held() in response_checks.js).
+      const mine = { refuse: found.refuse, kinds: C.countKinds(found.finds), stripped: found.stripped,
+                     held: found.refuse ? [] : C.held(typed, found.finds) };
       if (mine.refuse) { showOne(mine); statusEl.textContent = ''; return; }
       const res = await fetch('/api/response-trial', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-BD-Curation-Code': codeEl.value },
-        body: JSON.stringify({ text: mine.stripped, node: nodeEl.value, carry_on: carryEl.checked, cloud: cloudEl.checked }),
+        body: JSON.stringify({ text: mine.stripped, held: mine.held, node: nodeEl.value, carry_on: carryEl.checked, cloud: cloudEl.checked }),
       });
       if (res.status === 403) { statusEl.textContent = '✖ The curation code was not accepted.'; outEl.textContent = ''; return; }
       if (!res.ok) { statusEl.textContent = '✖ The trial could not be run (' + res.status + ').'; outEl.textContent = ''; return; }
