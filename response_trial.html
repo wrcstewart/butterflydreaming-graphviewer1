@@ -41,6 +41,7 @@
   h2 { font-size: 1.05em; margin: 0 0 6px; }
   .sub { color: #a8a8b0; margin: 0 0 16px; }
   label { display: block; font-size: 0.85em; color: #b8b8c0; margin: 12px 0 3px; }
+  input[type=search] { -webkit-appearance: none; }
   input, textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px;
     background: #15151b; color: #f2f2f2; border: 1px solid #6a6a74; border-radius: 4px; padding: 8px; }
   textarea { min-height: 7em; resize: vertical; }
@@ -72,7 +73,9 @@
   <input id="code" type="password" autocomplete="off" inputmode="numeric" maxlength="8">
 
   <label for="node">The BD text the response answers (the safety check and model 2 read it beside the response)</label>
-  <select id="node"><option value="">Enter the curation code, then press here</option></select>
+  <input id="find" type="search" autocomplete="off" placeholder="Type a few words to narrow the list below (for example: butterfly)">
+  <select id="node" style="margin-top:6px"><option value="">Enter the curation code, then press here</option></select>
+  <p class="meta" id="count"></p>
 
   <label for="text">An invented response</label>
   <textarea id="text" maxlength="2000" spellcheck="false"></textarea>
@@ -390,6 +393,22 @@
 
   // The BD texts a trial sentence can answer. Fetched once the code is in.
   let textsLoaded = false;
+  let allTexts = [];          // [{ node, start }]: every BD text that can be answered
+  const findEl = document.getElementById('find');
+  const countEl = document.getElementById('count');
+  // fillTexts(): put in the picker the texts whose opening holds every word
+  // typed in the box above it (any case). The text already chosen stays
+  // chosen if it is still in the list.
+  function fillTexts() {
+    const want = findEl.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const was = nodeEl.value;
+    const shown = allTexts.filter((t) => { const s = t.start.toLowerCase(); return want.every((w) => s.includes(w)); });
+    nodeEl.textContent = '';
+    shown.forEach((t) => { const o = el('option', '', t.start + '…'); o.value = t.node; nodeEl.appendChild(o); });
+    if (shown.some((t) => t.node === was)) nodeEl.value = was;
+    countEl.textContent = shown.length + ' of ' + allTexts.length + ' texts shown. The list goes by the opening words of each text.';
+  }
+  findEl.addEventListener('input', fillTexts);
   async function loadTexts() {
     if (textsLoaded || !codeEl.value) return;
     try {
@@ -397,8 +416,8 @@
       if (!res.ok) return;
       const list = (await res.json()).texts || [];
       if (!list.length) return;
-      nodeEl.textContent = '';
-      list.forEach((t) => { const o = el('option', '', t.start + '…'); o.value = t.node; nodeEl.appendChild(o); });
+      allTexts = list;
+      fillTexts();
       textsLoaded = true;
     } catch (_) {}
   }

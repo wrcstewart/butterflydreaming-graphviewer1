@@ -1788,13 +1788,37 @@ app.get('/response-trial', (req, res) => {
   res.sendFile(require('path').join(__dirname, 'response_trial.html'));
 });
 
+// 2026-12-23: every BD text a response could answer, not three (the author:
+// "give me more nodes to comment on"). The same rule as the response box
+// (response_node_info.js): a text node with text, not a gateway, a section
+// title, a hub, a support text or a response, and not under the Information
+// node. The three texts of the test set come first; the rest in the order
+// of their opening words.
 app.get('/api/response-trial-texts', requireCuration, async (req, res) => {
-  const texts = [];
-  for (const node of TRIAL_TEXTS) {
-    const t = await trialNodeText(node);
-    if (t) texts.push({ node, start: t.replace(/\s+/g, ' ').slice(0, 70) });
-  }
-  res.json({ texts });
+  const s = driver.session({ database: 'memgraph' });
+  try {
+    const r = await s.run(
+      'MATCH (n:TextNode) WHERE n.url IS NOT NULL AND size(coalesce(n.text, \'\')) > 0 ' +
+      '  AND coalesce(n.gateway, false) = false AND coalesce(n.section_title, false) = false ' +
+      '  AND n.hub_kind IS NULL AND (n.source IS NULL OR NOT n.source IN $closed) ' +
+      'OPTIONAL MATCH (i:Entry)-[:CONTAINS*1..8]->(n) WHERE i.url = $info ' +
+      'WITH n, count(i) AS under WHERE under = 0 ' +
+      'RETURN n.url AS url, n.text AS text',
+      { closed: ['support', responsePublish.SOURCE, responsePublish.HUB_SOURCE], info: INFORMATION_NODE_URL });
+    const first = [], rest = [];
+    r.records.forEach((rec) => {
+      const m = /([0-9a-f-]{36})$/i.exec(String(rec.get('url') || ''));
+      const t = String(rec.get('text') || '').split('\n').filter((l) => !/^\s*%%bd_/.test(l)).join(' ').replace(/\s+/g, ' ').trim();
+      if (!m || !t) return;
+      const entry = { node: m[1].toLowerCase(), start: t.slice(0, 90) };
+      (TRIAL_TEXTS.indexOf(entry.node) !== -1 ? first : rest).push(entry);
+    });
+    first.sort((a, b) => TRIAL_TEXTS.indexOf(a.node) - TRIAL_TEXTS.indexOf(b.node));
+    rest.sort((a, b) => a.start.localeCompare(b.start));
+    res.json({ texts: first.concat(rest) });
+  } catch (_) {
+    res.status(500).json({ error: 'texts_failed' });
+  } finally { await s.close(); }
 });
 
 app.post('/api/response-trial', requireCuration, async (req, res) => {

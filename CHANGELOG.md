@@ -6,6 +6,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-23 — trial page: every BD text can be answered
+
+- The picker offered three texts. It now offers every text a response could
+  answer (196 today), by the same rule as the response box, with a box to
+  narrow the list by a few words. Canaries BLUE, build 2026-12-23i.
+
 ## 2026-12-23 — rewording: newer models, and a gold standard
 
 - The rewording is tried on claude-sonnet-5-6 and claude-opus-5-6 (same
