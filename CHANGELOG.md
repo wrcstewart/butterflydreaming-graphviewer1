@@ -6,6 +6,24 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-23 — demonstration responses: BD's box to the trial page, and a publish button
+
+- The author writes demonstration responses himself, to show the kind of
+  response BD hopes for. With the curation code entered, pressing Send in
+  BD's Respond box offers the words to the response trial page (same
+  browser, BroadcastChannel) and sends nothing to the server; with no trial
+  page open, the send goes on as before. A reader's page never does this.
+- The trial page tries the response and shows a "Publish this one" button
+  under each usable rewording. The server publishes by an id it handed out
+  with the trial, never by text sent back, so what is published is what the
+  model wrote and the checks passed. The node is named "An edited response
+  by Anon" and has no note line (`headerBlock` writes none when the note is
+  empty). Published by the same code as every response, so open pages show
+  it without a reload.
+- Each one is recorded privately (which model's version was chosen); nothing
+  public marks them. Trial text limit raised from 2000 to 5000 characters.
+  124 tests pass. Canaries GREEN, build 2026-12-23k.
+
 ## 2026-12-23 — the trial page follows BD
 
 - With BD and the trial page open in the same browser, both with the

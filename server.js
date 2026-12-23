@@ -1829,9 +1829,30 @@ app.get('/api/response-trial-text', requireCuration, async (req, res) => {
   res.json({ text: await trialNodeText(String(req.query.node || '')) });
 });
 
+// WHAT THE CURATOR MAY PUBLISH FROM THE TRIAL PAGE (2026-12-23). Each
+// rewording a trial produces is remembered here, in memory only, under a
+// random id that goes to the page with it. The publish route takes the ID,
+// never text: what is published is exactly what the model wrote and the
+// checks passed (the author: no altering; to redo it, send again).
+//   id -> { group, node, text, name, model, where, gold, read, at }
+//     group  one per trial: its rewordings are versions of ONE response, so
+//            publishing one forgets the others.
+//     node   uuid of the text answered.   read  what model 2 was given.
+// Forgotten after two hours, on a restart, and beyond the newest 80.
+const trialPublishable = new Map();
+const TRIAL_PUBLISH_MS = 2 * 3600 * 1000;
+function rememberPublishable(entry) {
+  const now = Date.now();
+  for (const [k, v] of trialPublishable) if (now - v.at > TRIAL_PUBLISH_MS) trialPublishable.delete(k);
+  while (trialPublishable.size >= 80) trialPublishable.delete(trialPublishable.keys().next().value);
+  const id = crypto.randomUUID();
+  trialPublishable.set(id, Object.assign({ at: now }, entry));
+  return id;
+}
+
 app.post('/api/response-trial', requireCuration, async (req, res) => {
   const typed = req.body && req.body.text;
-  if (typeof typed !== 'string' || !typed.trim() || typed.length > 2000) {
+  if (typeof typed !== 'string' || !typed.trim() || typed.length > 5000) {
     return res.status(400).json({ error: 'bad_text' });
   }
   const carryOn = req.body.carry_on === true;
@@ -1921,6 +1942,8 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
     // It is told what that judge noted (the cloud's notes, if it ran).
     const judged = [out.model2.cloud, out.model2.local].filter((j) => !j.not_run);
     const passedOn = judged.find((j) => j.outcome === 'pass');
+    const group = crypto.randomUUID();
+    const answered = responseNodeInfo.isUuid(req.body.node) ? String(req.body.node).toLowerCase() : null;
     out.reword = await Promise.all(responseRewriters.map(async (w) => {
       const head = { where: w.where, model: w.model, gold: w.gold === true };
       const no = (reason) => Object.assign({ not_run: reason }, head);
@@ -1938,6 +1961,11 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
       } else {
         r = await go();
       }
+      // A usable rewording may be published by the curator: see trialPublishable.
+      if (r.outcome === 'reworded' && answered && RESPONSE_SETTINGS.responses.publishing) {
+        head.publish_id = rememberPublishable({ group, node: answered, text: r.text, name: r.name,
+                                                model: w.model, where: w.where, gold: w.gold === true, read });
+      }
       return Object.assign(head, { outcome: r.outcome, reason: r.reason, text: r.text, model_text: r.model_text, name: r.name,
                                    invitation: r.invitation, copied: r.copied, found: r.found, ms: r.ms, version: r.version,
                                    dollars: r.dollars });
@@ -1952,6 +1980,56 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
   }
 });
 
+// POST /api/response-trial-publish   (curation code required)
+// 2026-12-23. The curator publishes ONE rewording from a trial as a node
+// under the text it answers: a DEMONSTRATION response, written by the author
+// to show the kind of response BD hopes for. He is the final screen for
+// these (his decision); no reader's response can come this way, because the
+// route needs the curation code and an id only a trial hands out.
+//   body  { id }   the `publish_id` the trial gave with that rewording.
+//   -> { published: <uuid>, placed, recorded }
+//      `recorded` false: the node is published but the private record of it
+//      could not be written.
+//   -> 410 { error: 'gone' }      the id is unknown, used, or over two hours old
+//   -> 409 { error: <reason> }    the publishing code declined (limit_branch, parent_gone, ...)
+// The node is published by the same code as every response, so every open
+// page is told (`corpus_updated`) and shows it without a reload.
+// THE PRIVATE RECORD: one line in demonstrations.jsonl in the private data
+// folder: which node it is, which text it answers, which model's version was
+// chosen and which were offered, what model 2 read and what was published.
+// It is how these nodes can be told from readers' responses (nothing public
+// marks them: his decision) and how the rewording models are compared.
+const DEMONSTRATIONS_FILE = path.join(RESPONSE_DATA_DIR, 'demonstrations.jsonl');
+app.post('/api/response-trial-publish', requireCuration, async (req, res) => {
+  const id = String((req.body && req.body.id) || '');
+  const e = trialPublishable.get(id);
+  if (!e || Date.now() - e.at > TRIAL_PUBLISH_MS) return res.status(410).json({ error: 'gone' });
+  if (!RESPONSE_SETTINGS.responses.publishing) return res.status(409).json({ error: 'publishing_off' });
+  // Taken out before publishing, so a second press cannot publish it twice.
+  const versions = [];
+  for (const [k, v] of trialPublishable) if (v.group === e.group) { versions.push([k, v]); trialPublishable.delete(k); }
+  const putBack = () => versions.forEach(([k, v]) => trialPublishable.set(k, v));
+  try {
+    const out = await publishRewrite(e.node, { text: e.text, name: e.name, note: '' }, 'demonstration');
+    if (out.outcome !== 'published') { putBack(); return res.status(409).json({ error: out.reason || 'not_published' }); }
+    let recorded = false;
+    try {
+      fs.mkdirSync(RESPONSE_DATA_DIR, { recursive: true, mode: 0o700 });
+      fs.appendFileSync(DEMONSTRATIONS_FILE, JSON.stringify({
+        at: new Date().toISOString(), published: responsePublish.toUrl(out.published), answers: responsePublish.toUrl(e.node),
+        model: e.model, where: e.where, gold: e.gold, offered: versions.map(([, v]) => v.model),
+        read: e.read, text: e.text,
+      }) + '\n', { mode: 0o600 });
+      recorded = true;
+    } catch (_) { console.warn('[responses] a demonstration was published but its private record could not be written'); }
+    res.json({ published: out.published, placed: out.placed, recorded });
+  } catch (err) {
+    putBack();
+    console.warn('[responses] a demonstration could not be published (' + (err && err.name || 'error') + ')');
+    res.status(500).json({ error: 'publish_failed' });
+  }
+});
+
 // POST /api/response-trial-comment   (curation code required)
 // 2026-12-22. The curator's comment on one trial, for tuning the stages. THE
 // ONE PLACE a trial is kept: the invented sentence, what each stage did with
@@ -1959,19 +2037,19 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
 // data folder (outside the served folder, readable by this user only).
 // Nothing is logged. A trial with no comment sent is still kept nowhere.
 //   body  { text, comment, result }
-//     text     the invented sentence as typed, at most 2000 characters.
+//     text     the invented sentence as typed, at most 5000 characters.
 //     comment  the curator's words, at most 2000 characters.
 //     result   what /api/response-trial answered for that sentence (the page
-//              sends back what it was shown), at most 20000 characters as JSON.
+//              sends back what it was shown), at most 80000 characters as JSON.
 //   -> { saved: true }, or 400 { error: 'bad_comment' }, or 500 { error: 'not_saved' }
 const TRIAL_COMMENTS_FILE = path.join(RESPONSE_DATA_DIR, 'trial_comments.jsonl');
 app.post('/api/response-trial-comment', requireCuration, (req, res) => {
   const b = req.body || {};
   let result = null;
   try { result = JSON.stringify(b.result === undefined ? null : b.result); } catch (_) {}
-  if (typeof b.text !== 'string' || !b.text.trim() || b.text.length > 2000 ||
+  if (typeof b.text !== 'string' || !b.text.trim() || b.text.length > 5000 ||
       typeof b.comment !== 'string' || !b.comment.trim() || b.comment.length > 2000 ||
-      result === null || result.length > 20000) {
+      result === null || result.length > 80000) {
     return res.status(400).json({ error: 'bad_comment' });
   }
   try {

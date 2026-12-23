@@ -130,6 +130,11 @@
       // Increment 8: what became of the response (a code from the server).
       debug_outcome:   'What became of it:',
       debug_published: 'Published as a test node. Reload the page to see it on the graph:',
+      // The curator's send, handed to the response trial page (2026-12-23).
+      trial_taken:      'Curator: passed to the response trial page, where it is being tried. Nothing was sent to the server from here. Your words stay in this box.',
+      trial_busy:       'Curator: the response trial page is still working on the last one. Nothing was sent. Try again when it has finished.',
+      trial_no_code:    'Curator: the response trial page has no curation code entered. Nothing was sent.',
+      trial_not_a_text: 'Curator: the response trial page does not offer this node. Nothing was sent.',
     },
 
     // WHAT THE CHECKS FOUND (increment 3, 2026-12-20). Shown under the box as

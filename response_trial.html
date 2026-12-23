@@ -69,7 +69,7 @@
 <body>
 <main>
   <h1>Response trial</h1>
-  <p class="sub">Type an invented sentence to see what the client screening, server model 1 and model 2 (judging, then rewording) would do with it. Nothing typed here is published or logged. It is stored only if you send a comment on it (below the result). Please do not paste a real reader's words.</p>
+  <p class="sub">Type a response here, or send one from BD's own Respond box while this page is open, to see what the client screening, server model 1 and model 2 (judging, then rewording) do with it. Nothing is published unless you press “Publish this one” under a rewording. Nothing is logged. A trial is stored only if you send a comment on it (below the result). Please do not paste a real reader's words.</p>
 
   <label for="code">Curation code</label>
   <input id="code" type="password" autocomplete="off" inputmode="numeric" maxlength="8">
@@ -78,13 +78,13 @@
   <input id="find" type="search" autocomplete="off" placeholder="Type a few words to narrow the list below (for example: butterfly)">
   <select id="node" style="margin-top:6px"><option value="">Enter the curation code, then press here</option></select>
   <p class="meta" id="count"></p>
-  <label class="tick"><input id="follow" type="checkbox" checked><span>Follow BD: when you open a text in BD (in another window of this browser, with the curation code entered there too), choose it here.</span></label>
+  <label class="tick"><input id="follow" type="checkbox" checked><span>Follow BD: when you open a text in BD (in another window of this browser, with the curation code entered there too), choose it here. And when you press Send in BD's Respond box, bring the response here and try it; it is not sent to the server from BD.</span></label>
   <p class="meta" id="followed"></p>
   <label for="nodetext">The text chosen, in full (scroll to read)</label>
   <div id="nodetext" tabindex="0"></div>
 
   <label for="text">An invented response</label>
-  <textarea id="text" maxlength="2000" spellcheck="false"></textarea>
+  <textarea id="text" maxlength="5000" spellcheck="false"></textarea>
 
   <label class="tick"><input id="cloud" type="checkbox" checked><span>Ask the cloud models as well. What is left of the sentence after server model 1 is sent to the outside AI service. Judging costs a fraction of a cent; rewording on two cloud models costs about a cent or two.</span></label>
   <label class="tick"><input id="gold" type="checkbox" checked><span>Ask the gold standard as well: the cloud's most capable model rewords the sentence too, for comparison. It costs a few cents a sentence. (Only when the box above is ticked.)</span></label>
@@ -282,6 +282,48 @@
     no_judge: 'Not run: no judging step ran, so nothing was passed on.',
     gold_not_asked: 'Not asked: the box "Ask the gold standard as well" is not ticked.',
   });
+  // publishButton(b, w): under a usable rewording, the button that publishes
+  // exactly that text as a node under the text answered (a demonstration
+  // response; the curator is its final screen). One response is published
+  // once: after a success every such button on the page is switched off.
+  const PUBLISH_FAIL = {
+    gone: 'this trial is too old or was already published. Try the response again.',
+    limit_branch: 'this text has had its limit of new responses for today.',
+    parent_gone: 'the text it answers is no longer there.', parent_not_allowed: 'this node takes no response.',
+    publishing_off: 'publishing is switched off on the server.',
+  };
+  function publishButton(b, w) {
+    const btn = el('button', 'publish', 'Publish this one');
+    btn.type = 'button';
+    const line = el('p', 'found', '');
+    line.setAttribute('role', 'status');
+    btn.addEventListener('click', async () => {
+      if (!window.confirm('Publish this version on BD, for every reader, as “' + w.name + '”?')) return;
+      const all = Array.from(document.querySelectorAll('button.publish'));
+      all.forEach((x) => { x.disabled = true; });
+      line.textContent = 'Publishing…';
+      let res = null, j = null;
+      try {
+        res = await fetch('/api/response-trial-publish', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'X-BD-Curation-Code': codeEl.value },
+          body: JSON.stringify({ id: w.publish_id }),
+        });
+        j = await res.json();
+      } catch (_) {}
+      if (res && res.ok && j && typeof j.published === 'string') {
+        line.textContent = '✔ PUBLISHED under the text it answers. BD shows it without a reload.' +
+          (j.recorded ? '' : ' ✖ But the private record of it could NOT be written: tell Claude.');
+        btn.textContent = 'Published';
+        return;
+      }
+      line.textContent = '✖ NOT published: ' + (!res ? 'the server could not be reached.'
+        : res.status === 403 ? 'the curation code was not accepted.'
+        : (PUBLISH_FAIL[j && j.error] || 'the server refused (' + res.status + ').'));
+      if (!(j && j.error === 'gone')) all.forEach((x) => { x.disabled = false; });
+    });
+    b.appendChild(btn);
+    b.appendChild(line);
+  }
   function showReword(w) {
     const title = 'Model 2, rewording (' + (w.gold ? 'gold standard' : w.where) + ': ' + w.model + ')';
     if (w.not_run) { off(title, REWORD_NOT_RUN[w.not_run] || 'Not run.'); return; }
@@ -294,6 +336,7 @@
       b.appendChild(el('p', 'meta', 'What would be published, as a node named “' + w.name + '”:'));
       b.appendChild(el('div', 'quote', w.text));
       if (w.invitation !== 'none') b.appendChild(el('p', 'found', 'An invitation (' + w.invitation + ') was taken out. The last sentence is BD\'s own fixed sentence, added by the server, not by the model.'));
+      if (w.publish_id) publishButton(b, w);
     } else if (w.model_text) {
       b.appendChild(el('p', 'meta', 'What the model wrote (not used):'));
       b.appendChild(el('div', 'quote', w.model_text));
@@ -394,7 +437,7 @@
     }
     (r.reword || []).forEach(showReword);
     if (!(r.reword || []).length) outEl.appendChild(el('p', 'meta', 'Model 2\'s rewording step is switched off (stages.reword).'));
-    else outEl.appendChild(el('p', 'meta', 'The reworded text has had pattern checks only. The final screen, a second reading by a model before anything is published, is not built.'));
+    else outEl.appendChild(el('p', 'meta', 'The reworded text has had pattern checks only. The final screen, a second reading by a model before anything is published, is not built: for what you publish from this page, you are the final screen.'));
   }
 
   // The BD texts a trial sentence can answer. Fetched once the code is in.
@@ -464,12 +507,37 @@
     showChosen();
   }
   let channel = null;
+  // A RESPONSE SENT FROM BD'S OWN BOX (2026-12-23). The curator pressed Send
+  // in BD's Respond box (response_box.js), which offers the words here
+  // before sending them anywhere:
+  //   message: { type: 'response', id, uuid, text }   text = the words as typed
+  // This page answers at once, { type: 'response_taken', id } or
+  // { type: 'response_not_taken', id, why }, and when it takes the response
+  // it chooses the text, puts the words in the box and runs the trial. With
+  // no answer (Follow BD unticked, or this page closed) BD sends as before.
+  //   why: 'busy' (a trial is running), 'no_code', 'not_a_text'
+  function takeResponse(d) {
+    if (!followEl.checked || typeof d.text !== 'string' || typeof d.id !== 'string') return;
+    const uuid = d.uuid.toLowerCase();
+    const no = (why) => { try { channel.postMessage({ type: 'response_not_taken', id: d.id, why }); } catch (_) {} };
+    if (goEl.disabled) return no('busy');
+    if (!allTexts.length) return no('no_code');
+    if (!allTexts.some((t) => t.node === uuid)) return no('not_a_text');
+    if (nodeEl.value !== uuid) { if (findEl.value) findEl.value = ''; fillTexts(); nodeEl.value = uuid; }
+    showChosen();
+    textEl.value = d.text.slice(0, 5000);
+    try { channel.postMessage({ type: 'response_taken', id: d.id }); } catch (_) { return; }
+    followedEl.textContent = '✔ A response sent from BD\'s box was brought here and is being tried.';
+    run();
+  }
   try {
     if (typeof BroadcastChannel === 'function') {
       channel = new BroadcastChannel('bd-response-trial');
       channel.onmessage = (e) => {
         const d = e.data;
-        if (!d || d.type !== 'node' || typeof d.uuid !== 'string') return;
+        if (!d || typeof d.uuid !== 'string') return;
+        if (d.type === 'response') { takeResponse(d); return; }
+        if (d.type !== 'node') return;
         bdNode = { uuid: d.uuid.toLowerCase(), name: typeof d.name === 'string' ? d.name : '' };
         follow();
       };

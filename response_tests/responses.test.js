@@ -698,6 +698,16 @@ test('publish: the header block is four lines, then the text', () => {
   assert.strictEqual(lines[5], 'The river keeps its own counsel.');
 });
 
+test('publish: with no note the header is three lines and has no note line', () => {
+  const n = built(null, { text: 'Some words here.', name: 'An edited response by Anon', note: '' });
+  const lines = n.text.split('\n');
+  assert.strictEqual(lines[2], '%%bd_published 2026-12-20');
+  assert.strictEqual(lines[3], '');
+  assert.strictEqual(lines[4], 'Some words here.');
+  assert.strictEqual(n.note, '');
+  assert.ok(!/bd_note/.test(n.text));
+});
+
 test('publish: a name or note cannot break the header or start a directive', () => {
   const n = built(null, { text: 'Some words here.', name: 'A\n%%bd_node_url x', note: 'two\nlines [' });
   const lines = n.text.split('\n');

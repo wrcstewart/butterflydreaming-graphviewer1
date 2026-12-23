@@ -708,9 +708,56 @@ function onConfirm() {
   if (code) m.code = code;
   els.confirm.disabled = true;
   els.confirm.textContent = MSG.LABELS.sending;
-  state.sending = { node, timer: setTimeout(() => onResult({ node, code: 'could_not_send' }), 15000) };
-  try { ws.emit('msg', m); }
-  catch (_) { onResult({ node, code: 'could_not_send' }); }
+  const toServer = () => {
+    state.sending = { node, timer: setTimeout(() => onResult({ node, code: 'could_not_send' }), 15000) };
+    try { ws.emit('msg', m); }
+    catch (_) { onResult({ node, code: 'could_not_send' }); }
+  };
+  // THE CURATOR ONLY: offer the words to the response trial page first.
+  if (code) offerToTrial(node, els.box.value, toServer); else toServer();
+}
+
+// THE CURATOR'S SEND GOES TO THE TRIAL PAGE (the author, 2026-12-23). He
+// writes demonstration responses in this box, as a reader would, and studies
+// what the checking does with each on the response trial page
+// (/response-trial) before publishing from there. So, ONLY when a curation
+// code is entered, a send is first offered to that page on a
+// BroadcastChannel, which reaches only pages of this site open in this
+// browser: the words as typed go to his own other window and nowhere else.
+//   offerToTrial(node, text, otherwise)
+//     node       uuid of the node answered.
+//     text       the words as typed (the trial page strips them itself).
+//     otherwise  called if no trial page answers within 400 ms: the send
+//                goes to the server exactly as before.
+// The trial page answers { type: 'response_taken', id } or
+// { type: 'response_not_taken', id, why }. Either way nothing is sent to the
+// server and the words stay in the box, so he can change them and send again.
+// A reader's page never comes here: it has no curation code.
+function offerToTrial(node, text, otherwise) {
+  let channel = null, done = false;
+  const finish = (label) => {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    try { channel.close(); } catch (_) {}
+    if (!label) { otherwise(); return; }
+    els.confirm.textContent = MSG.LABELS.notice_confirm;
+    hideNotice();
+    setStatus(MSG.LABELS[label] || MSG.LABELS.trial_busy, true);
+  };
+  const timer = setTimeout(() => finish(null), 400);
+  try {
+    if (typeof BroadcastChannel !== 'function') { finish(null); return; }
+    const id = String(Date.now()) + '-' + Math.random().toString(36).slice(2);
+    channel = new BroadcastChannel('bd-response-trial');
+    channel.onmessage = (e) => {
+      const d = e.data;
+      if (!d || d.id !== id) return;
+      if (d.type === 'response_taken') finish('trial_taken');
+      else if (d.type === 'response_not_taken') finish('trial_' + d.why);
+    };
+    channel.postMessage({ type: 'response', id, uuid: node, text });
+  } catch (_) { finish(null); }
 }
 
 // The server's answer. A code, some numbers and, for the curator only, the

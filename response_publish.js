@@ -56,16 +56,20 @@ function oneLine(s, max) {
     .trim().slice(0, max);
 }
 
-// THE HEADER BLOCK: four lines at the top of a response node's text.
+// THE HEADER BLOCK: the lines at the top of a response node's text.
 //   name  the node's name.        url   its address (butterflydreaming.org/n/<uuid>).
-//   date  YYYY-MM-DD.             note  one sentence about the node.
+//   date  YYYY-MM-DD.             note  one sentence about the node, or ''.
+// Four lines with a note, three without: a reworded response has no note
+// (the author, 2026-12-23), and an empty note line is not written.
 function headerBlock(h) {
-  return [
+  const lines = [
     '%%bd_node_name ' + oneLine(h.name, 120),
     '%%bd_node_url https://' + h.url,
     '%%bd_published ' + h.date,
-    '%%bd_note ' + oneLine(h.note, 300),
-  ].join('\n');
+  ];
+  const note = oneLine(h.note, 300);
+  if (note) lines.push('%%bd_note ' + note);
+  return lines.join('\n');
 }
 
 function dateOf(ms) {
