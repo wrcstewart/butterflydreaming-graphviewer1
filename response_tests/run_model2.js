@@ -139,6 +139,14 @@ async function main() {
   const models = [];
   const maxDollars = Number(arg('max-dollars', '1')) || 1;
   let spent = 0;                       // dollars, every cloud call of this run
+  // THE MONTH'S TOTAL (2026-12-23, the author: "join them up so you can
+  // easily be aware of how much is being spent in total"). Every cloud call
+  // made here is added to the SERVER's own running total, and the server's
+  // monthly limit stops this run as it stops the server.
+  const { createSpend } = require('../response_stages/spend_limit.js');
+  const { loadResponseSettings, privateFilePath } = require('../response_settings.js');
+  const monthly = createSpend({ file: path.join(path.dirname(privateFilePath()), 'model2_spend.json'),
+                                limit: loadResponseSettings().settings.spend.cloud_monthly_dollars });
   for (const full of names) {
     const cloud = /^cloud:(.+)$/.exec(full);
     const m = /^(.*?)([+-])think$/.exec(full);
@@ -155,7 +163,7 @@ async function main() {
     const col = { name: full, ms: [], dollars: cloud ? 0 : null, tokensIn: 0, tokensOut: 0, unpriced: false, cut: 0 };
     for (const row of rows) {
       if (!row.read) { row.results.push(null); continue; }
-      if (cloud && spent >= maxDollars) {
+      if (cloud && (spent >= maxDollars || !monthly.allowed())) {
         // The run's spending limit is reached: not asked, shown as no answer.
         row.results.push({ outcome: 'failed', reason: 'stage_failed', reasons: ['not asked: spending limit of the run'], answer: null,
                            rude_words: false, invites_contact: false, ms: 0 });
@@ -168,11 +176,13 @@ async function main() {
       if (cloud && r.usage) {
         const c = cost(cloud[1], r.usage);
         if (c === null) col.unpriced = true; else { col.dollars += c; spent += c; }
+        monthly.add(c === null ? 0.01 : c);          // a cost that cannot be worked out counts as a cent
         col.tokensIn += r.usage.input_tokens; col.tokensOut += r.usage.output_tokens;
       }
     }
     models.push(col);
-    console.log('model 2 measured: ' + full + (cloud ? ' (cost $' + col.dollars.toFixed(4) + (col.cut ? ', ' + col.cut + ' not asked: limit reached' : '') + ')' : ''));
+    if (cloud) { const t = monthly.total(); console.log('the month so far, server and tests together: ' + (t ? '$' + t.dollars.toFixed(4) + ' of $' + monthly.limit : 'total unreadable')); }
+    console.log('model 2 measured: ' + full + (cloud ? ' (cost $' + col.dollars.toFixed(4) + (col.cut ? ', ' + col.cut + ' not asked: limit reached (of the run or of the month)' : '') + ')' : ''));
   }
   rows.forEach((r) => { r.results = r.results.slice(0, models.length); });
 

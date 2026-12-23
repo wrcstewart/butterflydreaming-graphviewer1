@@ -6,6 +6,13 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-23 — one spending total for the server and the test command
+
+- `response_tests/run_model2.js` now adds each cloud call's cost to the
+  server's own monthly total and is stopped by the server's monthly limit,
+  as well as by its own limit for a run. One figure covers all spending on
+  the outside service. Canaries GREEN, build 2026-12-23e.
+
 ## 2026-12-23 — "Zeno" is always left in
 
 - `KNOWN_NAMES` in `response_checks.js`: single names always left in,
