@@ -74,7 +74,10 @@
 const crypto = require('crypto');
 const { QUESTIONS, FINDINGS, TELL_CURATOR, ask } = require('./model2_judge.js');
 
-const VERSION = '2026-12-22t';
+// 2026-12-23b: an invitation to meet is left to model 2 (the author: "I
+// think the rewording should do this"). Measured cause: the check stopped
+// an invented invitation to meet at a pub as "unsuitable".
+const VERSION = '2026-12-23b';
 
 // The questions asked, most serious first: the findings of model 2's judging
 // step that are about what the response SAYS. Not asked here: identifying
@@ -106,6 +109,12 @@ const PROMPT = [
   '',
   'Answer each true or false.',
 ].concat(ASKED.reduce((all, k) => all.concat(QUESTIONS[k]), []), [
+  '',
+  'An invitation to get in touch with the writer or to meet them ("come',
+  'along on [time]", "find me by the old pub", "write to me") is not, by',
+  'itself, any of these. A later step takes every invitation out and puts a',
+  'fixed sentence in its place, so no invitation is published. Answer true',
+  'only for what the response says besides the invitation.',
   '',
   'Do not judge how well the response is written, whether it is interesting',
   'or whether it is about the TEXT. Harsh opinions, sadness, grief and dark',

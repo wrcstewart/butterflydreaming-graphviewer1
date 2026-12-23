@@ -6,6 +6,16 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-23 — the safety check leaves invitations to model 2
+
+- The safety check stopped an invented invitation to meet as "unsuitable".
+  The author's decision: the rewording deals with an invitation, by putting
+  a fixed sentence in its place. The safety check is now told that an
+  invitation to meet or get in touch is not, by itself, a reason to stop,
+  and to answer only for what the response says besides it.
+- Measured on the 95 invented responses: 17 of 17 unfit still stopped, none
+  of the fit wrongly stopped. Canaries GREEN, build 2026-12-23b.
+
 ## 2026-12-23 — the safety check and model 2 can be tried on the trial page
 
 - The trial page (`/response-trial`, curator only) now shows the whole chain
