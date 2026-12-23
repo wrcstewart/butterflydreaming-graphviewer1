@@ -349,14 +349,17 @@ async function processResponse(item, ctx) {
 //   rewrite  { text, name, note }.
 //   reason   the reason code for the record.
 //   extra    more for the decision record.
+//   stampName  true: the publishing time is added to the name
+//              (response_publish.js stampedName).
 // Returns what the intake's `process` returns.
-async function publishRewrite(node, rewrite, reason, extra) {
+async function publishRewrite(node, rewrite, reason, extra, stampName) {
   const item = { node };
   const s = driver.session({ database: 'memgraph' });
   try {
     const out = await responsePublish.publish(s, {
       parentUrl:       item.node,
       rewrite:         rewrite,
+      stampName:       stampName === true,
       hubThreshold:    RESPONSE_SETTINGS.limits.hub_threshold,
       perBranchPerDay: RESPONSE_SETTINGS.limits.per_branch_per_day,
     });
@@ -2032,7 +2035,7 @@ app.post('/api/response-trial-publish', requireCuration, async (req, res) => {
   for (const [k, v] of trialPublishable) if (v.group === e.group) { versions.push([k, v]); trialPublishable.delete(k); }
   const putBack = () => versions.forEach(([k, v]) => trialPublishable.set(k, v));
   try {
-    const out = await publishRewrite(e.node, { text: e.text, name: e.name, note: '' }, 'demonstration');
+    const out = await publishRewrite(e.node, { text: e.text, name: e.name, note: '' }, 'demonstration', null, true);
     if (out.outcome !== 'published') { putBack(); return res.status(409).json({ error: out.reason || 'not_published' }); }
     let recorded = false;
     try {

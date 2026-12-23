@@ -6,6 +6,14 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-23 — a reworded response is named with the time it was published
+
+- The name is now "An edited response, 23 Dec 2026, 16:42 UTC" (was "An
+  edited response by Anon"): every such node had the same name. UTC, to the
+  minute, at the author's word. On the graph the date and time sit under
+  the name. The one demonstration already saved was renamed to match.
+  125 tests pass. Canaries RED, build 2026-12-23m.
+
 ## 2026-12-23 — trial page: a rating for each rewording
 
 - Under each rewording, a drop-down: Not rated, or 0 to 10. The ratings go

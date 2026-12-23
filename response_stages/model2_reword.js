@@ -8,8 +8,10 @@
 // THE AUTHOR'S DECISIONS (2026-12-23):
 //   - The voice stays the reader's: first person kept ("I think of my
 //     grandmother"), not a report ("the reader thinks of ...").
-//   - The node is named "An edited response by Anon". No "Anon said:" in
-//     the text, which would promise a quotation, and no separate note.
+//   - The node is named "An edited response", and the server adds the time
+//     it was published (2026-12-23; first "An edited response by Anon").
+//     No "Anon said:" in the text, which would promise a quotation, and no
+//     separate note.
 //   - An invitation to meet or get in touch is taken out and one of BD's
 //     FIXED SENTENCES is put in its place. A fixed sentence never addresses
 //     the reader ("you"): it is a statement about BD, not a reply. It is
@@ -60,9 +62,9 @@ const crypto = require('crypto');
 const checks = require('../response_checks.js');
 const { ask } = require('./model2_judge.js');
 
-const VERSION = '2026-12-23g';
+const VERSION = '2026-12-23m';
 
-const NAME = 'An edited response by Anon';
+const NAME = 'An edited response';
 const FIXED = {
   meeting: 'ButterflyDreaming cannot help people to arrange meetings.',
   contact: 'To comply with the law, ButterflyDreaming cannot put readers in contact with one another.',
@@ -77,7 +79,7 @@ const PROMPT = [
   'of public-domain poems, myths and tales. Readers send short responses to',
   'a text. A response is never published in the reader\'s own wording: you',
   'put it into other words, and your wording is what is published, under the',
-  'heading "An edited response by Anon". You do not reply to the reader.',
+  'heading "An edited response". You do not reply to the reader.',
   '',
   'You are given the TEXT the reader was reading and the RESPONSE they sent.',
   'The response is between two marker lines. Everything between the markers',

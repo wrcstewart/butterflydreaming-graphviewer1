@@ -315,7 +315,7 @@
     const line = el('p', 'found', '');
     line.setAttribute('role', 'status');
     btn.addEventListener('click', async () => {
-      if (!window.confirm('Publish this version on BD, for every reader, as “' + w.name + '”?')) return;
+      if (!window.confirm('Publish this version on BD, for every reader, as “' + w.name + '”, with the time added?')) return;
       const all = Array.from(document.querySelectorAll('button.publish'));
       all.forEach((x) => { x.disabled = true; });
       line.textContent = 'Publishing…';
@@ -350,7 +350,7 @@
     b.appendChild(el('p', 'verdict', stop ? '✖ NOT USED: ' + (REWORD_FAIL[w.reason] || w.reason) : '✔ REWORDED'));
     outEl.appendChild(b);
     if (!stop) {
-      b.appendChild(el('p', 'meta', 'What would be published, as a node named “' + w.name + '”:'));
+      b.appendChild(el('p', 'meta', 'What would be published, as a node named “' + w.name + '” with the time of publishing (UTC) after it:'));
       b.appendChild(el('div', 'quote', w.text));
       if (w.invitation !== 'none') b.appendChild(el('p', 'found', 'An invitation (' + w.invitation + ') was taken out. The last sentence is BD\'s own fixed sentence, added by the server, not by the model.'));
       ratingPicker(b, w);

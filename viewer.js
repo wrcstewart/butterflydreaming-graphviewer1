@@ -2552,7 +2552,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-23l' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-23m' };
 
 let bdViewTitleText = '';
 
@@ -4415,7 +4415,13 @@ function getTextNodeLabel(props) {
   // 2026-12-20 — a published RESPONSE is marked in its label, "↳ name": an
   // arrow that says "this answers something". The clipped corners alone are
   // too slight at this size to tell it from a text (see the style rule).
-  if (props.source === 'response') return '\u21B3 ' + (props.name || 'Response');
+  // 2026-12-23 — a reworded response's name ends with the time it was
+  // published ("An edited response, 23 Dec 2026, 16:42 UTC": see
+  // response_publish.js stampedName). The label puts that on its own line.
+  if (props.source === 'response') {
+    const stamped = /^(.*), (\d{1,2} [A-Z][a-z]{2} \d{4}, \d\d:\d\d UTC)$/.exec(props.name || '');
+    return '\u21B3 ' + (stamped ? stamped[1] + '\n' + stamped[2] : (props.name || 'Response'));
+  }
   if (props.name) return stripBdPrefix(props.name);
   if (props.source_text) return shortText(stripBdPrefix(props.source_text), 4);
   return shortText(props.text, 4);

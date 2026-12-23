@@ -72,6 +72,20 @@ function headerBlock(h) {
   return lines.join('\n');
 }
 
+// THE TIME IN A RESPONSE'S NAME (the author, 2026-12-23). Every reworded
+// response has the same name, so the time it was published is added to tell
+// them apart: "An edited response, 23 Dec 2026, 16:42 UTC". Always UTC, to
+// the minute (his decision). viewer.js breaks the graph label at the first
+// comma, so the date and time sit on a line of their own.
+//   stampedName(name, ms)   name = the bare name; ms = the publishing time.
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const STAMP = /^(.*), (\d{1,2} [A-Z][a-z]{2} \d{4}, \d\d:\d\d UTC)$/;
+function stampedName(name, ms) {
+  const d = new Date(ms);
+  return oneLine(name, 90) + ', ' + d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()] + ' ' + d.getUTCFullYear() + ', ' +
+         String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0') + ' UTC';
+}
+
 function dateOf(ms) {
   const d = new Date(ms);
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' +
@@ -176,7 +190,9 @@ async function publish(session, o) {
       return { ok: false, reason: 'parent_not_allowed' };
     }
 
-    const props = buildNode({ uuid, parent, rewrite: o.rewrite, now });
+    // o.stampName: the publishing time is added to the name (stampedName).
+    const rewrite = o.stampName ? Object.assign({}, o.rewrite, { name: stampedName(o.rewrite && o.rewrite.name, now) }) : o.rewrite;
+    const props = buildNode({ uuid, parent, rewrite, now });
 
     // The daily cap on new nodes for this branch.
     const cr = await tx.run(
@@ -319,5 +335,5 @@ async function setNamesAllowed(session, url, on, o) {
   });
 }
 
-module.exports = { publish, unpublish, setNamesAllowed, buildNode, headerBlock, placement,
+module.exports = { publish, unpublish, setNamesAllowed, buildNode, headerBlock, placement, stampedName, STAMP,
                    toUrl, SOURCE, HUB_SOURCE, HUB_KIND, HUB_NAME, PREFIX };

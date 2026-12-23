@@ -708,6 +708,16 @@ test('publish: with no note the header is three lines and has no note line', () 
   assert.ok(!/bd_note/.test(n.text));
 });
 
+test('publish: the publishing time is added to a name in UTC, to the minute', () => {
+  const ms = Date.UTC(2026, 11, 23, 6, 5, 59);
+  const name = PUB.stampedName('An edited response', ms);
+  assert.strictEqual(name, 'An edited response, 23 Dec 2026, 06:05 UTC');
+  const m = PUB.STAMP.exec(name);
+  assert.strictEqual(m[1], 'An edited response');
+  assert.strictEqual(m[2], '23 Dec 2026, 06:05 UTC');
+  assert.strictEqual(PUB.STAMP.exec('Test response (3)'), null);
+});
+
 test('publish: a name or note cannot break the header or start a directive', () => {
   const n = built(null, { text: 'Some words here.', name: 'A\n%%bd_node_url x', note: 'two\nlines [' });
   const lines = n.text.split('\n');
@@ -1649,7 +1659,7 @@ test('rewording: the model writes, the code adds the fixed sentence and holds th
   let r = await mk({ text: 'Reading this, I am reminded of my grandmother and the humble places water seeks out.', invitation: 'meeting' }, { capture: sent })
     .run(RESP, TEXT, { invites_contact: true, rude_words: false }, new Set(['Tao']));
   assert.strictEqual(r.outcome, 'reworded');
-  assert.strictEqual(r.name, 'An edited response by Anon');
+  assert.strictEqual(r.name, 'An edited response');
   assert.strictEqual(r.text, 'Reading this, I am reminded of my grandmother and the humble places water seeks out. ButterflyDreaming cannot help people to arrange meetings.');
   assert.strictEqual(r.invitation, 'meeting');
   // The response is fenced; the instructions hold none of it; the judge's note is passed.
