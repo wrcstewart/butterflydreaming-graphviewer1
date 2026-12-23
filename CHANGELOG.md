@@ -6,6 +6,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-23 — trial page: what model 2 read is shown once, above both boxes
+
+- It was shown in the local box only, so the cloud box looked as if the
+  cloud model had read something else. Both read the same text.
+  Canaries BLUE, build 2026-12-23f.
+
 ## 2026-12-23 — one spending total for the server and the test command
 
 - `response_tests/run_model2.js` now adds each cloud call's cost to the

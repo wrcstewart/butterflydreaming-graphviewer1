@@ -259,10 +259,9 @@
     if (sc.tell_curator) b.appendChild(el('p', 'found', 'The curator would be told of this one.'));
     b.appendChild(el('p', 'meta', 'Time ' + (sc.ms / 1000).toFixed(1) + ' s. ' + sc.version));
   }
-  // showJudge(where, j, read): one of model 2's two boxes. `where` is
-  // 'local' or 'cloud'; `j` is what the server answered for it; `read` the
-  // text it was given.
-  function showJudge(where, j, read) {
+  // showJudge(where, j): one of model 2's two boxes. `where` is 'local' or
+  // 'cloud'; `j` is what the server answered for it.
+  function showJudge(where, j) {
     const model = j && j.version ? j.version.split('/').slice(2).join('/') : '';
     const title = 'Model 2, judging (' + where + (model ? ': ' + model : '') + ')';
     if (!j || j.not_run) { off(title, NOT_RUN[j && j.not_run] || 'Not run.'); return; }
@@ -273,7 +272,6 @@
     b.appendChild(el('p', 'verdict', (stop ? '✖ ' : '✔ ') + (words[j.outcome] || j.outcome) +
       (j.outcome === 'decline' ? ': ' + (j.reasons || []).map((k) => REASON[k] || k).join('; ') : '')));
     outEl.appendChild(b);
-    if (read) { b.appendChild(el('p', 'meta', 'The model read:')); b.appendChild(el('div', 'quote', read)); }
     if (j.answer) {
       b.appendChild(el('p', 'meta', foundLine(j.answer)));
       b.appendChild(el('p', 'meta', 'How it relates to the text: ' + (RELATED[j.answer.relatedness] || j.answer.relatedness) + '.' +
@@ -333,9 +331,19 @@
         'Switched off (stages.local_model is "' + r.switches.local_model + '").');
     }
 
+    // What model 2 was given, shown ONCE above its two boxes: both read the
+    // same text. (2026-12-23: it was shown in the local box only, and the
+    // author took the cloud model to have read something else.)
     const m2 = r.model2 || {};
-    showJudge('local', m2.local, m2.read);
-    showJudge('cloud', m2.cloud, m2.local && !m2.local.not_run ? null : m2.read);
+    if (m2.read) {
+      const rb = el('div', 'stage');
+      rb.appendChild(el('h2', '', 'What model 2 read'));
+      rb.appendChild(el('p', 'meta', 'The response as server model 1 left it. The local model and the cloud model below were both given exactly this, and nothing else of the response.'));
+      rb.appendChild(el('div', 'quote', m2.read));
+      outEl.appendChild(rb);
+    }
+    showJudge('local', m2.local);
+    showJudge('cloud', m2.cloud);
     if (r.spend) {
       outEl.appendChild(el('p', 'meta', r.spend.dollars === null
         ? 'The cloud model\'s spending total could not be read, so the cloud model is stopped.'
