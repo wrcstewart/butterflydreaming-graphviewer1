@@ -2592,7 +2592,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-24i' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-24j' };
 
 let bdViewTitleText = '';
 
@@ -5415,6 +5415,20 @@ function buildStyle() {
       }
     },
     {
+      // 2026-12-24 — THE PART BEFORE (see applySeqSignals and the note at
+      // edge.title-edge). The line from the passage read before this one, in
+      // reading order, into the passage being read: solid, and thicker than
+      // an ordinary hop (0.7) but thinner than the dotted way on (2.5).
+      selector: 'edge.pred-edge',
+      style: {
+        'line-style': 'solid',
+        'width': 1.8,
+        'opacity': 0.8,
+        'arrow-scale': 0.9,
+        'z-index': 14,
+      }
+    },
+    {
       // 2026-08-16 — reading-spine signalling (see applySeqSignals). ONLY the
       // central (just-tapped) node's forward hop to its successor is marked
       // (tap 19 → arrow 19→20), pointing the way to the next node. Class applied
@@ -5604,17 +5618,27 @@ function buildStyle() {
       // work: the title view shows EVERY passage in order with the filtered ones
       // marked, which the gateway view cannot show at all.
       //
-      // Head on the TITLE, since that is where it takes you. Neutral grey, the
-      // title label's own colour, so the edge belongs to the thing it leads to —
-      // and 0.7 so it can be seen through rather than blocking what it crosses.
+      // 2026-12-24 — THE HEAD IS ON THE PASSAGE, and the line is THIN (the
+      // author: pointing at the title "seems semantically the wrong way
+      // round - we already know we are at the text node in question"; "title
+      // node semantically more distant, predecessor quite important and of
+      // course the successor thick dotted to indicate a path to follow").
+      // So the three lines at a passage read one way: the title (thin) and
+      // the part before (pred-edge, medium) lead IN to it, and the dotted
+      // line (seq-edge, thick) leads ON. It was width 4 with its head on the
+      // title, "since that is where it takes you"; tapping the title still
+      // takes you there. The edge runs passage -> title in the database, so
+      // the head on the passage is the SOURCE arrow. Neutral grey, the title
+      // label's own colour.
       selector: 'edge.title-edge',
       style: {
         'line-style': 'solid',
-        'width': 4,
+        'width': 1,
         'line-color': '#b9bec6',
-        'target-arrow-color': '#b9bec6',
-        'target-arrow-shape': 'triangle',
-        'source-arrow-shape': 'none',
+        'source-arrow-color': '#b9bec6',
+        'source-arrow-shape': 'triangle',
+        'target-arrow-shape': 'none',
+        'arrow-scale': 0.8,
         'opacity': 0.7,
         'z-index': 25,
       }
@@ -5948,6 +5972,7 @@ function applySeqSignals(cy, centralNode) {
   cy.edges('.jh-target').removeClass('jh-target');
   cy.edges('.jh-source').removeClass('jh-source');
   cy.edges('.seq-edge').removeClass('seq-edge');
+  cy.edges('.pred-edge').removeClass('pred-edge');
   cy.nodes('.seq-successor').removeClass('seq-successor');
   cy.edges('.title-edge').removeClass('title-edge');
   cy.edges('.fc-edge').removeClass('fc-edge');
@@ -5980,6 +6005,16 @@ function applySeqSignals(cy, centralNode) {
     e.visible() && e.target().visible()
   );
   fwd.addClass('seq-edge');
+  // The part before: the hop INTO this passage from another passage (not
+  // from its title page or gateway, which have a line of their own, and not
+  // a response edge). Style at edge.pred-edge.
+  centralNode.connectedEdges('edge[type="CHILD"]').filter(e =>
+    e.target().id() === centralNode.id() &&
+    !isResponseEdge(e) &&
+    e.source().data('type') === 'TextNode' &&
+    !e.source().data('gateway') && !e.source().data('section_title') &&
+    e.source().visible()
+  ).addClass('pred-edge');
   fwd.targets().addClass('seq-successor');
 
   // 2026-08-31 — the two edges that say what this passage BELONGS to, marked so

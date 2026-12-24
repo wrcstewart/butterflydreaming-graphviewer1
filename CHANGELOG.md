@@ -6,6 +6,17 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — the three lines at a passage
+
+- The author: the line to the title pointed AT the title, "semantically the
+  wrong way round"; the title is the more distant thing, the part before
+  matters more, and the dotted line on is the path to follow. So: the title
+  line is thin (1, was 4) with its head on the passage; the line from the
+  part before is a new solid medium line (1.8, `edge.pred-edge`); the
+  dotted line to the next part is unchanged (2.5). The two solid lines lead
+  in, the dotted one leads on. Checked by tapping in a headless browser.
+  Canaries GREEN, build 2026-12-24j.
+
 ## 2026-12-24 — word-cloud look: lines at 0.05, not 0
 
 - With the cluster lines at opacity 0 the clusters' positions "went wild":
