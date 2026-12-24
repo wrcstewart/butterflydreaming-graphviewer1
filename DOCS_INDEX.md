@@ -71,6 +71,38 @@ Keep this current when adding a doc. One line is enough.
 | **SR_Editor_Rules_v0.1.md** | 08-13 | Speech-recognition editor interaction rules. Built as a separate page (`sr_editor.html`). |
 | **BD_SR_Editor_Design_Notes_v0.1.md** | 08-13 | Companion design notes to the above. |
 
+## The response system — code (added 2026-12-24)
+
+A reader sends a response to a text; BD strips and checks it, rewords it and
+publishes a node of its own. The design documents, the brief and the session
+record are PRIVATE and are not in this repository. `CHANGELOG.md` has the
+dated account; each file's own header says what it does and why.
+
+| file | what it is |
+|---|---|
+| **response_box.js** | The reader's Respond window: drafts, the notice, the pattern checks as they type, sending. With a curation code, a send is offered to the trial page first. |
+| **response_checks.js** | The pattern checks (the client screening). The same file runs on the page and on the server. |
+| **response_messages.js** | Every word shown to a reader, and the notice. The one file a solicitor reads. |
+| **response_settings.js** / **response_config.example.js** | The settings and their limits; the private settings file lives outside this folder. |
+| **response_intake.js** | Receives a send: limits, the server's repeat of the checks, the decision record. |
+| **response_publish.js** | The one place a response becomes a node: hubs, names, the notice lines, the fixed sentence's removal, unpublishing. |
+| **response_node_info.js** | Whether a node has a Respond box; which nodes' words the checks leave in. |
+| **response_referrals.js** / **response_mail.js** | Responses referred to the curator, and the email that says one is waiting (it carries no response text). |
+| **response_trial.html** | The curator's trial page: every part's result for one response, ratings, comments, and "Publish this one". |
+| **response_stages/name_judge.js** | Local: puts back single names of public knowledge that the checks took out. |
+| **response_stages/safety_check.js** | Local: reads a response for unfit content before anything more is stripped. |
+| **response_stages/entity_model.js** / **entity_service.py** | Local: the small remover (names and places). |
+| **response_stages/local_model.js** | Local: the large remover (identifying and meeting detail with no name in it). |
+| **response_stages/model2_judge.js** | Model 2's judging step, local or cloud; the questions, the prices, the shared model-calling code. |
+| **response_stages/model2_reword.js** | Model 2's rewording step; BD's fixed sentences and how long they stay. |
+| **response_stages/seed_check.js** | The same safety questions asked of BD's own seed texts: a report for the curator, nothing more. |
+| **response_stages/spend_limit.js** | The server's own monthly limit on cloud spending. |
+| **response_stages/stand_in_rewrite.js** | The stand-in used before the rewording existed; still on the real path until that is wired in. |
+| **response_tests/responses.test.js** | The tests: `node --test response_tests/responses.test.js`. |
+| **response_tests/run_test_set.js** / **run_model2.js** | Measure the removers and the judges against a private set of invented responses. |
+| **response_tests/run_seed_check.js** | Runs the seed check over every seed text and writes the private report. |
+| **response_tests/rating_stats.js** | Counts the curator's ratings of the rewording models. Numbers only. |
+
 ## Operations
 
 | file | what it is |
