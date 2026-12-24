@@ -157,7 +157,7 @@ const { createSafetyCheck }     = require('./response_stages/safety_check');
 const { createJudge, cost: judgeCost } = require('./response_stages/model2_judge');
 const { createSpend }           = require('./response_stages/spend_limit');
 const { createNameJudge }       = require('./response_stages/name_judge');
-const { createRewriter }        = require('./response_stages/model2_reword');
+const { createRewriter, FIXED: FIXED_SENTENCES, FIXED_DAYS } = require('./response_stages/model2_reword');
 
 // ── LIVE UPDATE (2026-12-20) ──────────────────────────────────────────────
 // The author: a new node not showing until the page is reloaded "is serious".
@@ -370,6 +370,28 @@ async function publishRewrite(node, rewrite, reason, extra, stampName) {
              extra: Object.assign({ node_published: out.url }, extra || {}) };
   } finally { await s.close(); }
 }
+
+// THE FIXED SENTENCE GOES AFTER FIXED_DAYS (the author, 2026-12-24: "Leave it
+// for 7 days. Yes if nothing left remove"). Looked at when the server starts
+// and every hour: each response node whose time is up loses BD's sentence
+// about meetings or contact, and a node that was nothing else is removed.
+// Open pages are told, as for any publish or removal. Counts are logged,
+// never text.
+async function sweepFixedSentences() {
+  const s = driver.session({ database: 'memgraph' });
+  try {
+    const out = await responsePublish.expireFixed(s, { sentences: [FIXED_SENTENCES.meeting, FIXED_SENTENCES.contact] });
+    if (out.changed.length) announceCorpus(out.changed);
+    out.removed.forEach((r) => announceCorpus([r.url, r.parent, r.hung_from], true));
+    if (out.changed.length || out.removed.length) {
+      console.log('[responses] fixed sentences taken out of ' + out.changed.length + ' node(s); ' + out.removed.length + ' node(s) that held nothing else removed');
+    }
+  } catch (err) {
+    console.warn('[responses] the fixed-sentence sweep failed (' + (err && err.name || 'error') + ')');
+  } finally { await s.close(); }
+}
+setTimeout(sweepFixedSentences, 60 * 1000).unref();
+setInterval(sweepFixedSentences, 3600 * 1000).unref();
 
 const responseIntake = createIntake({
   settings: RESPONSE_SETTINGS,
@@ -1983,7 +2005,7 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
       if (r.outcome === 'reworded' && answered && RESPONSE_SETTINGS.responses.publishing) {
         // `result`: the whole of this trial's answer (every part's result),
         // kept with the record if this version is published.
-        head.publish_id = rememberPublishable({ group, node: answered, text: r.text, name: r.name,
+        head.publish_id = rememberPublishable({ group, node: answered, text: r.text, name: r.name, invitation: r.invitation,
                                                 model: w.model, where: w.where, gold: w.gold === true, read, result: out });
       }
       return Object.assign(head, { outcome: r.outcome, reason: r.reason, text: r.text, model_text: r.model_text, name: r.name,
@@ -2035,7 +2057,11 @@ app.post('/api/response-trial-publish', requireCuration, async (req, res) => {
   for (const [k, v] of trialPublishable) if (v.group === e.group) { versions.push([k, v]); trialPublishable.delete(k); }
   const putBack = () => versions.forEach(([k, v]) => trialPublishable.set(k, v));
   try {
-    const out = await publishRewrite(e.node, { text: e.text, name: e.name, note: '' }, 'demonstration', null, true);
+    // An invitation was taken out and BD's fixed sentence put in: the node
+    // records it, and when the sentence is to go (sweepFixedSentences).
+    const fixed = (e.invitation && e.invitation !== 'none')
+      ? { kind: e.invitation, until: Date.now() + FIXED_DAYS * 24 * 3600 * 1000 } : null;
+    const out = await publishRewrite(e.node, { text: e.text, name: e.name, note: '', fixed }, 'demonstration', null, true);
     if (out.outcome !== 'published') { putBack(); return res.status(409).json({ error: out.reason || 'not_published' }); }
     let recorded = false;
     try {

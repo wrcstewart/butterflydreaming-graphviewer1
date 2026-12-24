@@ -169,6 +169,13 @@ function checkText(text, response, allow) {
   return { ok: true, reason: null, found: null };
 }
 
+// HOW LONG A FIXED SENTENCE STAYS IN A PUBLISHED NODE (the author, 2026-12-24:
+// "Leave it for 7 days. Yes if nothing left remove"; and on 2026-12-23, "we
+// dont want the system littered with warning sentences"). After this many
+// days the server takes the sentence out of the node; a node that was
+// nothing but the sentence is removed. See expireFixed in response_publish.js.
+const FIXED_DAYS = 7;
+
 // withFixed(text, invitation): the text to publish, BD's fixed sentence(s)
 // added after it where an invitation was taken out.
 function withFixed(text, invitation) {
@@ -247,5 +254,5 @@ function createRewriter(opts) {
   return { run, PROMPT };
 }
 
-module.exports = { createRewriter, checkText, copied, withFixed, inForm, FORM, PROMPT, FIXED, NAME, INVITATION,
+module.exports = { createRewriter, checkText, copied, withFixed, inForm, FORM, PROMPT, FIXED, FIXED_DAYS, NAME, INVITATION,
                    MAX_CHARS, MAX_COPIED, VERSION };

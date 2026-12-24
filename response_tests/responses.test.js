@@ -1775,3 +1775,38 @@ test('seed check: an answer out of form is a failed reading, never "nothing foun
   assert.strictEqual((await mk(good).run('   ', '')).ok, false);                       // nothing to read
   assert.strictEqual((await SEED.createSeedCheck({ backend: 'cloud', model: 'x' }).run('A passage.', '')).ok, false);   // no key
 });
+
+// ── THE FIXED SENTENCE IS TEMPORARY (2026-12-24: seven days) ────────────────
+test('fixed sentence: taken off the end of the prose; the header stays', () => {
+  const R = require('../response_stages/model2_reword.js');
+  assert.strictEqual(R.FIXED_DAYS, 7);
+  const head = '%%bd_node_name An edited response, 24 Dec 2026, 10:00 UTC\n%%bd_node_url https://x\n%%bd_published 2026-12-24';
+  const one = PUB.stripFixed(head + '\n\n' + R.withFixed('The water in it reminds me of home.', 'meeting'), [R.FIXED.meeting, R.FIXED.contact]);
+  assert.strictEqual(one.text, head + '\n\nThe water in it reminds me of home.');
+  assert.strictEqual(one.empty, false);
+  assert.strictEqual(one.changed, true);
+  const both = PUB.stripFixed(head + '\n\n' + R.withFixed('A thought.', 'both'), [R.FIXED.meeting, R.FIXED.contact]);
+  assert.strictEqual(both.text, head + '\n\nA thought.');
+});
+
+test('fixed sentence: a node that was nothing else is left empty, to be removed', () => {
+  const R = require('../response_stages/model2_reword.js');
+  const head = '%%bd_node_name X\n%%bd_node_url https://x\n%%bd_published 2026-12-24';
+  const out = PUB.stripFixed(head + '\n\n' + R.withFixed('', 'contact'), [R.FIXED.meeting, R.FIXED.contact]);
+  assert.strictEqual(out.empty, true);
+  assert.strictEqual(out.text, head);
+  // A text without the sentence (edited by hand) is left as it is.
+  const kept = PUB.stripFixed(head + '\n\nSome words.', [R.FIXED.meeting, R.FIXED.contact]);
+  assert.strictEqual(kept.changed, false);
+  assert.strictEqual(kept.text, head + '\n\nSome words.');
+});
+
+test('publish: a node records its fixed sentence and when it goes', () => {
+  const n = built(null, { text: 'Some words. ButterflyDreaming cannot help people to arrange meetings.', name: 'An edited response', note: '',
+                          fixed: { kind: 'meeting', until: 1800000000000 } });
+  assert.strictEqual(n.fixed_sentence, 'meeting');
+  assert.strictEqual(n.fixed_until, 1800000000000);
+  const plain = built(null, { text: 'Some words.', name: 'An edited response', note: '' });
+  assert.strictEqual(plain.fixed_sentence, undefined);
+  assert.strictEqual(built(null, { text: 'Some words.', name: 'X', note: '', fixed: { kind: 'nonsense', until: 1 } }).fixed_sentence, undefined);
+});

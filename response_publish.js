@@ -105,7 +105,11 @@ function dateOf(ms) {
 //   o.uuid     the new node's uuid.
 //   o.parent   { url, source, source_text, branch } as the database holds
 //              them for the node being answered.
-//   o.rewrite  { text, name, note }: what the rewrite stage returned.
+//   o.rewrite  { text, name, note, fixed }: what the rewrite stage returned.
+//              `fixed` (optional) says the text ends with one of BD's fixed
+//              sentences, put in place of an invitation, and when it is to
+//              be taken out: { kind: 'meeting'|'contact'|'both', until: ms }.
+//              Kept on the node as fixed_sentence and fixed_until.
 //   o.now      the time in milliseconds.
 // Returns the property map. Throws on anything malformed, so a mistake in
 // the caller cannot publish a broken node.
@@ -142,6 +146,11 @@ function buildNode(o) {
   };
   // Kept with its parent's work, when the parent belongs to one.
   if (typeof p.source_text === 'string' && p.source_text) props.source_text = p.source_text;
+  const fx = rw.fixed;
+  if (fx && ['meeting', 'contact', 'both'].indexOf(fx.kind) !== -1 && Number.isFinite(fx.until)) {
+    props.fixed_sentence = fx.kind;
+    props.fixed_until = fx.until;
+  }
   return props;
 }
 
@@ -379,6 +388,63 @@ async function unpublish(session, url, o) {
   });
 }
 
+// THE FIXED SENTENCE IS TEMPORARY (the author, 2026-12-23 and 2026-12-24).
+// stripFixed(text, sentences): a response node's stored text with BD's fixed
+// sentence(s) taken off the end of its prose. Pure.
+//   text       the node's text: its header lines, a blank line, the prose.
+//   sentences  the fixed sentences, exactly as they were added.
+// Returns { text, empty, changed }: the new text; whether no prose is left;
+// whether anything was taken off.
+function stripFixed(text, sentences) {
+  const lines = String(text || '').split('\n');
+  let n = 0;
+  while (n < lines.length && /^%%bd_/.test(lines[n])) n++;
+  const header = lines.slice(0, n).join('\n');
+  let prose = lines.slice(n).join('\n').trim();
+  const was = prose;
+  let again = true;
+  while (again) {
+    again = false;
+    for (const s of (sentences || [])) {
+      if (s && prose.endsWith(s)) { prose = prose.slice(0, prose.length - s.length).trim(); again = true; }
+    }
+  }
+  return { text: prose ? header + '\n\n' + prose : header, empty: !prose, changed: prose !== was };
+}
+
+// expireFixed(session, o): take the fixed sentence out of every response
+// node whose time is up, and remove a node that held nothing else.
+//   o.sentences  the fixed sentences (FIXED in model2_reword.js).
+//   o.now        ms (optional).
+// Returns { changed: [url], removed: [{ url, parent, hung_from }] }: what
+// open pages must be told of. A node whose sentence cannot be found (its
+// text was edited by hand) keeps its text and loses only the marker.
+async function expireFixed(session, o) {
+  const now = (o && Number.isFinite(o.now)) ? o.now : Date.now();
+  const due = await inTx(session, async (tx) => {
+    const r = await tx.run(
+      'MATCH (n:TextNode) WHERE n.source = $src AND n.fixed_until IS NOT NULL AND n.fixed_until <= $now ' +
+      'RETURN n.url AS url, n.text AS text', { src: SOURCE, now });
+    return r.records.map((rec) => ({ url: rec.get('url'), text: rec.get('text') }));
+  });
+  const changed = [], removed = [];
+  for (const d of due) {
+    const out = stripFixed(d.text, o && o.sentences);
+    if (out.empty) {
+      const gone = await unpublish(session, d.url, { now });
+      if (gone.ok) removed.push({ url: gone.url, parent: gone.parent, hung_from: gone.hung_from });
+      continue;
+    }
+    await inTx(session, async (tx) => {
+      await tx.run('MATCH (n) WHERE n.url = $url SET n.text = $text, n.fixed_sentence = null, n.fixed_until = null, n.updated_at = $now',
+        { url: d.url, text: out.text, now });
+      return { ok: true };
+    });
+    if (out.changed) changed.push(d.url);
+  }
+  return { changed, removed };
+}
+
 // ADMIT (or stop admitting) A RESPONSE NODE'S NAMES to the list of words the
 // checks leave in. Only a response node carries the switch.
 // Returns { ok: true, url, names_allowed } or { ok: false, reason }.
@@ -397,5 +463,5 @@ async function setNamesAllowed(session, url, on, o) {
 }
 
 module.exports = { publish, unpublish, setNamesAllowed, buildNode, headerBlock, placement, stampedName, STAMP,
-                   tidyHubs, HUB_MAX,
+                   tidyHubs, HUB_MAX, stripFixed, expireFixed,
                    toUrl, SOURCE, HUB_SOURCE, HUB_KIND, HUB_NAME, PREFIX };

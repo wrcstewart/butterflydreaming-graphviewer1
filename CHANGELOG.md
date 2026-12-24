@@ -6,6 +6,17 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — the fixed sentence stays seven days
+
+- The author: "Leave it for 7 days. Yes if nothing left remove". A reworded
+  response that had an invitation taken out records which of BD's fixed
+  sentences it carries and when it is to go (`fixed_sentence`,
+  `fixed_until` on the node; `FIXED_DAYS = 7`). The server looks when it
+  starts and every hour: when the time is up the sentence is taken out of
+  the node, and a node that held nothing else is removed, its hub with it
+  if that was the hub's last response. Open pages are told.
+  131 tests pass. Canaries GREEN, build 2026-12-24y.
+
 ## 2026-12-24 — counting the curator's ratings
 
 - `node response_tests/rating_stats.js`: from the trials the curator rated,
