@@ -2533,9 +2533,9 @@ function showSpeechIntro() {
     const p1 = document.createElement('p');
     p1.textContent = 'ButterflyDreaming can speak each node as you open it, in a voice that runs '
                    + 'entirely on your device — nothing is sent anywhere.';
-    const p2 = document.createElement('p');
-    p2.textContent = 'There is a music player at the foot of the screen. Music drops to the '
-                   + 'background while text is being read.';
+    // 2026-12-24 — the paragraph about "a music player at the foot of the
+    // screen" is gone with the player (MEDIA_PLAYER_RETIRED). If the player
+    // returns, so should a line saying music drops back while text is read.
     const p3 = document.createElement('p');
     p3.className = 'si-fine';
     p3.textContent = 'About ' + SPEAK_DOWNLOAD_MB + ' MB downloads once, then works offline. Best on wi-fi.';
@@ -2549,7 +2549,7 @@ function showSpeechIntro() {
     no.textContent = 'Not now';
     row.append(yes, no);
 
-    box.append(h, p1, p2, p3, row);
+    box.append(h, p1, p3, row);
     wrap.append(box);
     document.body.appendChild(wrap);
 
@@ -2579,7 +2579,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-24u' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-24v' };
 
 let bdViewTitleText = '';
 

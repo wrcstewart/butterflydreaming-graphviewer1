@@ -15,7 +15,8 @@ The full commit history in `git log` is authoritative; this file is the friendli
   that text and media are editable to make a new contribution. The code is
   kept: it may return as the playable basis of a media module, with curated
   public-domain sound worked on by the reader (reverb, chorus, merging).
-  Canaries RED, build 2026-12-24u.
+  Canaries RED, build 2026-12-24u. The read-aloud dialog's paragraph about
+  the music player was removed with it (GREEN, build 2026-12-24v).
 
 ## 2026-12-24 — the seed texts and Information pages are dated 1 December 2026
 
