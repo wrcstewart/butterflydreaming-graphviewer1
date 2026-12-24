@@ -6,6 +6,19 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — two Back buttons; the arrival cluster is never flagged
+
+- The author, walking the Tao Te Ching from its gateway, saw a cluster shown
+  as selected. BD remembered the last cluster entered and went on marking it
+  (enlarged, and with a stronger line) on every passage that belonged to it,
+  however the reader had since arrived: path information shown as state.
+  That memory is removed. Beside a passage every cluster is drawn alike.
+- In its place, a second Back button. "Back 1 to:" is the old Back button;
+  "Back 2 to:", to its left, names the step before that and goes there in
+  one move. Both read the real history, so a cluster the reader came through
+  is named while it is within two steps and not after.
+  Canaries RED, build 2026-12-24zd.
+
 ## 2026-12-24 — cluster lines at 0.18
 
 - The lines from a passage to its clusters are drawn at 0.18 (was 0.13).

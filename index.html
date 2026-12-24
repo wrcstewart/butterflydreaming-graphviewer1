@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ButterflyDreaming — Graph Viewer</title>
-  <link rel="stylesheet" href="/style.css?v=2026-12-24zc">
+  <link rel="stylesheet" href="/style.css?v=2026-12-24zd">
 </head>
 <body>
   <!-- Small-viewport landscape overlay. Displayed via CSS media query on
@@ -251,6 +251,11 @@
     <div id="jb-left">
       <button id="respond-btn" type="button" hidden title="Write a response to this text">Respond</button>
     </div>
+    <!-- 2026-12-24 — "Back 2 to:", the step before the one Back 1 returns to.
+         Left of Back 1: older on the left, as breadcrumbs read. Painted and
+         shown by updateBackBtn() in viewer.js; hidden when there is no
+         second step behind you. -->
+    <button id="back2-btn" type="button"></button>
     <button id="back-btn">←</button>
     <!-- 2026-11-14 — a reminder that Local retraces your steps, shown ten
          seconds after arriving at Conversations. Right of Local, arrow
@@ -463,9 +468,9 @@
   <!-- 2026-12-19 — the response system's wordings, then (after viewer.js) the
        response box. The box is a separate file that listens for the events
        viewer.js raises; viewer.js works unchanged without it. -->
-  <script src="/response_messages.js?v=2026-12-24zc"></script>
-  <script type="module" src="/viewer.js?v=2026-12-24zc"></script>
-  <script src="/response_checks.js?v=2026-12-24zc"></script>
-  <script type="module" src="/response_box.js?v=2026-12-24zc"></script>
+  <script src="/response_messages.js?v=2026-12-24zd"></script>
+  <script type="module" src="/viewer.js?v=2026-12-24zd"></script>
+  <script src="/response_checks.js?v=2026-12-24zd"></script>
+  <script type="module" src="/response_box.js?v=2026-12-24zd"></script>
 </body>
 </html>

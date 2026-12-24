@@ -1257,7 +1257,6 @@ const CLOUD_OPACITY = 0.1;        // a cluster's ring beside a text (0.2 at firs
 // arrowheads.
 const CLOUD_LINE_OPACITY = 0.18;
 const CLOUD_COUNT_OPACITY = 0.35;      // a cluster's count beside a text: its name's colour, quieter (the author, 2026-12-24)
-const CLOUD_CAME_FROM_OPACITY = 0.4;   // the one line kept: to the cluster the reader came through (0.7 elsewhere)
 let wordCloudView = false;      // true while the node being read is a text node
 let cloudLinesHidden = false;   // true while the cluster lines carry the class 'cloud-hidden'
 const HALO_FAT  = 4;     // px
@@ -1318,10 +1317,14 @@ const MARK_RING       = '#ffffff';
 const RING_LOCAL      = 0.85;   // inner: it is in your view
 
 
-// The FILTERING CLUSTER's id, mirrored out here because applySeqSignals is module
-// scope while lastClusterNode lives inside setupInteractions. Same arrangement,
-// and the same reason, as ROUTE_VIEW_ACTIVE.
-let FILTER_CLUSTER_ID = null;
+// 2026-12-24 — THE ARRIVAL CLUSTER IS NEVER FLAGGED (the author). BD used to
+// remember the last cluster entered (FILTER_CLUSTER_ID) and, on every passage
+// belonging to it, draw a strong line to it and keep it enlarged, however
+// the reader had since reached that passage. That is path information, out
+// of date the moment they move on, shown as if it were state: walking the
+// Tao Te Ching from its gateway flagged a cluster visited long before. The
+// view now depends only on where the reader is. Where they have BEEN is the
+// two Back buttons' business (updateBackBtn), which read the real history.
 // 2026-08-31 — yours widens the INNER ring by FOUR, not two. The two rings are
 // not at the same opacity — 0.5 inside against 0.8 outside — so equal multipliers
 // do not buy equal visibility, and at 2x the inner step was 0.5px to 1px, which
@@ -2579,7 +2582,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-24zc' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-24zd' };
 
 let bdViewTitleText = '';
 
@@ -5655,25 +5658,6 @@ function buildStyle() {
       }
     },
     {
-      // The FILTERING CLUSTER's claim on this passage. Informative, not
-      // navigational — so the head is on the PASSAGE, the opposite way to the
-      // title edge above.
-      //
-      // Wears the cluster's OWN colour, inkified to match the label you can see
-      // on the cluster node; the stored blend is far too dark against black.
-      selector: 'edge.fc-edge',
-      style: {
-        'line-style': 'solid',
-        'width': 4,
-        'line-color':        function(e) { return inkify(e.target().data('colour'), e.target().data('inkPurity')); },
-        'source-arrow-color':function(e) { return inkify(e.target().data('colour'), e.target().data('inkPurity')); },
-        'source-arrow-shape': 'triangle',
-        'target-arrow-shape': 'none',
-        'opacity': 0.7,
-        'z-index': 25,
-      }
-    },
-    {
       selector: 'node[type="TextNode"][?section_title]',
       style: {
         // 2026-08-31 — an OCTAGON. cut-rectangle was too close to the passages:
@@ -5898,13 +5882,15 @@ function buildStyle() {
   // invisible while a text node is being read (CLOUD_LINE_OPACITY, and why
   // it is not 0). LAST of all, because later rules win and every edge rule
   // above sets an opacity.
-  // The one exception (the author, 2026-12-24: "Keep the line it came from
-  // please - but reduce to opacity 0.4"): the line to the cluster the reader
-  // came through (fc-edge) stays, quieter than its 0.7 elsewhere.
+  // (For some hours the line to the cluster the reader "came through" was
+  // kept stronger, at 0.4. It went with the arrival cluster: see the note
+  // where FILTER_CLUSTER_ID used to be.)
   const cloud = [{ selector: 'node.pred-node', style: { 'text-opacity': 0.4 } },   // the part before: see edge.pred-edge
                  { selector: 'edge.title-twin', style: { 'opacity': 0.01 } },   // see applySeqSignals
                  { selector: 'edge.cloud-hidden', style: { 'opacity': CLOUD_LINE_OPACITY } },
-                 { selector: 'edge.cloud-hidden.fc-edge', style: { 'opacity': CLOUD_CAME_FROM_OPACITY } }];
+                 // Beside a passage the cluster last entered is drawn like any other cluster.
+                 { selector: 'node[type="Cluster"].active-cluster.active-cluster-quiet',
+                   style: { 'width': 70, 'height': 34, 'text-max-width': '63px', 'font-size': '10px' } }];
   return (INK_MODE ? base.concat(inkModeOverrides()) : base).concat(cloud);
 }
 
@@ -5990,7 +5976,12 @@ function applySeqSignals(cy, centralNode) {
   cy.nodes('.seq-successor').removeClass('seq-successor');
   cy.edges('.title-edge').removeClass('title-edge');
   cy.edges('.title-twin').removeClass('title-twin');
-  cy.edges('.fc-edge').removeClass('fc-edge');
+  // The cluster last entered stays enlarged (.active-cluster) so that it reads
+  // as "you are in this cluster" in its own views. Beside a PASSAGE it is one
+  // cluster among that passage's clusters and must not look selected: there
+  // it wears .active-cluster-quiet, which undoes the enlargement.
+  const atPassage = !!(centralNode && centralNode.length && centralNode.data('type') === 'TextNode' && !centralNode.data('gateway'));
+  cy.nodes('.active-cluster').forEach(n => { n.toggleClass('active-cluster-quiet', atPassage); });
   if (!centralNode || !centralNode.length) return;
   // 2026-11-14 — the route already taken goes quiet; at Conversations the ways
   // on get arrowheads. Styles and reasons at `edge.route-taken` and JOURNEY_ARROWS.
@@ -6060,11 +6051,6 @@ function applySeqSignals(cy, centralNode) {
     centralNode.edgesWith(t.target()).filter('[type="CHILD"]').addClass('title-twin');
   });
 
-  if (FILTER_CLUSTER_ID) {
-    centralNode.connectedEdges('edge[type="CLUSTER_REL"]')
-      .filter(e => e.target().id() === FILTER_CLUSTER_ID && e.target().visible())
-      .addClass('fc-edge');
-  }
 }
 
 // fCoSE cannot separate nodes that begin at EXACTLY the same point: the
@@ -8650,6 +8636,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
   // History (for collapse)
 
   const backBtn = document.getElementById('back-btn');
+  const back2Btn = document.getElementById('back2-btn');   // "Back 2 to:", see updateBackBtn
 
   // 2026-08-27 — the Back button now WEARS the node it will return you to.
   //
@@ -8704,6 +8691,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
       ? cy.getElementById(lastReadNodeId) : null;
     const show = !!(here && here.length);
     backBtn.classList.toggle('visible', show);
+    if (!show && back2Btn) back2Btn.classList.remove('visible');   // never shown without Back 1
 
     if (!show) return;
 
@@ -8713,10 +8701,23 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     const top  = history.length ? history[history.length - 1] : null;
     const dest = top ? (top.chipNode || top.parent) : null;
     const canGoBack = !!(dest && dest.length);
+    // 2026-12-24 — TWO CRUMBS (the author: "a very mini breadcrumbs of just
+    // two crumbs", named "Back 1 to:" and "Back 2 to:"). Back 2 is the step
+    // before the one Back 1 returns to: the entry under the top of `history`,
+    // read the same way. So a cluster the reader came through is named for
+    // as long as it is within two steps, from the real history and from
+    // nothing remembered beside it. Hidden when there is no such step.
+    const under = history.length > 1 ? history[history.length - 2] : null;
+    const dest2 = under ? (under.chipNode || under.parent) : null;
+    const canGoBack2 = canGoBack && !!(dest2 && dest2.length);
+    if (back2Btn) {
+      back2Btn.classList.toggle('visible', canGoBack2);
+      if (canGoBack2) paintNodeButton(back2Btn, dest2, '', 'Back 2 to:');
+    }
     if (canGoBack) {
-      paintNodeButton(backBtn, dest, '', 'Back To:');
+      paintNodeButton(backBtn, dest, '', 'Back 1 to:');
     } else {
-      paintNodeButton(backBtn, here, '', 'Back To:');
+      paintNodeButton(backBtn, here, '', 'Back 1 to:');
       backBtn.querySelector('.btn-name').textContent = '\u00a0';   // keep the two-line height
       backBtn.querySelector('.btn-role').style.color = '';
       backBtn.style.background = '#2a2a32';
@@ -8864,6 +8865,15 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     retraceHintUsed = true; retraceHintHide();
     restoreState();
   });
+  // Back 2: two steps back in ONE move. The newest saved view is dropped
+  // unshown and the one under it restored, so the step between is not
+  // replayed (no card for it, nothing read aloud).
+  if (back2Btn) back2Btn.addEventListener('click', () => {
+    if (history.length < 2) return;
+    retraceHintUsed = true; retraceHintHide();
+    history.pop();
+    restoreState();
+  });
 
   // Expand
 
@@ -8941,7 +8951,6 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     cy.$('node[type="Cluster"].active-cluster').removeClass('active-cluster');
     clusterNode.addClass('active-cluster');
     lastClusterNode = clusterNode;
-    FILTER_CLUSTER_ID = clusterNode.id();
     // The dev-write button captures hint_x/hint_y for lastParentNode's child
     // edges. Cluster expand IS a first-class hint context (its gateways and
     // Family parents are the "children" to arrange), so lastParentNode has

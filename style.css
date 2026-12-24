@@ -17,7 +17,7 @@
      "css build (none — pre-marker)" while painting the NEW canary colour,
      which is a combination that cannot happen and so could only mean the
      property was not being read. The check caught its own installation.  */
-  --bd-css-build: "2026-12-24zc";
+  --bd-css-build: "2026-12-24zd";
   /* 2026-08-27 — BD's system gold, desaturated from #FFD700 (100 sat) to
      50. Designer feedback singled out the top-row buttons and the helper
      card header as the loudest thing on screen.
@@ -538,6 +538,37 @@ body.view-active #response-sheet { display: none; }
 }
 #back-btn .btn-role { font-size: 11px; }
 #back-btn .btn-name { font-size: 15px; }
+/* 2026-12-24 — "Back 2 to:", the second of two crumbs. The same black button
+   with the white frame as Back 1 (which viewer.js paints: black, the name in
+   the node's own colour), a little smaller so Back 1 stays the main control.
+   Hidden until there are two steps behind the reader. */
+#back2-btn {
+  display: none;
+  flex: 0 1 auto;
+  min-width: 96px;
+  max-width: 30%;
+  height: 44px;
+  box-sizing: border-box;
+  background: #000000;
+  color: #ffffff;
+  border: 2px solid rgba(255,255,255,0.5);
+  border-radius: 6px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 0 10px;
+  line-height: 1;
+  font-family: sans-serif;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+}
+#back2-btn.visible { display: flex; }
+#back2-btn:hover { filter: brightness(1.3); }
+#back2-btn .btn-role { font-size: 10px; }
+#back2-btn .btn-name { font-size: 13px; }
 #jb-right {
   flex: 1 1 0;
   justify-content: flex-end;
@@ -2163,7 +2194,7 @@ body.edit-active #sr-wrap-btn    { display: inline-block; }
   z-index: 10;
   background: rgba(0, 0, 0, 0.75);
   color: #fff;
-  border: 2px solid #2980b9;             /* CANARY — blue (was green) */
+  border: 2px solid #c0392b;             /* CANARY — red (was blue) */
   border-radius: 0;
   font-family: sans-serif;
   font-size: 11px;
@@ -3513,7 +3544,7 @@ body.view-active > #copy-link-fallback { z-index: 70; }
      button carries the same colour, to be checked without leaving View. It
      rotates WITH the #copy-link-btn border, same commit, same hex. 1px, not
      2px: the view bar is measured to the pixel (see the note below). */
-  border: 1px solid #2980b9;             /* CANARY — blue (was green) */
+  border: 1px solid #c0392b;             /* CANARY — red (was blue) */
   color: #d8d8d0;
   /* TWO LINES AND SMALLER TYPE, so the full name costs LESS width than the
      one-word version did: "Copy" at 10px is ~24px of glyphs against ~32px at
