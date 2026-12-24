@@ -11,7 +11,7 @@ The full commit history in `git log` is authoritative; this file is the friendli
 - The lines from the passage being read to its clusters are drawn at 0.1
   (was 0.05), with no arrowheads: a hint that the clusters belong to that
   passage and not to the parts beside it or the title.
-  Canaries BLUE, build 2026-12-24q.
+  Canaries BLUE, build 2026-12-24q. Then 0.13: RED, build 2026-12-24r.
 
 ## 2026-12-24 — the star hub: white, and the count alone
 
