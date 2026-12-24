@@ -6,6 +6,16 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — the word-cloud look, a trial
+
+- The author: make a text's view "look less technical and more like a word
+  cloud". While the node being read is a text node, the clusters round it
+  have their ring at 0.2 opacity (`CLOUD_OPACITY`), their count in the
+  colour of their own name, and the lines joining them are not drawn
+  (transparent, not removed: layout and taps are as before). Their names
+  are unchanged. Lines between texts, and to responses, stay.
+  Canaries BLUE, build 2026-12-24e.
+
 ## 2026-12-24 — a hub has no text and puts no card in the panel
 
 - The author: the hub's text took half the room left under a three-line

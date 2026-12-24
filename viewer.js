@@ -1245,6 +1245,18 @@ const HALO_THIN = 0.8;   // px — the base ring width; your centre steps off it
 // "your centre". The colour is BD's system gold, --bd-gold in style.css
 // (#b09e3b): cytoscape draws on a canvas and cannot read a CSS variable, so
 // it is written here a second time. Change both together.
+// 2026-12-24 — THE WORD-CLOUD LOOK, A TRIAL (the author: "make it look less
+// technical and more like a word cloud"). While the node being read is a TEXT
+// node, the clusters round it are drawn quieter: their ring at
+// CLOUD_OPACITY, their count in the colour of their name, and the lines
+// joining them to anything are not drawn. Their names stay at full
+// strength: the names are the cloud. Nothing else
+// changes: a hidden line is transparent, not removed, so layout and taps are
+// as before. `wordCloudView` is set by renderMembership on every repaint and
+// read by the count badges (setupNrBadges), which are DOM and not cytoscape.
+const CLOUD_OPACITY = 0.2;
+let wordCloudView = false;      // true while the node being read is a text node
+
 const RESPONSE_BORDER_PX = 3;
 const RESPONSE_BORDER_COLOUR = '#b09e3b';
 //   responseBorderOf(node)  node = a cytoscape node.
@@ -2572,7 +2584,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-24d' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-24e' };
 
 let bdViewTitleText = '';
 
@@ -5839,7 +5851,11 @@ function buildStyle() {
   ];
   // Later rules win in cytoscape, so the experiment is an APPEND and touches
   // none of the above. Switching it off is switching off one flag.
-  return INK_MODE ? base.concat(inkModeOverrides()) : base;
+  // The word-cloud look (CLOUD_OPACITY): a line joining a cluster is not
+  // drawn while a text node is being read. Transparent, not hidden. LAST of
+  // all, because later rules win and every edge rule above sets an opacity.
+  const cloud = [{ selector: 'edge.cloud-hidden', style: { 'opacity': 0 } }];
+  return (INK_MODE ? base.concat(inkModeOverrides()) : base).concat(cloud);
 }
 
 // --- Layout ---
@@ -6871,7 +6887,14 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
   // with the partner's outer ring, is in the tag dyad-final.)
   function renderMembership(centralNode) {
     const centralId = (centralNode && centralNode.length) ? centralNode.id() : null;
+    // The word-cloud look: see CLOUD_OPACITY.
+    wordCloudView = !!centralId && centralNode.data('type') === 'TextNode';
     cy.batch(() => {
+      cy.edges('.cloud-hidden').removeClass('cloud-hidden');
+      if (wordCloudView) {
+        cy.edges(':visible').filter(e => e.source().data('type') === 'Cluster' || e.target().data('type') === 'Cluster')
+          .addClass('cloud-hidden');
+      }
       cy.nodes(':visible').forEach(n => {
         n.style({
           // 0 for every node but a response and a responses hub, whose gold
@@ -6881,7 +6904,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
           'border-opacity': 1,
           'outline-width': n.id() === centralId ? HALO_THIN * SEL_MUL_IN : HALO_THIN,
           'outline-color': MARK_RING,
-          'outline-opacity': RING_LOCAL,
+          'outline-opacity': (wordCloudView && n.data('type') === 'Cluster') ? CLOUD_OPACITY : RING_LOCAL,
           'outline-offset': 0,
         });
       });
@@ -10762,6 +10785,8 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
 
 // --- n_r badge overlay ---
 
+const BADGE_GREY     = 'rgba(255,255,255,0.65)';   // a count on a dark node
+const BADGE_ON_WHITE = 'rgba(0,0,0,0.75)';         // a count on a white gateway
 function setupNrBadges(cy) {
   const container = document.getElementById('cy');
   const overlay = document.createElement('div');
@@ -10777,7 +10802,7 @@ function setupNrBadges(cy) {
     const div = document.createElement('div');
     div.textContent = String(nr);
     div.style.cssText = 'position:absolute;font-size:9px;font-family:sans-serif;line-height:1;display:none;transform:translate(-50%,-100%);';
-    div.style.color = node.data('gateway') ? 'rgba(0,0,0,0.75)' : 'rgba(255,255,255,0.65)';
+    div.style.color = node.data('gateway') ? BADGE_ON_WHITE : BADGE_GREY;
     overlay.appendChild(div);
     badges.set(node.id(), div);
   });
@@ -10789,6 +10814,14 @@ function setupNrBadges(cy) {
       if (!node.length || !node.visible()) { div.style.display = 'none'; return; }
       div.style.display = 'block';
       div.style.fontSize = fontSize;
+      // The word-cloud look: beside a text, a cluster's count takes the
+      // colour of the cluster's own name (the author, 2026-12-24: "do not
+      // remove the count but put it in same colour as the Cluster name
+      // text"), so name and count read as one. Elsewhere it is the grey it
+      // always was.
+      const cloudCount = wordCloudView && node.data('type') === 'Cluster';
+      div.style.color = cloudCount ? (node.style('color') || BADGE_GREY)
+                                   : (node.data('gateway') ? BADGE_ON_WHITE : BADGE_GREY);
       // 2026-08-21 — measure from the node BODY, never from the bounding box.
       // The box grows to enclose the OUTLINE as well as the border, and the
       // old formula subtracted only border-width — so every pixel of halo
@@ -10826,7 +10859,7 @@ function setupNrBadges(cy) {
     const div = document.createElement('div');
     div.textContent = String(nr);
     div.style.cssText = 'position:absolute;font-size:9px;font-family:sans-serif;line-height:1;display:none;transform:translate(-50%,-100%);';
-    div.style.color = node.data('gateway') ? 'rgba(0,0,0,0.75)' : 'rgba(255,255,255,0.65)';
+    div.style.color = node.data('gateway') ? BADGE_ON_WHITE : BADGE_GREY;
     overlay.appendChild(div);
     badges.set(node.id(), div);
   }
