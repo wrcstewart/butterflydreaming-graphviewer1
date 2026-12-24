@@ -6,6 +6,17 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — the Back button looks like the node it leads to
+
+- The author: "keep white frame but make the background of the button black
+  and the text in EXACTLY the same colour as the return node being offered.
+  Keep the Back To: in white". The button was filled with the node's
+  colour, from when nodes had coloured bodies; a node is now a coloured name
+  on black, and so is the button. The name's colour is read from the node as
+  the graph draws it. Checked by tapping: root gold, a passage's grey-white
+  and a cluster's own colour each matched exactly.
+  Canaries GREEN, build 2026-12-24m.
+
 ## 2026-12-24 — no count under a passage or a title node
 
 - The small number under a passage or title node is no longer shown: it was

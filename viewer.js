@@ -2593,7 +2593,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-24l' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-24m' };
 
 let bdViewTitleText = '';
 
@@ -8699,6 +8699,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     } else {
       paintNodeButton(backBtn, here, '', 'Back To:');
       backBtn.querySelector('.btn-name').textContent = '\u00a0';   // keep the two-line height
+      backBtn.querySelector('.btn-role').style.color = '';
       backBtn.style.background = '#2a2a32';
       backBtn.style.color      = '#ffffff';
       backBtn.title = 'Nowhere to go back to yet';
@@ -8743,8 +8744,27 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     nameEl.className = 'btn-name';
     nameEl.textContent = label ? (suffix ? label + ' ' + suffix : label) : (suffix || '');
     btn.append(roleEl, nameEl);
-    btn.style.background = colour;
-    btn.style.color      = readableInk(colour);
+    if (INK_MODE) {
+      // 2026-12-24 — BLACK, WITH THE NAME IN THE NODE'S OWN LABEL COLOUR (the
+      // author: "keep white frame but make the background of the button
+      // black and the text in EXACTLY the same colour as the return node
+      // being offered. Keep the Back To: in white"). On the graph a node is
+      // a coloured NAME on black, not a coloured body, so the button now
+      // looks like the node it leads to. Exactly: the colour is read from
+      // the node as cytoscape draws it (its 'color' style), not worked out
+      // again here. The button was filled with the node's colour, from when
+      // nodes had coloured bodies.
+      btn.style.background = '#000000';
+      btn.style.color      = '#ffffff';
+      roleEl.style.color   = '#ffffff';
+      let labelColour = '';
+      try { labelColour = String(node.style('color') || ''); } catch (_) {}
+      nameEl.style.color   = labelColour || '#ffffff';
+    } else {
+      // Bodies are coloured (?ink=0): the button wears the body's colour.
+      btn.style.background = colour;
+      btn.style.color      = readableInk(colour);
+    }
     // 2026-09-01 — the Gateways special case is gone: it was the corpus's one
     // square node and is now a circle like the Families, so there is no square
     // left to signal. Everything that can reach a corner is round in some
