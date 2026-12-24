@@ -6,6 +6,14 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — "Only Local AI" is now "Protective Local AI"
+
+- The Information heading is renamed at the author's word: the rewording is
+  done by a cloud model, and the local AI's part is to protect (strip and
+  check) before anything leaves the machine. The node's name and its
+  three-line label changed; its address did not.
+  Canaries BLUE, build 2026-12-24z.
+
 ## 2026-12-24 — the fixed sentence stays seven days
 
 - The author: "Leave it for 7 days. Yes if nothing left remove". A reworded

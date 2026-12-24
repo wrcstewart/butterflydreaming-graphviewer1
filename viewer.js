@@ -2579,7 +2579,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-24y' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-24z' };
 
 let bdViewTitleText = '';
 
@@ -4550,7 +4550,7 @@ function buildNodeData(n) {
     return Object.assign({}, props, {
       id, type: 'Entry',
       // 2026-10-31 — display_name first, as Cluster already does. The author
-      // asked for "Only Local AI" on three lines, and the base style sets
+      // asked for "Only Local AI" (renamed "Protective Local AI", 2026-12-24) on three lines, and the base style sets
       // `text-wrap: 'wrap'`, so cytoscape honours newlines in the label.
       //
       // WHY NOT PUT THE NEWLINES IN `name`. For an Entry the name is both the
@@ -4558,7 +4558,7 @@ function buildNodeData(n) {
       // (node[type="Entry"][name="Settling"] and friends), bd_tool and every
       // Cypher query find nodes by it, and it appears in breadcrumbs and chips.
       // A newline inside it would break all of that invisibly. So the line
-      // breaks live in display_name and `name` stays "Only Local AI".
+      // breaks live in display_name and `name` stays the plain name.
       display_name: props.display_name || props.name || '',
       colour: props.colour || '#888888',
     });
