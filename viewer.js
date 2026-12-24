@@ -2593,7 +2593,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-24k' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-24l' };
 
 let bdViewTitleText = '';
 
@@ -10867,6 +10867,13 @@ function setupNrBadges(cy) {
     badges.forEach((div, id) => {
       const node = cy.getElementById(id);
       if (!node.length || !node.visible()) { div.style.display = 'none'; return; }
+      // 2026-12-24 — NO COUNT ON A PASSAGE OR A TITLE NODE (the author agreed:
+      // "it tells the reader very little"). There the number is the node's
+      // children as stored when the text was loaded, nearly always 1 (the
+      // next part), and publishing a response does not update it. A cluster
+      // keeps its count (its texts) and a GATEWAY keeps its (the chapters it
+      // has in the cluster being viewed): those say something.
+      if (node.data('type') === 'TextNode' && !node.data('gateway')) { div.style.display = 'none'; return; }
       div.style.display = 'block';
       div.style.fontSize = fontSize;
       // The word-cloud look: beside a text, a cluster's count takes the

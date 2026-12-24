@@ -6,6 +6,13 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — no count under a passage or a title node
+
+- The small number under a passage or title node is no longer shown: it was
+  the node's stored child count, nearly always 1, and said little. Clusters
+  keep their count, and so do gateways (their chapters in the cluster being
+  viewed). Canaries RED, build 2026-12-24l.
+
 ## 2026-12-24 — word-cloud look: cluster counts at 0.35
 
 - Beside a text, a cluster's count keeps its name's colour and is drawn at
