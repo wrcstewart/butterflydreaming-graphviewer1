@@ -1253,7 +1253,8 @@ const HALO_THIN = 0.8;   // px — the base ring width; your centre steps off it
 // strength: the names are the cloud. Nothing else
 // changes: the lines are still there and still counted by the layout
 // (see CLOUD_LINE_OPACITY), so positions and taps are as before.
-// read by the count badges (setupNrBadges), which are DOM and not cytoscape.
+// `wordCloudView` is set by renderMembership on every repaint and read by
+// the count badges (setupNrBadges), which are DOM and not cytoscape.
 const CLOUD_OPACITY = 0.1;        // a cluster's ring beside a text (0.2 at first; the author asked for less)
 // The lines joining clusters are drawn at CLOUD_LINE_OPACITY, NOT 0. At 0
 // cytoscape stops counting a line as visible, and the layout places the
@@ -2591,7 +2592,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-24h' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-24i' };
 
 let bdViewTitleText = '';
 
