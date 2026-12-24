@@ -6,6 +6,17 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — the little player is retired off the screen
+
+- The strip on the bottom line that played a track from the server is no
+  longer shown (`MEDIA_PLAYER_RETIRED` in `viewer.js`; no audio element is
+  made and no track fetched). It still opens for a take a reader has just
+  made in a media module, listing that take only. The author: it does not fit BD's principle
+  that text and media are editable to make a new contribution. The code is
+  kept: it may return as the playable basis of a media module, with curated
+  public-domain sound worked on by the reader (reverb, chorus, merging).
+  Canaries RED, build 2026-12-24u.
+
 ## 2026-12-24 — the seed texts and Information pages are dated 1 December 2026
 
 - At the author's word the 223 seed text nodes and the 18 nodes of the

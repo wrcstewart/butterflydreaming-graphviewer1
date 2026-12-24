@@ -2579,7 +2579,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-24t' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-24u' };
 
 let bdViewTitleText = '';
 
@@ -9690,10 +9690,12 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
   // (with an <optgroup> divider when both are present so the source is clear).
   function buildMediaSelectHtml(selectedValue) {
     let html = `<select class="mp-select">`;
-    const useGroups = mediaFilesList.length > 0 && sessionTracksList.length > 0;
-    if (mediaFilesList.length > 0) {
+    // Retired: the server's files are not offered (see MEDIA_PLAYER_RETIRED).
+    const files = MEDIA_PLAYER_RETIRED ? [] : mediaFilesList;
+    const useGroups = files.length > 0 && sessionTracksList.length > 0;
+    if (files.length > 0) {
       if (useGroups) html += `<optgroup label="Files">`;
-      for (const f of mediaFilesList) {
+      for (const f of files) {
         const sel = f.name === selectedValue ? ' selected' : '';
         html += `<option value="${f.name}"${sel}>${formatOption(f)}</option>`;
       }
@@ -9716,7 +9718,25 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
   // for one track, it stays on for the next auto-opened track.
   let mediaLoopOn = false;
 
+  // 2026-12-24 — THE LITTLE PLAYER IS RETIRED OFF THE SCREEN (the author: it
+  // "doesnt really fit the BD principles whereby text and media are editable
+  // to create a new contribution"). It was a fixed strip on the bottom line
+  // that played a track from the server's folder, and nothing a reader made
+  // could come of it. While MEDIA_PLAYER_RETIRED is true the strip is never
+  // opened for a track from the server and the server's tracks are not
+  // listed, so no <audio> element is made and nothing is fetched.
+  //   ONE THING STILL OPENS IT: a take a reader has just MADE in a media
+  //   module (addSessionTrack, e.g. the ABC module's Create-mp3). That is a
+  //   contribution of theirs, the opposite of what was retired, and without
+  //   the strip it could not be heard. Such a track's address begins
+  //   "blob:"; that is how it is told from a server file here.
+  // Everything else is left in place on purpose: he sees
+  // it as the possible "playable basis of a media module" (curated
+  // public-domain sound on the server, worked on by the reader with reverb,
+  // chorus, merging). To bring it back as it was, set this to false.
+  const MEDIA_PLAYER_RETIRED = true;
   function toggleMediaBar(label, audioSrc) {
+    if (MEDIA_PLAYER_RETIRED && !/^blob:/.test(String(audioSrc || ''))) return;
     if (mediaBar.classList.contains('active') && mediaBar.dataset.node === label) {
       return;
     }
