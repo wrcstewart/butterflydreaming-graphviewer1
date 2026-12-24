@@ -6,6 +6,11 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — word-cloud look: cluster counts at 0.35
+
+- Beside a text, a cluster's count keeps its name's colour and is drawn at
+  0.35 (`CLOUD_COUNT_OPACITY`). Canaries BLUE, build 2026-12-24k.
+
 ## 2026-12-24 — the three lines at a passage
 
 - The author: the line to the title pointed AT the title, "semantically the
