@@ -17,7 +17,8 @@ The full commit history in `git log` is authoritative; this file is the friendli
   "Back 2 to:", to its left, names the step before that and goes there in
   one move. Both read the real history, so a cluster the reader came through
   is named while it is within two steps and not after.
-  Canaries RED, build 2026-12-24zd.
+  Canaries RED, build 2026-12-24zd. Then Back 1 kept at the centre of the
+  bar with Back 2 to its left: GREEN, build 2026-12-24ze.
 
 ## 2026-12-24 — cluster lines at 0.18
 
