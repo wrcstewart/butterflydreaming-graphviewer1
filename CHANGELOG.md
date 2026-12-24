@@ -6,6 +6,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — the part before sits back
+
+- The line from the part before is drawn at 0.4 (was 0.8), and the name
+  inside that node at 0.4 as well: where the reader has been sits back and
+  the dotted way on stands out. Canaries GREEN, build 2026-12-24zb.
+
 ## 2026-12-24 — the title line is fainter
 
 - The line from a passage to its title node is drawn at 0.3 (was 0.7): the

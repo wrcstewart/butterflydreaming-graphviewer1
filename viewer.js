@@ -2579,7 +2579,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-24za' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-24zb' };
 
 let bdViewTitleText = '';
 
@@ -5423,11 +5423,15 @@ function buildStyle() {
       // edge.title-edge). The line from the passage read before this one, in
       // reading order, into the passage being read: solid, and thicker than
       // an ordinary hop (0.7) but thinner than the dotted way on (2.5).
+      // 0.4, was 0.8 (the author, later that day), and the NAME inside the
+      // part-before node is drawn at 0.4 too (node.pred-node, at the end of
+      // the stylesheet): where you have been sits back, where to go next
+      // stands out.
       selector: 'edge.pred-edge',
       style: {
         'line-style': 'solid',
         'width': 1.8,
-        'opacity': 0.8,
+        'opacity': 0.4,
         'arrow-scale': 0.9,
         'z-index': 14,
       }
@@ -5897,7 +5901,8 @@ function buildStyle() {
   // The one exception (the author, 2026-12-24: "Keep the line it came from
   // please - but reduce to opacity 0.4"): the line to the cluster the reader
   // came through (fc-edge) stays, quieter than its 0.7 elsewhere.
-  const cloud = [{ selector: 'edge.title-twin', style: { 'opacity': 0.01 } },   // see applySeqSignals
+  const cloud = [{ selector: 'node.pred-node', style: { 'text-opacity': 0.4 } },   // the part before: see edge.pred-edge
+                 { selector: 'edge.title-twin', style: { 'opacity': 0.01 } },   // see applySeqSignals
                  { selector: 'edge.cloud-hidden', style: { 'opacity': CLOUD_LINE_OPACITY } },
                  { selector: 'edge.cloud-hidden.fc-edge', style: { 'opacity': CLOUD_CAME_FROM_OPACITY } }];
   return (INK_MODE ? base.concat(inkModeOverrides()) : base).concat(cloud);
@@ -5981,6 +5986,7 @@ function applySeqSignals(cy, centralNode) {
   cy.edges('.jh-source').removeClass('jh-source');
   cy.edges('.seq-edge').removeClass('seq-edge');
   cy.edges('.pred-edge').removeClass('pred-edge');
+  cy.nodes('.pred-node').removeClass('pred-node');
   cy.nodes('.seq-successor').removeClass('seq-successor');
   cy.edges('.title-edge').removeClass('title-edge');
   cy.edges('.title-twin').removeClass('title-twin');
@@ -6023,7 +6029,7 @@ function applySeqSignals(cy, centralNode) {
     e.source().data('type') === 'TextNode' &&
     !e.source().data('gateway') && !e.source().data('section_title') &&
     e.source().visible()
-  ).addClass('pred-edge');
+  ).addClass('pred-edge').sources().addClass('pred-node');
   fwd.targets().addClass('seq-successor');
 
   // 2026-08-31 — the two edges that say what this passage BELONGS to, marked so
