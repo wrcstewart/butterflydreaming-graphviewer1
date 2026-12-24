@@ -20,7 +20,9 @@ The full commit history in `git log` is authoritative; this file is the friendli
   Canaries RED, build 2026-12-24zd. Then Back 1 kept at the centre of the
   bar with Back 2 to its left: GREEN, build 2026-12-24ze. Then the pair
   moved to the right, Back 1 beside View, with smaller names (13px and
-  11px): BLUE, build 2026-12-24zf.
+  11px): BLUE, build 2026-12-24zf. Then smaller buttons, names at 11px and
+  not bold, and Respond no longer run over on a narrow bar: RED, build
+  2026-12-24zg.
 
 ## 2026-12-24 — cluster lines at 0.18
 
