@@ -6,6 +6,26 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — the same buttons on every node below the top layers
+
+- The author: "all nodes under top levels should have the same array of
+  buttons as otherwise they jump about. so respond view device on all except
+  top layers". Until now only a passage, an information page or a response
+  took a response, and View and Device showed only on a node with prose, so
+  on a sub-family or a cluster the Back buttons slid to the right edge.
+- RESPOND: every node takes a response except the top layers (Root, and the
+  Entry nodes that are not information pages: Arriving, Settling, Paths,
+  Gateways, Information) and a hub or support text. That adds the families,
+  sub-families, clusters, gateways and title pages. For a node with no text
+  the safety check and model 2 are given its name as what it is about.
+- VIEW and DEVICE: on the same nodes. On a top layer their place is kept
+  empty, so the Back buttons stand in one position everywhere.
+- A family, cluster, gateway or title page that has responses now shows its
+  star in its own view (those views used to draw only their own kind of
+  thing, so the star could not be reached).
+- The trial page's list offers every node that takes a response.
+  131 tests pass. Canaries GREEN, build 2026-12-24zh.
+
 ## 2026-12-24 — two Back buttons; the arrival cluster is never flagged
 
 - The author, walking the Tao Te Ching from its gateway, saw a cluster shown

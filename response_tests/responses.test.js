@@ -111,17 +111,16 @@ test('node_info: curator_only false shows the box to everyone', () => {
   assert.strictEqual(buildNodeInfo(s, false, { isText: true, gateway: false }, ID).box, true);
 });
 
-test('node_info: no box on a gateway or on an address the database does not hold', () => {
+test('node_info: no box on an address the database does not hold', () => {
   const s = settingsWith({ box: true, curator_only: false });
-  assert.strictEqual(buildNodeInfo(s, false, { isText: true, gateway: true }, ID).box, false);
   assert.strictEqual(buildNodeInfo(s, false, null, ID).box, false);
   assert.strictEqual(buildNodeInfo(s, false, null, ID).accepts, false);
 });
 
-test('node_info: no box on the title node at the head of a work', () => {
+test('node_info: since 2026-12-24 a gateway and a title page take a response', () => {
   const s = settingsWith({ box: true, curator_only: false });
-  assert.strictEqual(buildNodeInfo(s, false, { isText: true, gateway: false, sectionTitle: true }, ID).box, false);
-  assert.strictEqual(buildNodeInfo(s, false, { isText: true, gateway: false, sectionTitle: false }, ID).box, true);
+  assert.strictEqual(buildNodeInfo(s, false, { isText: true, gateway: true }, ID).box, true);
+  assert.strictEqual(buildNodeInfo(s, false, { isText: true, sectionTitle: true }, ID).box, true);
 });
 
 test('the guidance no longer says to keep it short', () => {
@@ -158,13 +157,15 @@ test('an unknown message code gives the generic wording', () => {
   assert.strictEqual(MSG.message('constructor'), MSG.MESSAGES.could_not_send);
 });
 
-test('node_info: a navigation node takes no response; an information page does', () => {
+test('node_info: every node takes a response except the top layers', () => {
   const s = settingsWith({ box: true, curator_only: false });
-  // Root, Settling, Paths, a Family, a Cluster: not a text, not under Information.
-  assert.strictEqual(buildNodeInfo(s, false, { isText: false, underInformation: false, hasText: true }, ID).box, false);
-  // Methods, Aims, Ethics and Law: descended from Information, holding text.
-  assert.strictEqual(buildNodeInfo(s, false, { isText: false, underInformation: true, hasText: true }, ID).box, true);
-  // A page under Information with no text yet (Public Domain, Free …) takes one too.
+  // Root, Arriving, Settling, Paths, Gateways, Information: the top layers.
+  assert.strictEqual(buildNodeInfo(s, false, { top: true }, ID).box, false);
+  assert.strictEqual(buildNodeInfo(s, false, { top: true, hasText: true }, ID).accepts, false);
+  // A family, a sub-family, a cluster: navigation with or without text.
+  assert.strictEqual(buildNodeInfo(s, false, { isText: false, hasText: false }, ID).box, true);
+  assert.strictEqual(buildNodeInfo(s, false, { isText: false, hasText: true }, ID).box, true);
+  // An information page, with text or without.
   assert.strictEqual(buildNodeInfo(s, false, { isText: false, underInformation: true, hasText: false }, ID).box, true);
 });
 

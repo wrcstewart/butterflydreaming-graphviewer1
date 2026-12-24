@@ -6,7 +6,8 @@
 //   settings    the frozen settings from response_settings.js.
 //   curationOk  true when this message carried the right curation code.
 //   node        what the database holds for the address, or null (nothing):
-//               { isText, gateway, sectionTitle, underInformation, hasText, closed },
+//               { top, closed, isText, gateway, sectionTitle, underInformation, hasText },
+//               Only `top` and `closed` decide (2026-12-24); the rest are kept for the record.
 //               all booleans. See buildNodeInfo for what each decides
 //               (hasText is carried but decides nothing since 2026-12-20).
 //   uuid        the node's uuid, already checked for shape by the caller.
@@ -33,26 +34,26 @@ function switchesFor(settings, curationOk) {
 
 function buildNodeInfo(settings, curationOk, node, uuid) {
   const sw = switchesFor(settings, curationOk);
-  // WHICH NODES TAKE A RESPONSE (the author, 2026-12-19).
+  // WHICH NODES TAKE A RESPONSE.
   //
-  // 1. A TEXT (TextNode), unless it is a signpost: a gateway into a cluster,
-  //    or the title node at the head of a work.
-  // 2. NOT the navigation nodes: Root, the circles and ovals (Entry, Family;
-  //    Settling and Paths among them) and Clusters "are strictly for nav".
-  // 3. EXCEPT the information pages: EVERY node that descends from
-  //    Information (Aims, Methods, Development Status, Ethics and Law, and
-  //    the pages under Methods), whether or not it holds text yet. "All the
-  //    descendants from Information need to be getting the button"
-  //    (the author, 2026-12-20; until then a page with no text was left out,
-  //    which hid the button on 13 of the pages under Methods).
-  //    Information itself is navigation and takes none.
+  // THE RULE SINCE 2026-12-24 (the author): "all nodes under top levels
+  // should have the same array of buttons as otherwise they jump about. so
+  // respond view device on all except top layers". So EVERY node takes a
+  // response except:
+  //   - the TOP LAYERS: Root, and the Entry nodes that are not information
+  //     pages (Arriving, Settling and what hangs from it, Paths, Gateways,
+  //     and Information itself). `node.top` says so.
+  //   - a "Responses" HUB and a support text (`node.closed`): a hub is the
+  //     place responses hang from, not a thing to answer.
+  // That takes in the families and sub-families, the clusters, a work's
+  // gateway and title page, every passage, every information page (with or
+  // without text yet), and a published response, so a tree can grow.
+  //
+  // THE RULE BEFORE (2026-12-19/20), for the record: only a passage, an
+  // information page or a response; the circles, ovals and clusters were
+  // "strictly for nav", and a gateway and a title page were signposts.
   const n = node || {};
-  // 4. A published RESPONSE is a text and takes responses, so a tree can
-  //    grow. A "Responses" HUB is navigation and takes none; nor does a
-  //    support text. (`closed` is true for both.)
-  const accepts = n.isText === true
-    ? (n.gateway !== true && n.sectionTitle !== true && n.closed !== true)
-    : (n.underInformation === true);
+  const accepts = !!node && n.top !== true && n.closed !== true;
   return {
     type:    'node_info',
     node:    uuid,

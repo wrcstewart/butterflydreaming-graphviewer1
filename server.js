@@ -1796,46 +1796,62 @@ const TRIAL_TEXTS = [
   '85e4efc7-1f68-4bed-b334-28f3b249f4e7',     // Zhuangzi, the butterfly dream
   '70cf8525-c5c1-4799-a7c3-7bdbebea71ef',     // Hardy, The Voice
 ];
-// trialNodeText(uuid): the prose of one BD text, directive lines dropped, at
-// most 6000 characters. '' if there is none or it cannot be read.
+// trialNodeText(uuid): what a response to this node is read beside. The prose
+// of the node (directive lines dropped, at most 6000 characters); or, for a
+// node with no prose (a sub-family, a cluster, an information page not yet
+// written: all take a response since 2026-12-24), one sentence giving its
+// name, so that the safety check and model 2 have something to hold the
+// response against. '' if the node is not there or cannot be read.
+function headingText(name) {
+  const n = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  return n ? 'This is a heading in the anthology, with no text of its own. Its name is: ' + n + '.' : '';
+}
 async function trialNodeText(uuid) {
   if (!responseNodeInfo.isUuid(uuid)) return '';
   const s = driver.session({ database: 'memgraph' });
   try {
-    const r = await s.run('MATCH (n) WHERE n.url = $url RETURN n.text AS text LIMIT 1',
+    const r = await s.run('MATCH (n) WHERE n.url = $url RETURN n.text AS text, coalesce(n.name, n.title, n.source_text) AS name LIMIT 1',
                           { url: 'butterflydreaming.org/n/' + String(uuid).toLowerCase() });
-    const t = r.records.length ? r.records[0].get('text') : '';
-    if (typeof t !== 'string') return '';
-    return t.split('\n').filter((l) => !/^\s*%%bd_/.test(l)).join('\n').trim().slice(0, 6000);
+    if (!r.records.length) return '';
+    const t = r.records[0].get('text');
+    const prose = typeof t === 'string' ? t.split('\n').filter((l) => !/^\s*%%bd_/.test(l)).join('\n').trim().slice(0, 6000) : '';
+    return prose || headingText(r.records[0].get('name'));
   } catch (_) { return ''; } finally { await s.close(); }
 }
 app.get('/response-trial', (req, res) => {
   res.sendFile(require('path').join(__dirname, 'response_trial.html'));
 });
 
-// 2026-12-23: every BD text a response could answer, not three (the author:
-// "give me more nodes to comment on"). The same rule as the response box
-// (response_node_info.js): a text node with text, not a gateway, a section
-// title, a hub, a support text or a response, and not under the Information
-// node. The three texts of the test set come first; the rest in the order
-// of their opening words.
+// Every node a response could answer, by the same rule as the response box
+// (response_node_info.js): since 2026-12-24 that is every node below the top
+// layers. So: every text (passages, gateways, title pages), the families,
+// sub-families and clusters, and the information pages. Left out: Root; an
+// Entry that is not an information page; hubs, support texts and published
+// responses. `start` is the opening of the node's prose, or for a node with
+// none its name and what it is. The three texts of the test set come first;
+// the rest in the order of their opening words.
 app.get('/api/response-trial-texts', requireCuration, async (req, res) => {
   const s = driver.session({ database: 'memgraph' });
   try {
     const r = await s.run(
-      'MATCH (n:TextNode) WHERE n.url IS NOT NULL AND size(coalesce(n.text, \'\')) > 0 ' +
-      '  AND coalesce(n.gateway, false) = false AND coalesce(n.section_title, false) = false ' +
+      'MATCH (n) WHERE n.url IS NOT NULL AND NOT n:Root ' +
       '  AND n.hub_kind IS NULL AND (n.source IS NULL OR NOT n.source IN $closed) ' +
       'OPTIONAL MATCH (i:Entry)-[:CONTAINS*1..8]->(n) WHERE i.url = $info ' +
-      'WITH n, count(i) AS under WHERE under = 0 ' +
-      'RETURN n.url AS url, n.text AS text',
+      'WITH n, count(i) AS under WHERE NOT n:Entry OR under > 0 ' +
+      'RETURN n.url AS url, n.text AS text, labels(n) AS labels, coalesce(n.name, n.title, n.source_text) AS name',
       { closed: ['support', responsePublish.SOURCE, responsePublish.HUB_SOURCE], info: INFORMATION_NODE_URL });
     const first = [], rest = [];
     r.records.forEach((rec) => {
       const m = /([0-9a-f-]{36})$/i.exec(String(rec.get('url') || ''));
+      if (!m) return;
       const t = String(rec.get('text') || '').split('\n').filter((l) => !/^\s*%%bd_/.test(l)).join(' ').replace(/\s+/g, ' ').trim();
-      if (!m || !t) return;
-      const entry = { node: m[1].toLowerCase(), start: t.slice(0, 90) };
+      const labels = rec.get('labels') || [];
+      const what = labels.indexOf('Cluster') !== -1 ? 'cluster' : labels.indexOf('SubFamily') !== -1 ? 'sub-family'
+                 : labels.indexOf('Family') !== -1 ? 'family' : labels.indexOf('Entry') !== -1 ? 'information page' : 'node';
+      const name = String(rec.get('name') || '').replace(/\s+/g, ' ').trim();
+      const start = t ? t.slice(0, 90) : (name ? name + ' (' + what + ', no text)' : '');
+      if (!start) return;
+      const entry = { node: m[1].toLowerCase(), start };
       (TRIAL_TEXTS.indexOf(entry.node) !== -1 ? first : rest).push(entry);
     });
     first.sort((a, b) => TRIAL_TEXTS.indexOf(a.node) - TRIAL_TEXTS.indexOf(b.node));
@@ -2771,6 +2787,10 @@ io.on('connection', async (socket) => {
               sectionTitle:     rec.get('st') === true,
               underInformation: num(rec.get('under')) > 0,
               hasText:          num(rec.get('len')) > 0,
+              // A TOP LAYER (2026-12-24): Root, or an Entry that is not an
+              // information page. Information itself counts 0 under itself.
+              top:              (rec.get('labels') || []).indexOf('Root') !== -1 ||
+                                ((rec.get('labels') || []).indexOf('Entry') !== -1 && num(rec.get('under')) === 0),
               // A "Responses" hub, or a support text: no response to these.
               closed:           !!rec.get('hub') || rec.get('source') === 'support' ||
                                 rec.get('source') === responsePublish.HUB_SOURCE,

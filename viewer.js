@@ -2582,7 +2582,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-24zg' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-24zh' };
 
 let bdViewTitleText = '';
 
@@ -6086,7 +6086,35 @@ function separateCoincidentNodes(nodes, skipIds) {
   });
 }
 
+// showResponsesStar(node): show the responses hub(s) hanging from this node,
+// and the line to each. Returns the hub nodes shown (nothing to loop over if
+// the node has none or is not given).
+let STAR_FOR = null;        // a view's true centre, when it is not runLayout's parentNode
+function showResponsesStar(node) {
+  if (!node || !node.length) return [];        // (no `cy` in this scope: an empty list does)
+  const edges = node.outgoers('edge[type="CHILD"]').filter(e => !!e.target().data('hub_kind'));
+  edges.targets().show();
+  edges.show();
+  return edges.targets();
+}
+
 function runLayout(cy, parentNode = null) {
+  // 2026-12-24 — A VIEW'S CENTRE SHOWS ITS RESPONSES STAR. Since every node
+  // below the top layers takes a response, a family, a cluster, a gateway
+  // or a title page can have a hub (the star) hanging from it by a CHILD
+  // edge. Their views are each built by their own function, which shows
+  // only what that kind of view is for (a cluster's gateways, a family's
+  // descendants ...), so the star was left hidden and a response to such a
+  // node could not be reached. Every one of those functions ends by laying
+  // out with its centre as `parentNode`, so the star is shown here, once,
+  // before the layout places anything. A passage already showed its star
+  // (expandToNode shows all its neighbours); this changes nothing there.
+  // ONE VIEW LAYS OUT ROUND A DIFFERENT NODE: a gateway reached through a
+  // cluster is laid out round the CLUSTER. It names its true centre in
+  // STAR_FOR first, or the cluster's star would be shown for the gateway's.
+  // The title-page view places every node by hand and shows its own star.
+  showResponsesStar(STAR_FOR || parentNode);
+  STAR_FOR = null;
   const visible = cy.elements(':visible');
   applySeqSignals(cy, parentNode);
   if (visible.nodes().length <= 1) {
@@ -8505,11 +8533,23 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
       // Gated on there being PROSE rather than on text existing at all: a node
       // that is nothing but directives shows only its name in Browse, and
       // offering to present that full-screen would be offering nothing.
+      // 2026-12-24 — ON EVERY NODE BELOW THE TOP LAYERS, prose or none (the
+      // author: "all nodes under top levels should have the same array of
+      // buttons as otherwise they jump about. so respond view device on all
+      // except top layers"). It was gated on the node having prose, so a
+      // sub-family or a cluster lost View and Device and the Back buttons
+      // slid into their place. View on a node with no prose shows its name.
+      // The class is still called `text-node`; read it as "not a top layer".
+      // THE TOP LAYERS: Root, and an Entry that is not an information page
+      // (Arriving, Settling, Paths, Gateways, Information itself); an
+      // information page is an Entry with layer "info". The same rule
+      // decides Respond, on the server (response_node_info.js).
       let textNodeForView = false;
       if (!hasModule && readingState && readingState.nodeId) {
         const rn = cy.getElementById(readingState.nodeId);
         if (rn && rn.length) {
-          textNodeForView = !!(nodeProse(rn.data('text') || '') || '').trim();
+          const kind = rn.data('type');
+          textNodeForView = !(kind === 'root' || (kind === 'Entry' && rn.data('layer') !== 'info'));
         }
       }
       // 2026-10-26 — NO LONGER GATED ON CREATE. The author: "I don't see why we
@@ -9233,6 +9273,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     // once cannot win it. Re-applying is immune to how many layouts run, and in
     // what order.
     gatewayTopPair = { gw: node, cluster: lastClusterNode };
+    STAR_FOR = node;                 // the gateway's star, not the cluster's
     runLayout(cy, lastClusterNode);
 
     // 2026-07-31 — first-time helper: user just arrived at the title-node
@@ -9563,6 +9604,12 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
       if (gatewayNode && gatewayNode.length)
         positions[gatewayNode.id()] = { x: gatewayCenterX, y: rowCenterY };
       positions[titlePage.id()]     = { x: titleCenterX,   y: rowCenterY };
+      // The title page's responses star, if it has one: directly above the
+      // title, clear of the row and the grid (2026-12-24; every node below
+      // the top layers takes a response, so a title page can have a star).
+      showResponsesStar(titlePage).forEach((star, i) => {
+        positions[star.id()] = { x: titleCenterX - i * 64, y: rowCenterY - rowH / 2 - 36 };
+      });
 
       parts.forEach((n, i) => {
         const row      = Math.floor(i / dispCols);
