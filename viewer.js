@@ -1268,13 +1268,16 @@ let cloudLinesHidden = false;   // true while the cluster lines carry the class 
 
 const RESPONSE_BORDER_PX = 3;
 const RESPONSE_BORDER_COLOUR = '#b09e3b';
+// LATER THAT DAY the gold came off the RESPONSE (the author: "the yellow ring
+// round the response node doesnt work very well either - just make that the
+// same as the other nodes"). A response is now marked by its clipped corners
+// and the arrow in its label alone. The HUB keeps its gold.
 //   responseBorderOf(node)  node = a cytoscape node.
 //   Returns the border width in px for that node: RESPONSE_BORDER_PX for a
-//   published response or a responses hub, 0 for anything else.
+//   responses hub, 0 for anything else.
 function responseBorderOf(node) {
   try {
-    const s = node.data('source');
-    return (s === 'response' || s === 'response_hub') ? RESPONSE_BORDER_PX : 0;
+    return node.data('source') === 'response_hub' ? RESPONSE_BORDER_PX : 0;
   } catch (_) { return 0; }
 }
 const HALO_FAT  = 4;     // px
@@ -1329,7 +1332,10 @@ const LOCAL_HALO_REST    = 0.9;    // everything else in your view
 // Two states that differ in one property read as a scale; differing in two read
 // as two unrelated marks.
 const MARK_RING       = '#ffffff';
-const RING_LOCAL      = 0.5;    // inner: it is in your view
+// 2026-12-24 — 0.85, was 0.5 (the author: "It seems rather dull to have the
+// grey outlines we might as well brighten them up somewhat"). White at half
+// strength on black reads as grey. Still white: state stays achromatic.
+const RING_LOCAL      = 0.85;   // inner: it is in your view
 
 
 // The FILTERING CLUSTER's id, mirrored out here because applySeqSignals is module
@@ -2593,7 +2599,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-24m' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-24n' };
 
 let bdViewTitleText = '';
 
@@ -5319,11 +5325,6 @@ function buildStyle() {
       selector: 'node[type="TextNode"][source="response"]',
       style: {
         'shape': 'cut-rectangle',
-        // The gold border (2026-12-24): see RESPONSE_BORDER_PX. It is also
-        // set inline by renderMembership, which would otherwise zero it.
-        'border-width': RESPONSE_BORDER_PX,
-        'border-color': RESPONSE_BORDER_COLOUR,
-        'border-opacity': 1,
       }
     },
     {

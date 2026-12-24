@@ -6,6 +6,14 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — brighter rings; no gold on a response
+
+- The white ring every node in view wears is drawn at 0.85 (was 0.5, which
+  read as grey). Clusters beside a text keep their faint 0.1.
+- The gold border is off the response node, which is drawn like any other
+  node again (clipped corners, arrow in its label). The hub keeps its gold.
+  Canaries BLUE, build 2026-12-24n.
+
 ## 2026-12-24 — the Back button looks like the node it leads to
 
 - The author: "keep white frame but make the background of the button black
