@@ -6,6 +6,13 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — word-cloud look: the came-from line kept, rings fainter
+
+- At the author's word the line to the cluster the reader came through is
+  kept, at 0.4 (`CLOUD_CAME_FROM_OPACITY`), and a cluster's ring beside a
+  text is 0.1 (was 0.2). Checked by tapping cluster, gateway, passage in a
+  headless browser. Canaries GREEN, build 2026-12-24g.
+
 ## 2026-12-24 — word-cloud look: the cluster lines really go
 
 - Build e hid the lines only when BD was opened straight on a text. After a

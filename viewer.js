@@ -1254,7 +1254,8 @@ const HALO_THIN = 0.8;   // px — the base ring width; your centre steps off it
 // changes: a hidden line is transparent, not removed, so layout and taps are
 // as before. `wordCloudView` is set by renderMembership on every repaint and
 // read by the count badges (setupNrBadges), which are DOM and not cytoscape.
-const CLOUD_OPACITY = 0.2;
+const CLOUD_OPACITY = 0.1;        // a cluster's ring beside a text (0.2 at first; the author asked for less)
+const CLOUD_CAME_FROM_OPACITY = 0.4;   // the one line kept: to the cluster the reader came through (0.7 elsewhere)
 let wordCloudView = false;      // true while the node being read is a text node
 let cloudLinesHidden = false;   // true while the cluster lines carry the class 'cloud-hidden'
 
@@ -2585,7 +2586,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-24f' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-24g' };
 
 let bdViewTitleText = '';
 
@@ -5855,7 +5856,11 @@ function buildStyle() {
   // The word-cloud look (CLOUD_OPACITY): a line joining a cluster is not
   // drawn while a text node is being read. Transparent, not hidden. LAST of
   // all, because later rules win and every edge rule above sets an opacity.
-  const cloud = [{ selector: 'edge.cloud-hidden', style: { 'opacity': 0 } }];
+  // The one exception (the author, 2026-12-24: "Keep the line it came from
+  // please - but reduce to opacity 0.4"): the line to the cluster the reader
+  // came through (fc-edge) stays, quieter than its 0.7 elsewhere.
+  const cloud = [{ selector: 'edge.cloud-hidden', style: { 'opacity': 0 } },
+                 { selector: 'edge.cloud-hidden.fc-edge', style: { 'opacity': CLOUD_CAME_FROM_OPACITY } }];
   return (INK_MODE ? base.concat(inkModeOverrides()) : base).concat(cloud);
 }
 
