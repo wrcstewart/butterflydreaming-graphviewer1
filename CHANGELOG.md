@@ -6,6 +6,13 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — the hub's text gives the part number
+
+- The name in a hub's text now carries the part number its parent's card
+  heading shows: "The responses hub for ‘Zhuangzi (Inner Chapters) (part
+  40)’ holds 1 response." The eight hubs were rewritten.
+  Canaries BLUE, build 2026-12-24b.
+
 ## 2026-12-24 — a responses hub from the first response
 
 - The author: a text's graph is crowded already, and the hubs are "a device

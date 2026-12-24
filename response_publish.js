@@ -175,9 +175,18 @@ function hubText(parentName, count, first, last) {
   else if (count > 1 && a && b) t += ' First added ' + a + '. Last added ' + b + '.';
   return t;
 }
-// The name a hub's text gives its parent: the node's name, or its title.
-function parentNameOf(name, title, sourceText) {
-  return oneLine(name || title || sourceText || '', 120);
+// The name a hub's text gives its parent: the node's name, or its title,
+// with the part number its card heading carries (the author, 2026-12-24).
+//   seq       the node's place in its work, or null.
+//   titleSeq  the place of its section's title node (the section_title node
+//             joined to it by PART_OF), or null.
+// The part is seq - titleSeq when that is 1 or more: the same sum as
+// textNodePartNumber in viewer.js. Not added twice.
+function parentNameOf(name, title, sourceText, seq, titleSeq) {
+  let n = oneLine(name || title || sourceText || '', 110);
+  const part = (seq === null || seq === undefined || titleSeq === null || titleSeq === undefined) ? NaN : num(seq) - num(titleSeq);
+  if (n && Number.isInteger(part) && part >= 1 && !/\(\s*part\b/i.test(n)) n += ' (part ' + part + ')';
+  return n;
 }
 
 function num(v) { return (v && typeof v.toNumber === 'function') ? v.toNumber() : Number(v); }
@@ -302,14 +311,20 @@ async function recount(tx, hubUrl, now) {
     'MATCH (h) WHERE h.url = $hub OPTIONAL MATCH (h)-[:CHILD]->(r) ' +
     'WITH h, count(r) AS c, min(r.published) AS first, max(r.published) AS last ' +
     'OPTIONAL MATCH (p) WHERE p.url = h.responds_to ' +
-    'RETURN c, first, last, p.name AS name, p.title AS title, p.source_text AS st LIMIT 1',
+    // The section's title node, for the part number. PART_OF is matched in
+    // either direction: its direction in this database is not reliable.
+    'OPTIONAL MATCH (p)-[:PART_OF]-(t) WHERE t.section_title = true ' +
+    'RETURN c, first, last, p.name AS name, p.title AS title, p.source_text AS st, ' +
+    'CASE WHEN coalesce(p.section_title, false) OR coalesce(p.gateway, false) THEN null ELSE p.seq END AS seq, ' +
+    't.seq AS tseq LIMIT 1',
     { hub: hubUrl });
   if (!r.records.length) return 0;
   const rec = r.records[0];
   const c = num(rec.get('c'));
   await tx.run('MATCH (h) WHERE h.url = $hub SET h.response_count = $c, h.text = $text, h.updated_at = $now',
     { hub: hubUrl, c, now,
-      text: hubText(parentNameOf(rec.get('name'), rec.get('title'), rec.get('st')), c, rec.get('first'), rec.get('last')) });
+      text: hubText(parentNameOf(rec.get('name'), rec.get('title'), rec.get('st'), rec.get('seq'), rec.get('tseq')),
+                    c, rec.get('first'), rec.get('last')) });
   return c;
 }
 
