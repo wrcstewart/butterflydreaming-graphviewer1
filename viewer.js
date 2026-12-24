@@ -1251,7 +1251,11 @@ const CLOUD_OPACITY = 0.1;        // a cluster's ring beside a text (0.2 at firs
 // cytoscape stops counting a line as visible, and the layout places the
 // clusters by the visible lines: with the lines "removed" the clusters'
 // positions "went wild" (the author, 2026-12-24). Never set this to 0.
-const CLOUD_LINE_OPACITY = 0.05;
+// 0.1, was 0.05 (the author, later that day): with the lines all but gone it
+// was not clear the clusters belong to the passage being READ, and not to
+// the parts beside it or the title. A hint, no more; these lines have no
+// arrowheads.
+const CLOUD_LINE_OPACITY = 0.1;
 const CLOUD_COUNT_OPACITY = 0.35;      // a cluster's count beside a text: its name's colour, quieter (the author, 2026-12-24)
 const CLOUD_CAME_FROM_OPACITY = 0.4;   // the one line kept: to the cluster the reader came through (0.7 elsewhere)
 let wordCloudView = false;      // true while the node being read is a text node
@@ -2575,7 +2579,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-24p' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-24q' };
 
 let bdViewTitleText = '';
 

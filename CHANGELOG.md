@@ -6,6 +6,13 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — word-cloud look: cluster lines at 0.1
+
+- The lines from the passage being read to its clusters are drawn at 0.1
+  (was 0.05), with no arrowheads: a hint that the clusters belong to that
+  passage and not to the parts beside it or the title.
+  Canaries BLUE, build 2026-12-24q.
+
 ## 2026-12-24 — the star hub: white, and the count alone
 
 - The gold is off the hub too: it wears the white ring every node wears,
