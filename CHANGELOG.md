@@ -6,6 +6,14 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — one line to the title, not two
+
+- The first passage of a section had two lines to its title node: the title
+  line, and the reading-order hop from the title into the passage. The
+  second is now all but invisible (0.01, not 0, so the layout still counts
+  it): the title is not treated as the part before.
+  Canaries BLUE, build 2026-12-24w.
+
 ## 2026-12-24 — the little player is retired off the screen
 
 - The strip on the bottom line that played a track from the server is no
