@@ -1236,15 +1236,6 @@ function syncAddressBar(node) {
 // see OLD_LINK; one that names none is a plain visit to Root.)
 const ARRIVED_VIA_LINK = NODE_URL_UUID !== null;
 const HALO_THIN = 0.8;   // px — the base ring width; your centre steps off it (SEL_MUL_IN)
-// 2026-12-24 — THE GOLD BORDER OF A RESPONSE AND OF A RESPONSES HUB (the
-// author: "they could stand out more ... make the hubs borders a bit thicker
-// and with our butterfly dreaming yellowy gold colour - the same also for
-// the comments themselves"). Every other node's border is 0: STATE is the
-// white outline, drawn outside the border (renderMembership), so the two
-// never share a line and the outline's thickness still says "in view" and
-// "your centre". The colour is BD's system gold, --bd-gold in style.css
-// (#b09e3b): cytoscape draws on a canvas and cannot read a CSS variable, so
-// it is written here a second time. Change both together.
 // 2026-12-24 — THE WORD-CLOUD LOOK, A TRIAL (the author: "make it look less
 // technical and more like a word cloud"). While the node being read is a TEXT
 // node, the clusters round it are drawn quieter: their ring at
@@ -1265,21 +1256,6 @@ const CLOUD_COUNT_OPACITY = 0.35;      // a cluster's count beside a text: its n
 const CLOUD_CAME_FROM_OPACITY = 0.4;   // the one line kept: to the cluster the reader came through (0.7 elsewhere)
 let wordCloudView = false;      // true while the node being read is a text node
 let cloudLinesHidden = false;   // true while the cluster lines carry the class 'cloud-hidden'
-
-const RESPONSE_BORDER_PX = 3;
-const RESPONSE_BORDER_COLOUR = '#b09e3b';
-// LATER THAT DAY the gold came off the RESPONSE (the author: "the yellow ring
-// round the response node doesnt work very well either - just make that the
-// same as the other nodes"). A response is now marked by its clipped corners
-// and the arrow in its label alone. The HUB keeps its gold.
-//   responseBorderOf(node)  node = a cytoscape node.
-//   Returns the border width in px for that node: RESPONSE_BORDER_PX for a
-//   responses hub, 0 for anything else.
-function responseBorderOf(node) {
-  try {
-    return node.data('source') === 'response_hub' ? RESPONSE_BORDER_PX : 0;
-  } catch (_) { return 0; }
-}
 const HALO_FAT  = 4;     // px
 // 2026-08-29 — TWO TIERS, not three. The predecessor is no longer signalled at
 // all: with amber and blue both carrying a scale, three levels in two colours
@@ -2599,7 +2575,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-24o' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-24p' };
 
 let bdViewTitleText = '';
 
@@ -4455,11 +4431,13 @@ function getTextNodeLabel(props) {
   }
   // 2026-12-20 — a "Responses" HUB shows how many responses hang under it.
   // The count is kept on the node by the server (response_publish.js).
-  // 2026-12-24 — the label is the arrow that marks a response and the count,
-  // "↳ 7": the hub is a small circle and holds at most 99.
+  // 2026-12-24 — the label is the count alone, "7": the hub is a star and
+  // holds at most 99. It first carried the arrow that marks a response
+  // ("↳ 7"), to tell it from the other circles; a star needs no telling
+  // apart (the author: "curiosity will make the user discover what they are").
   if (props.hub_kind) {
     const n = Number(props.response_count);
-    return '\u21B3 ' + (Number.isFinite(n) ? n : '');
+    return Number.isFinite(n) ? String(n) : '';
   }
   // 2026-12-20 — a published RESPONSE is marked in its label, "↳ name": an
   // arrow that says "this answers something". The clipped corners alone are
@@ -5333,21 +5311,20 @@ function buildStyle() {
       // It is navigation: no response can be sent to it. First a CIRCLE just big
       // enough for the arrow and two digits (the author, 2026-12-24: a
       // text's graph is crowded already; it was a barrel, 96 x 46). Its
-      // label is the count, "↳ 7"; the arrow is what says "responses".
+      // label is the count.
       selector: 'node[type="TextNode"][hub_kind]',
       style: {
         // A STAR, a trial (the author, 2026-12-24: "the responses are very
         // important", and with 99 to a hub a graph will hold few of them).
         // A star's middle is small, so it is larger than the 42px circle it
-        // replaces: 62px leaves room for the arrow and two digits.
+        // replaces: 54px leaves room for two digits.
+        // No border of its own: like every node it wears the white ring
+        // (renderMembership), which follows the star. For half a day it and
+        // the response had a gold border; the author took both off.
         'shape': 'star',
-        'width': 62,
-        'height': 62,
-        'text-max-width': '40px',
-        // The gold border (2026-12-24): see RESPONSE_BORDER_PX.
-        'border-width': RESPONSE_BORDER_PX,
-        'border-color': RESPONSE_BORDER_COLOUR,
-        'border-opacity': 1,
+        'width': 54,
+        'height': 54,
+        'text-max-width': '30px',
       }
     },
     {
@@ -6957,11 +6934,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     cy.batch(() => {
       cy.nodes(':visible').forEach(n => {
         n.style({
-          // 0 for every node but a response and a responses hub, whose gold
-          // border is part of what they are and not a state.
-          'border-width': responseBorderOf(n),
-          'border-color': RESPONSE_BORDER_COLOUR,
-          'border-opacity': 1,
+          'border-width': 0,
           'outline-width': n.id() === centralId ? HALO_THIN * SEL_MUL_IN : HALO_THIN,
           'outline-color': MARK_RING,
           'outline-opacity': (wordCloudView && n.data('type') === 'Cluster') ? CLOUD_OPACITY : RING_LOCAL,
@@ -10787,8 +10760,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
         // for six seconds so the arrival is noticed, then the ordinary one.
         // Thickness, not colour. A view change in between repaints every
         // ring anyway, so the timer only ever thins a ring that is still up.
-        const ring = (w) => other.style({ 'border-width': responseBorderOf(other),
-          'border-color': RESPONSE_BORDER_COLOUR, 'border-opacity': 1, 'outline-width': w,
+        const ring = (w) => other.style({ 'border-width': 0, 'outline-width': w,
           'outline-color': MARK_RING, 'outline-opacity': w > HALO_THIN ? 1 : RING_LOCAL,
           'outline-offset': 0 });
         ring(HALO_THIN * SEL_MUL_IN * 1.5);

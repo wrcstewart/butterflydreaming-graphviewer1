@@ -6,6 +6,14 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — the star hub: white, and the count alone
+
+- The gold is off the hub too: it wears the white ring every node wears,
+  which follows the star. The gold-border code is removed. The label is
+  the count alone ("7"): the arrow told the hub from the other circles and
+  a star needs no telling apart. 54px (was 62 with the arrow).
+  Seen in a headless screenshot. Canaries GREEN, build 2026-12-24p.
+
 ## 2026-12-24 — the responses hub is a star, a trial
 
 - The hub is drawn as a gold five-pointed star, 62px (it was a 42px
