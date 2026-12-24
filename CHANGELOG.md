@@ -6,6 +6,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — the title line is fainter
+
+- The line from a passage to its title node is drawn at 0.3 (was 0.7): the
+  title node is a way round the work, and that a passage belongs to it is
+  obvious. Canaries RED, build 2026-12-24za.
+
 ## 2026-12-24 — "Only Local AI" is now "Protective Local AI"
 
 - The Information heading is renamed at the author's word: the rewording is

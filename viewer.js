@@ -2579,7 +2579,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-24z' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-24za' };
 
 let bdViewTitleText = '';
 
@@ -5643,7 +5643,10 @@ function buildStyle() {
         'source-arrow-shape': 'triangle',
         'target-arrow-shape': 'none',
         'arrow-scale': 0.8,
-        'opacity': 0.7,
+        // 0.3, was 0.7 (the author, later on 2026-12-24): the title node is
+        // useful as a way to dodge round the work, but that a passage
+        // belongs to its title is obvious, so the connection is underplayed.
+        'opacity': 0.3,
         'z-index': 25,
       }
     },
