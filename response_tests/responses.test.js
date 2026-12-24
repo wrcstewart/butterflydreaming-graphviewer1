@@ -708,6 +708,24 @@ test('publish: with no note the header is three lines and has no note line', () 
   assert.ok(!/bd_note/.test(n.text));
 });
 
+test('publish: the hub\'s text names its parent, counts, and gives UK dates', () => {
+  assert.strictEqual(PUB.ukDate('2026-12-23'), '23/12/2026');
+  assert.strictEqual(PUB.ukDate('nonsense'), '');
+  assert.strictEqual(PUB.hubText('Dreaming of Li Bai', 1, '2026-12-23', '2026-12-23'),
+    'The responses hub for \u2018Dreaming of Li Bai\u2019 holds 1 response. Added 23/12/2026.');
+  assert.strictEqual(PUB.hubText('Dreaming of Li Bai', 7, '2026-12-20', '2026-12-24'),
+    'The responses hub for \u2018Dreaming of Li Bai\u2019 holds 7 responses. First added 20/12/2026. Last added 24/12/2026.');
+  assert.strictEqual(PUB.hubText('X', 2, '2026-12-20', '2026-12-20'), 'The responses hub for \u2018X\u2019 holds 2 responses. Added 20/12/2026.');
+  assert.strictEqual(PUB.hubText('', 0, null, null), 'The responses hub for this node holds 0 responses.');
+  assert.strictEqual(PUB.parentNameOf(null, 'A title', 'A work'), 'A title');
+});
+
+test('names: a hub\'s text is never a source of names', () => {
+  const INFO = require('../response_node_info');
+  assert.strictEqual(INFO.countsForNames({ source: 'response_hub' }), false);
+  assert.strictEqual(INFO.countsForNames({ source: 'seed' }), true);
+});
+
 test('publish: the publishing time is added to a name in UTC, to the minute', () => {
   const ms = Date.UTC(2026, 11, 23, 6, 5, 59);
   const name = PUB.stampedName('An edited response', ms);
@@ -735,11 +753,11 @@ test('publish: a malformed call throws and builds nothing', () => {
 });
 
 test('publish: responses hang directly while few, then under a hub', () => {
-  assert.strictEqual(PUB.placement(false, 0, 6), 'direct');
-  assert.strictEqual(PUB.placement(false, 5, 6), 'direct');     // the sixth still hangs directly
-  assert.strictEqual(PUB.placement(false, 6, 6), 'new_hub');    // the seventh makes the hub
-  assert.strictEqual(PUB.placement(true, 0, 6), 'hub');         // once there is a hub, always under it
-  assert.strictEqual(PUB.placement(true, 99, 6), 'hub');
+  assert.strictEqual(PUB.placement(null, 99), 'new_hub');       // the first response makes the hub
+  assert.strictEqual(PUB.placement(0, 99), 'hub');
+  assert.strictEqual(PUB.placement(98, 99), 'hub');             // the 99th still goes under it
+  assert.strictEqual(PUB.placement(99, 99), 'new_hub');         // a full hub: a second is made
+  assert.strictEqual(PUB.HUB_MAX, 99);
 });
 
 test('publish: an address is read from a uuid or any form of address', () => {
@@ -756,14 +774,14 @@ test('node_info: a published response takes a response; a hub and a support text
 });
 
 test('settings: the publishing numbers are range-checked', () => {
-  assert.strictEqual(ALL_OFF.limits.hub_threshold, 6);
+  assert.strictEqual(ALL_OFF.limits.hub_max, 99);
   assert.strictEqual(ALL_OFF.limits.per_branch_per_day, 10);
-  withFile('module.exports = { limits: { hub_threshold: 3, per_branch_per_day: 2 } };', (f) => {
+  withFile('module.exports = { limits: { hub_max: 3, per_branch_per_day: 2 } };', (f) => {
     const l = loadResponseSettings(f);
-    assert.strictEqual(l.settings.limits.hub_threshold, 3);
+    assert.strictEqual(l.settings.limits.hub_max, 3);
     assert.strictEqual(l.settings.limits.per_branch_per_day, 2);
   });
-  withFile('module.exports = { limits: { hub_threshold: 0 } };', (f) => {
+  withFile('module.exports = { limits: { hub_max: 0 } };', (f) => {
     assert.strictEqual(loadResponseSettings(f).source, 'failed');
   });
 });

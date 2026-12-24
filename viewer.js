@@ -2552,7 +2552,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-23m' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-24a' };
 
 let bdViewTitleText = '';
 
@@ -4408,9 +4408,11 @@ function getTextNodeLabel(props) {
   }
   // 2026-12-20 — a "Responses" HUB shows how many responses hang under it.
   // The count is kept on the node by the server (response_publish.js).
+  // 2026-12-24 — the label is the arrow that marks a response and the count,
+  // "↳ 7": the hub is a small circle and holds at most 99.
   if (props.hub_kind) {
     const n = Number(props.response_count);
-    return (props.name || 'Responses') + (Number.isFinite(n) ? ' (' + n + ')' : '');
+    return '\u21B3 ' + (Number.isFinite(n) ? n : '');
   }
   // 2026-12-20 — a published RESPONSE is marked in its label, "↳ name": an
   // arrow that says "this answers something". The clipped corners alone are
@@ -5279,18 +5281,18 @@ function buildStyle() {
       }
     },
     {
-      // ── A "RESPONSES" HUB (2026-12-20) ────────────────────────────────────
-      // Stands between a node and its responses once there are many. It is
-      // navigation: no text, and no response can be sent to it. A barrel,
-      // and TALLER than a text: at 120 x 34 a barrel's bulge is too slight to
-      // tell from a rectangle (measured 2026-12-20). Its label carries the
-      // count, "Responses (7)".
+      // ── A "RESPONSES" HUB (2026-12-20, redrawn 2026-12-24) ────────────────
+      // Stands between a node and its responses, from the first response.
+      // It is navigation: no response can be sent to it. A CIRCLE just big
+      // enough for the arrow and two digits (the author, 2026-12-24: a
+      // text's graph is crowded already; it was a barrel, 96 x 46). Its
+      // label is the count, "↳ 7"; the arrow is what says "responses".
       selector: 'node[type="TextNode"][hub_kind]',
       style: {
-        'shape': 'barrel',
-        'width': 96,
-        'height': 46,
-        'text-max-width': '88px',
+        'shape': 'ellipse',
+        'width': 42,
+        'height': 42,
+        'text-max-width': '40px',
       }
     },
     {

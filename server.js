@@ -360,7 +360,7 @@ async function publishRewrite(node, rewrite, reason, extra, stampName) {
       parentUrl:       item.node,
       rewrite:         rewrite,
       stampName:       stampName === true,
-      hubThreshold:    RESPONSE_SETTINGS.limits.hub_threshold,
+      hubMax:          RESPONSE_SETTINGS.limits.hub_max,
       perBranchPerDay: RESPONSE_SETTINGS.limits.per_branch_per_day,
     });
     if (!out.ok) return { outcome: 'declined', reason: out.reason, extra: { decided_by: 'publish' } };

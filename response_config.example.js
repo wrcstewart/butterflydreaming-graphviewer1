@@ -24,7 +24,7 @@ module.exports = {
     system_per_day:       500,  // and in a day
     pending_per_node:     5,    // responses waiting on one text
     per_branch_per_day:   10,   // new nodes on one branch (a text and all that answers it) in a day
-    hub_threshold:        6,    // the most responses hanging directly under a node; one more makes a "Responses" hub
+    hub_max:              99,   // the most responses one hub holds; a full hub gets a second beside it
     curator_exempt:       false, // true: a send with the curation code skips the time and counting limits
   },
   // What is kept of a response once it is decided. Only ever the STRIPPED

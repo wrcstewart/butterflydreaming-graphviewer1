@@ -70,9 +70,10 @@ const ALL_OFF = Object.freeze({
     pending_per_node:     5,     // responses waiting on one text
     // PUBLISHING (increment 8).
     per_branch_per_day:   10,    // new nodes on one branch (a text and all that answers it) in a day
-    // The most responses that hang directly under a node. One more, and a
-    // "Responses" hub is put between the node and all of them.
-    hub_threshold:        6,
+    // The most responses one hub holds (2026-12-24; it was `hub_threshold`,
+    // the most hanging directly, before every response hung under a hub).
+    // 99 is two digits on the hub's label. A full hub gets a second beside it.
+    hub_max:              99,
     // true: a send with the curation code skips the minimum time and the
     // three counting limits above, so the author can try the stripping over
     // and over. false: the author is limited like any reader.
@@ -176,7 +177,7 @@ const KEEP_DAYS_RANGE = [0, 36500];
 const LIMITS_RANGE = {
   min_seconds_on_node: [0, 3600], per_session: [1, 100], per_network_per_day: [1, 1000],
   system_per_hour: [1, 100000], system_per_day: [1, 1000000], pending_per_node: [1, 1000],
-  per_branch_per_day: [1, 10000], hub_threshold: [1, 1000],
+  per_branch_per_day: [1, 10000], hub_max: [1, 99],
 };
 
 function privateFilePath() {
@@ -437,7 +438,7 @@ function describeResponseSettings(loaded) {
          ' pause=' + s.timing.notice_pause_seconds + 's' +
          ' min_on_node=' + s.limits.min_seconds_on_node + 's' +
          ' curator_exempt=' + s.limits.curator_exempt +
-         ' hub_threshold=' + s.limits.hub_threshold +
+         ' hub_max=' + s.limits.hub_max +
          ' keep=' + (s.keep.responses ? (s.keep.declined ? 'all' : 'published') +
                      (s.keep.days ? '/' + s.keep.days + 'd' : '') : 'no') +
          ' refer_curator_sends=' + s.refer.curator_sends +

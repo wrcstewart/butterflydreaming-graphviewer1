@@ -87,6 +87,8 @@ function buildNodeInfo(settings, curationOk, node, uuid) {
 // RELIES ON: publishing (increment 8) always writing source: "response".
 function countsForNames(node) {
   const n = node || {};
+  // A hub's text is the server's own sentence about its parent: never a source of names.
+  if (n.source === 'response_hub') return false;
   return n.source !== 'response' || n.names_allowed === true;
 }
 

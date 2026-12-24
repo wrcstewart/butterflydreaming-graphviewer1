@@ -6,6 +6,27 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — a responses hub from the first response
+
+- The author: a text's graph is crowded already, and the hubs are "a device
+  for exposing siblings". So a response never hangs directly under what it
+  answers: from the first response a hub stands between, under a text and
+  under a response that is itself answered. (Before, the first six hung
+  directly and the seventh made the hub.)
+- A hub holds at most 99 responses (`limits.hub_max`, which replaces
+  `limits.hub_threshold`); a full hub gets a second beside it.
+- On the graph the hub is a small circle whose label is the arrow that marks
+  a response and the count, "↳ 7" (it was a barrel, "Responses (7)").
+- The hub's text is one fixed sentence the server rewrites on every publish
+  and removal: "The responses hub for ‘<name>’ holds 7 responses. First
+  added 20/12/2026. Last added 24/12/2026." A hub's text is never a source
+  of names for the checks.
+- `node bd_tool.js tidy-hubs` moved the nine responses already published
+  under eight new hubs.
+- A hub that shows the text and a model-written summary of the responses
+  beneath is an idea only, not built.
+  127 tests pass. Canaries GREEN, build 2026-12-24a.
+
 ## 2026-12-23 — a reworded response is named with the time it was published
 
 - The name is now "An edited response, 23 Dec 2026, 16:42 UTC" (was "An

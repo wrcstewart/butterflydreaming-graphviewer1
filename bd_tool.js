@@ -1274,6 +1274,17 @@ async function cmdUnpublish(address, { noBackup = false } = {}) {
   return out;
 }
 
+// tidy-hubs: bring the graph to the hub rule of 2026-12-24 (every response
+// under a hub; every hub's count and text set again). See tidyHubs in
+// response_publish.js. Backs up first; tells the open pages.
+async function cmdTidyHubs({ noBackup = false } = {}) {
+  const responsePublish = require('./response_publish');
+  if (!noBackup) await preFlightBackup('tidy-hubs', null);
+  const out = await runSession((session) => responsePublish.tidyHubs(session));
+  if (out.ok) { out.pages_told = await pokeServer(out.urls, false); delete out.urls; }
+  return out;
+}
+
 async function cmdNamesAllowed(address, onOff) {
   const responsePublish = require('./response_publish');
   if (onOff !== 'on' && onOff !== 'off') throw new Error('names-allowed: say on or off');
@@ -1297,6 +1308,7 @@ Usage:
   node bd_tool.js apply-subfamily-labels <subfamily_candidates.md> [--dry-run] [--no-backup]
   node bd_tool.js responses
   node bd_tool.js unpublish <address or uuid> [--no-backup]
+  node bd_tool.js tidy-hubs [--no-backup]
   node bd_tool.js names-allowed <address or uuid> on|off
 
 Every DB-mutating subcommand (write, sync-helpers, backfill-urls,
@@ -1360,6 +1372,8 @@ async function main() {
     const address = args.find(a => !a.startsWith('--'));
     if (!address) { process.stderr.write('unpublish: a node address or uuid is required\n'); process.exit(1); }
     out = await cmdUnpublish(address, { noBackup: args.includes('--no-backup') });
+  } else if (cmd === 'tidy-hubs') {
+    out = await cmdTidyHubs({ noBackup: args.includes('--no-backup') });
   } else if (cmd === 'names-allowed') {
     if (!args[0]) { process.stderr.write('names-allowed: a node address or uuid is required\n'); process.exit(1); }
     out = await cmdNamesAllowed(args[0], args[1]);

@@ -10,16 +10,25 @@
 //   buildNode is the only place the properties are made.
 //
 //   Every response records what it answers in `responds_to` (the parent's
-//   address). That is the lasting truth. Where it HANGS can change:
-//     - while a node has few responses, each hangs directly under it;
-//     - once it would have more than `hubThreshold`, a hub node "Responses"
-//       is put between them: (parent)-[:CHILD]->(hub)-[:CHILD]->(response),
-//       and the earlier ones are moved under it.
-//   The hub is navigation: it holds no text and takes no response. It has
+//   address). That is the lasting truth. Where it HANGS:
+//     THE HUB (the author, 2026-12-24). A response never hangs directly
+//     under what it answers. From the FIRST response, a hub node stands
+//     between: (parent)-[:CHILD]->(hub)-[:CHILD]->(response). This holds
+//     under a text and under a response that is itself answered, so the hubs
+//     are "a device for exposing siblings" and a node's own neighbours are
+//     never crowded by its responses. A hub holds at most `hubMax` responses
+//     (99: two digits on its label); a full hub is left as it is and a
+//     second is made beside it.
+//   The hub is navigation: it takes no response. Its label on the graph is
+//   its count. Its text is one fixed sentence the server rewrites on every
+//   publish and removal (hubText): what it is the hub for, how many
+//   responses it holds, and the dates of the first and last. It has
 //   hub_kind "all"; other kinds (hubs that divide the responses by
 //   direction) are planned and are why the property is a word and not a
-//   switch. (The author, 2026-12-20: plan for a node with a great many
-//   direct responses from day one.)
+//   switch. Until 2026-12-24 the first six responses hung directly and the
+//   seventh made the hub; `tidyHubs` moved those.
+//   IDEA ONLY, NOT BUILT: the hub shows the parent's text and a
+//   model-written summary of every response beneath ("book club mode").
 //
 //   `branch` is the address of the node at the top of the tree of responses
 //   (the seed text or information page). The daily cap on new nodes is
@@ -40,6 +49,7 @@ const SOURCE     = 'response';        // on every published response
 const HUB_SOURCE = 'response_hub';    // on a hub
 const HUB_KIND   = 'all';
 const HUB_NAME   = 'Responses';
+const HUB_MAX    = 99;                // the most responses one hub holds: two digits on its label
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // A full address from a uuid or an address in any of its forms
@@ -137,14 +147,37 @@ function buildNode(o) {
 }
 
 // Where a new response hangs.
-//   hasHub     the parent already has a hub.
-//   direct     how many responses hang directly under the parent now.
-//   threshold  the most that may hang directly.
-// Returns 'hub' (under the existing hub), 'new_hub' (make one, move the
-// direct ones under it) or 'direct'.
-function placement(hasHub, direct, threshold) {
-  if (hasHub) return 'hub';
-  return (direct + 1 > threshold) ? 'new_hub' : 'direct';
+//   lastCount  how many responses the parent's NEWEST hub holds, or null if
+//              the parent has no hub.
+//   max        the most one hub holds.
+// Returns 'hub' (under that hub) or 'new_hub' (make one).
+function placement(lastCount, max) {
+  if (lastCount === null || lastCount === undefined) return 'new_hub';
+  return lastCount >= max ? 'new_hub' : 'hub';
+}
+
+// THE HUB'S OWN TEXT: one fixed sentence, then the dates.
+//   parentName  the name of the node the hub is for ('' if it has none).
+//   count       how many responses the hub holds.
+//   first, last the publishing dates (YYYY-MM-DD) of its oldest and newest
+//               response; ignored when count is 0.
+// Dates are written the UK way, dd/mm/yyyy (the author, 2026-12-24).
+function ukDate(ymd) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ''));
+  return m ? m[3] + '/' + m[2] + '/' + m[1] : '';
+}
+function hubText(parentName, count, first, last) {
+  const name = oneLine(parentName, 120);
+  let t = 'The responses hub for ' + (name ? '\u2018' + name + '\u2019' : 'this node') + ' holds ' +
+          count + (count === 1 ? ' response.' : ' responses.');
+  const a = ukDate(first), b = ukDate(last);
+  if (a && (count === 1 || a === b)) t += ' Added ' + a + '.';   // one response, or all on one day
+  else if (count > 1 && a && b) t += ' First added ' + a + '. Last added ' + b + '.';
+  return t;
+}
+// The name a hub's text gives its parent: the node's name, or its title.
+function parentNameOf(name, title, sourceText) {
+  return oneLine(name || title || sourceText || '', 120);
 }
 
 function num(v) { return (v && typeof v.toNumber === 'function') ? v.toNumber() : Number(v); }
@@ -165,7 +198,7 @@ async function inTx(session, fn) {
 // PUBLISH.
 //   o.parentUrl        the address of the node answered.
 //   o.rewrite          { text, name, note }.
-//   o.hubThreshold     the most responses that hang directly under a node.
+//   o.hubMax           the most responses one hub holds (HUB_MAX if not given).
 //   o.perBranchPerDay  the most new nodes on one branch in a day.
 //   o.now              milliseconds (optional).
 //   o.uuid             the new uuid (optional; for tests).
@@ -200,47 +233,22 @@ async function publish(session, o) {
       'RETURN count(n) AS c', { src: SOURCE, branch: props.branch, date: props.published });
     if (num(cr.records[0].get('c')) >= o.perBranchPerDay) return { ok: false, reason: 'limit_branch' };
 
-    // What hangs under the parent now.
-    const hr = await tx.run(
-      'MATCH (p)-[:CHILD]->(h) WHERE p.url = $url AND h.hub_kind = $kind RETURN h.url AS url LIMIT 1',
-      { url: purl, kind: HUB_KIND });
-    let hubUrl = hr.records.length ? hr.records[0].get('url') : null;
-    const dr = await tx.run(
-      'MATCH (p)-[:CHILD]->(r) WHERE p.url = $url AND r.source = $src RETURN count(r) AS c',
-      { url: purl, src: SOURCE });
-    const placed = placement(!!hubUrl, num(dr.records[0].get('c')), o.hubThreshold);
+    // The parent's newest hub, and how full it is.
+    const last = await newestHub(tx, purl);
+    const max = Number.isInteger(o.hubMax) && o.hubMax > 0 ? o.hubMax : HUB_MAX;
+    const placed = placement(last ? last.count : null, max);
+    let hubUrl = last ? last.url : null;
 
     await tx.run('CREATE (n:TextNode) SET n = $props', { props });
 
-    if (placed === 'new_hub') {
-      hubUrl = PREFIX + crypto.randomUUID();
-      const hub = {
-        url: hubUrl, name: HUB_NAME, title: HUB_NAME, text: '',
-        source: HUB_SOURCE, hub_kind: HUB_KIND, responds_to: purl, branch: props.branch,
-        gateway: false, n_r: 0, tagging_status: HUB_SOURCE,
-        created_at: now, updated_at: now, response_count: 0,
-      };
-      if (parent.source_text) hub.source_text = parent.source_text;
-      await tx.run('CREATE (h:TextNode) SET h = $hub', { hub });
-      await tx.run(
-        'MATCH (p), (h) WHERE p.url = $url AND h.url = $hub ' +
-        'CREATE (p)-[:CHILD {source: $src, weight: 1.0, created_at: $now}]->(h)',
-        { url: purl, hub: hubUrl, src: HUB_SOURCE, now });
-      // Move the responses that hang directly under the parent.
-      await tx.run(
-        'MATCH (p)-[e:CHILD]->(r) WHERE p.url = $url AND r.source = $src AND r.url <> $new ' +
-        'MATCH (h) WHERE h.url = $hub ' +
-        'CREATE (h)-[:CHILD {source: $src, weight: 1.0, created_at: $now}]->(r) ' +
-        'SET r.updated_at = $now DELETE e',
-        { url: purl, hub: hubUrl, src: SOURCE, now, new: props.url });
-    }
+    if (placed === 'new_hub') hubUrl = await makeHub(tx, parent, props.branch, now);
 
     await tx.run(
       'MATCH (a), (n) WHERE a.url = $from AND n.url = $new ' +
       'CREATE (a)-[:CHILD {source: $src, weight: 1.0, created_at: $now}]->(n)',
-      { from: placed === 'direct' ? purl : hubUrl, new: props.url, src: SOURCE, now });
+      { from: hubUrl, new: props.url, src: SOURCE, now });
 
-    if (hubUrl) await recount(tx, hubUrl, now);
+    await recount(tx, hubUrl, now);
 
     // Proof, inside the transaction, that the node is there and hangs where
     // it should. A publish that cannot show this is rolled back.
@@ -254,13 +262,97 @@ async function publish(session, o) {
   });
 }
 
-// Sets a hub's count to the number of responses under it. Returns the count.
+// newestHub(tx, parentUrl): the newest hub under a node, { url, count }, or
+// null if it has none. `count` is the responses hanging under that hub.
+async function newestHub(tx, parentUrl) {
+  const r = await tx.run(
+    'MATCH (p)-[:CHILD]->(h) WHERE p.url = $url AND h.hub_kind = $kind ' +
+    'OPTIONAL MATCH (h)-[:CHILD]->(r) WITH h, count(r) AS c ' +
+    'RETURN h.url AS url, c ORDER BY h.created_at DESC, h.url DESC LIMIT 1',
+    { url: parentUrl, kind: HUB_KIND });
+  return r.records.length ? { url: r.records[0].get('url'), count: num(r.records[0].get('c')) } : null;
+}
+
+// makeHub(tx, parent, branch, now): a new, empty hub under a node.
+//   parent  { url, source_text } of the node the hub is for.
+//   branch  the address of the top of the tree of responses.
+// Returns the hub's address. Its count and text are set by recount.
+async function makeHub(tx, parent, branch, now) {
+  const hubUrl = PREFIX + crypto.randomUUID();
+  const hub = {
+    url: hubUrl, name: HUB_NAME, title: HUB_NAME, text: '',
+    source: HUB_SOURCE, hub_kind: HUB_KIND, responds_to: parent.url, branch,
+    gateway: false, n_r: 0, tagging_status: HUB_SOURCE,
+    created_at: now, updated_at: now, response_count: 0,
+  };
+  if (parent.source_text) hub.source_text = parent.source_text;
+  await tx.run('CREATE (h:TextNode) SET h = $hub', { hub });
+  await tx.run(
+    'MATCH (p), (h) WHERE p.url = $url AND h.url = $hub ' +
+    'CREATE (p)-[:CHILD {source: $src, weight: 1.0, created_at: $now}]->(h)',
+    { url: parent.url, hub: hubUrl, src: HUB_SOURCE, now });
+  return hubUrl;
+}
+
+// Sets a hub's count to the number of responses under it, and rewrites its
+// text (hubText) from that count, the dates of its oldest and newest
+// response, and the name of the node it is the hub for. Returns the count.
 async function recount(tx, hubUrl, now) {
   const r = await tx.run(
     'MATCH (h) WHERE h.url = $hub OPTIONAL MATCH (h)-[:CHILD]->(r) ' +
-    'WITH h, count(r) AS c SET h.response_count = c, h.updated_at = $now RETURN c',
-    { hub: hubUrl, now });
-  return r.records.length ? num(r.records[0].get('c')) : 0;
+    'WITH h, count(r) AS c, min(r.published) AS first, max(r.published) AS last ' +
+    'OPTIONAL MATCH (p) WHERE p.url = h.responds_to ' +
+    'RETURN c, first, last, p.name AS name, p.title AS title, p.source_text AS st LIMIT 1',
+    { hub: hubUrl });
+  if (!r.records.length) return 0;
+  const rec = r.records[0];
+  const c = num(rec.get('c'));
+  await tx.run('MATCH (h) WHERE h.url = $hub SET h.response_count = $c, h.text = $text, h.updated_at = $now',
+    { hub: hubUrl, c, now,
+      text: hubText(parentNameOf(rec.get('name'), rec.get('title'), rec.get('st')), c, rec.get('first'), rec.get('last')) });
+  return c;
+}
+
+// TIDY THE HUBS (2026-12-24): bring an older graph to today's rule.
+//   - every response still hanging DIRECTLY under what it answers is moved
+//     under that node's hub (made if there is none; a full one is passed over);
+//   - every hub's count and text are set again.
+// One transaction. Safe to run twice: the second run moves nothing.
+//   o.hubMax  the most one hub holds (HUB_MAX if not given).   o.now  ms.
+// Returns { ok: true, moved, hubsMade, hubs, urls }: `urls` are the
+// addresses open pages should look at again.
+async function tidyHubs(session, o) {
+  const now = (o && Number.isFinite(o.now)) ? o.now : Date.now();
+  const max = (o && Number.isInteger(o.hubMax) && o.hubMax > 0) ? o.hubMax : HUB_MAX;
+  return inTx(session, async (tx) => {
+    const dr = await tx.run(
+      'MATCH (p)-[:CHILD]->(r) WHERE r.source = $src AND p.hub_kind IS NULL ' +
+      'RETURN p.url AS purl, p.source AS psource, p.source_text AS st, p.branch AS pbranch, r.url AS rurl ' +
+      'ORDER BY r.created_at ASC', { src: SOURCE });
+    const urls = new Set();
+    let moved = 0, hubsMade = 0;
+    for (const rec of dr.records) {
+      const purl = rec.get('purl'), rurl = rec.get('rurl');
+      let hub = await newestHub(tx, purl);
+      if (!hub || hub.count >= max) {
+        const branch = (rec.get('psource') === SOURCE && rec.get('pbranch')) ? rec.get('pbranch') : purl;
+        hub = { url: await makeHub(tx, { url: purl, source_text: rec.get('st') }, branch, now), count: 0 };
+        hubsMade++;
+      }
+      await tx.run(
+        'MATCH (p)-[e:CHILD]->(r) WHERE p.url = $purl AND r.url = $rurl MATCH (h) WHERE h.url = $hub ' +
+        'CREATE (h)-[:CHILD {source: $src, weight: 1.0, created_at: $now}]->(r) SET r.updated_at = $now DELETE e',
+        { purl, rurl, hub: hub.url, src: SOURCE, now });
+      moved++;
+      urls.add(purl); urls.add(rurl); urls.add(hub.url);
+    }
+    const hr = await tx.run('MATCH (h) WHERE h.hub_kind IS NOT NULL RETURN h.url AS url');
+    for (const rec of hr.records) { await recount(tx, rec.get('url'), now); urls.add(rec.get('url')); }
+    const left = await tx.run(
+      'MATCH (p)-[:CHILD]->(r) WHERE r.source = $src AND p.hub_kind IS NULL RETURN count(r) AS c', { src: SOURCE });
+    if (num(left.records[0].get('c')) !== 0) throw new Error('tidyHubs: a response still hangs directly');
+    return { ok: true, moved, hubsMade, hubs: hr.records.length, urls: Array.from(urls) };
+  });
 }
 
 // UNPUBLISH: remove a response node. Whatever hung under it is re-attached
@@ -336,4 +428,5 @@ async function setNamesAllowed(session, url, on, o) {
 }
 
 module.exports = { publish, unpublish, setNamesAllowed, buildNode, headerBlock, placement, stampedName, STAMP,
+                   tidyHubs, hubText, ukDate, parentNameOf, HUB_MAX,
                    toUrl, SOURCE, HUB_SOURCE, HUB_KIND, HUB_NAME, PREFIX };
