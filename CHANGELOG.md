@@ -6,6 +6,18 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — counting the curator's ratings
+
+- `node response_tests/rating_stats.js`: from the trials the curator rated,
+  commented on or published, a table per rewording model (ratings, how often
+  its version was published, unusable answers, time, cost, wording kept),
+  the two judges' outcomes and agreement, and what the earlier parts
+  stopped. Numbers only; it prints no response text.
+- The plan it serves (the author): more demonstration responses, then choose
+  default models from the figures; the defaults run at once and the other
+  models are queued and kept running for the statistics.
+  Canaries RED, build 2026-12-24x.
+
 ## 2026-12-24 — one line to the title, not two
 
 - The first passage of a section had two lines to its title node: the title
