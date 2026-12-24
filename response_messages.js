@@ -194,7 +194,9 @@
     // address. The node's one-sentence note is shown between the two.
     HEADER: {
       published: 'Published by ButterflyDreaming on {date}.',
-      tell:      'To tell us about this node, write to {address} and quote {node}.',
+      // 2026-12-24 (the author): "report", not "tell us about", which
+      // readers could take for the way to respond to a text.
+      tell:      'To report this node, write to {address} and quote {node}.',
     },
     // Where a reader writes to about a published node. The author agreed on
     // 2026-12-20 to its being shown here.

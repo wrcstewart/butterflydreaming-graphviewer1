@@ -6,6 +6,19 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — a hub has no text and puts no card in the panel
+
+- The author: the hub's text took half the room left under a three-line
+  parent, just when the reader wants the parent beside the response, and
+  all it said can be worked out from the hub's children. So a hub's text is
+  empty again (the sentence with the count and dates lasted two builds),
+  and opening a hub inserts no card at all: before, an empty hub still
+  showed a card with its name.
+- Under a published response the line now reads "To report this node,
+  write to …" (it was "To tell us about this node", which could be taken
+  for the way to respond to a text).
+  126 tests pass. Canaries GREEN, build 2026-12-24d.
+
 ## 2026-12-24 — a gold border on responses and their hubs
 
 - A published response and a responses hub wear a 3px border in BD's system

@@ -19,10 +19,9 @@
 //     never crowded by its responses. A hub holds at most `hubMax` responses
 //     (99: two digits on its label); a full hub is left as it is and a
 //     second is made beside it.
-//   The hub is navigation: it takes no response. Its label on the graph is
-//   its count. Its text is one fixed sentence the server rewrites on every
-//   publish and removal (hubText): what it is the hub for, how many
-//   responses it holds, and the dates of the first and last. It has
+//   The hub is navigation: it takes no response and has NO TEXT, so opening
+//   it puts nothing in the reader's panel and the parent's text stays in
+//   view. Its label on the graph is its count. It has
 //   hub_kind "all"; other kinds (hubs that divide the responses by
 //   direction) are planned and are why the property is a word and not a
 //   switch. Until 2026-12-24 the first six responses hung directly and the
@@ -156,39 +155,6 @@ function placement(lastCount, max) {
   return lastCount >= max ? 'new_hub' : 'hub';
 }
 
-// THE HUB'S OWN TEXT: one fixed sentence, then the dates.
-//   parentName  the name of the node the hub is for ('' if it has none).
-//   count       how many responses the hub holds.
-//   first, last the publishing dates (YYYY-MM-DD) of its oldest and newest
-//               response; ignored when count is 0.
-// Dates are written the UK way, dd/mm/yyyy (the author, 2026-12-24).
-function ukDate(ymd) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ''));
-  return m ? m[3] + '/' + m[2] + '/' + m[1] : '';
-}
-function hubText(parentName, count, first, last) {
-  const name = oneLine(parentName, 120);
-  let t = 'The responses hub for ' + (name ? '\u2018' + name + '\u2019' : 'this node') + ' holds ' +
-          count + (count === 1 ? ' response.' : ' responses.');
-  const a = ukDate(first), b = ukDate(last);
-  if (a && (count === 1 || a === b)) t += ' Added ' + a + '.';   // one response, or all on one day
-  else if (count > 1 && a && b) t += ' First added ' + a + '. Last added ' + b + '.';
-  return t;
-}
-// The name a hub's text gives its parent: the node's name, or its title,
-// with the part number its card heading carries (the author, 2026-12-24).
-//   seq       the node's place in its work, or null.
-//   titleSeq  the place of its section's title node (the section_title node
-//             joined to it by PART_OF), or null.
-// The part is seq - titleSeq when that is 1 or more: the same sum as
-// textNodePartNumber in viewer.js. Not added twice.
-function parentNameOf(name, title, sourceText, seq, titleSeq) {
-  let n = oneLine(name || title || sourceText || '', 110);
-  const part = (seq === null || seq === undefined || titleSeq === null || titleSeq === undefined) ? NaN : num(seq) - num(titleSeq);
-  if (n && Number.isInteger(part) && part >= 1 && !/\(\s*part\b/i.test(n)) n += ' (part ' + part + ')';
-  return n;
-}
-
 function num(v) { return (v && typeof v.toNumber === 'function') ? v.toNumber() : Number(v); }
 
 async function inTx(session, fn) {
@@ -303,35 +269,23 @@ async function makeHub(tx, parent, branch, now) {
   return hubUrl;
 }
 
-// Sets a hub's count to the number of responses under it, and rewrites its
-// text (hubText) from that count, the dates of its oldest and newest
-// response, and the name of the node it is the hub for. Returns the count.
+// Sets a hub's count to the number of responses under it. Returns the
+// count. The hub's TEXT IS KEPT EMPTY (the author, 2026-12-24: a hub that
+// showed a text of its own pushed the parent's text out of the reader's
+// panel, and all it said can be worked out from its children). For one
+// build the text was a sentence with the count and dates; this clears it.
 async function recount(tx, hubUrl, now) {
   const r = await tx.run(
     'MATCH (h) WHERE h.url = $hub OPTIONAL MATCH (h)-[:CHILD]->(r) ' +
-    'WITH h, count(r) AS c, min(r.published) AS first, max(r.published) AS last ' +
-    'OPTIONAL MATCH (p) WHERE p.url = h.responds_to ' +
-    // The section's title node, for the part number. PART_OF is matched in
-    // either direction: its direction in this database is not reliable.
-    'OPTIONAL MATCH (p)-[:PART_OF]-(t) WHERE t.section_title = true ' +
-    'RETURN c, first, last, p.name AS name, p.title AS title, p.source_text AS st, ' +
-    'CASE WHEN coalesce(p.section_title, false) OR coalesce(p.gateway, false) THEN null ELSE p.seq END AS seq, ' +
-    't.seq AS tseq LIMIT 1',
-    { hub: hubUrl });
-  if (!r.records.length) return 0;
-  const rec = r.records[0];
-  const c = num(rec.get('c'));
-  await tx.run('MATCH (h) WHERE h.url = $hub SET h.response_count = $c, h.text = $text, h.updated_at = $now',
-    { hub: hubUrl, c, now,
-      text: hubText(parentNameOf(rec.get('name'), rec.get('title'), rec.get('st'), rec.get('seq'), rec.get('tseq')),
-                    c, rec.get('first'), rec.get('last')) });
-  return c;
+    'WITH h, count(r) AS c SET h.response_count = c, h.text = $empty, h.updated_at = $now RETURN c',
+    { hub: hubUrl, now, empty: '' });
+  return r.records.length ? num(r.records[0].get('c')) : 0;
 }
 
 // TIDY THE HUBS (2026-12-24): bring an older graph to today's rule.
 //   - every response still hanging DIRECTLY under what it answers is moved
 //     under that node's hub (made if there is none; a full one is passed over);
-//   - every hub's count and text are set again.
+//   - every hub's count is set again and its text emptied.
 // One transaction. Safe to run twice: the second run moves nothing.
 //   o.hubMax  the most one hub holds (HUB_MAX if not given).   o.now  ms.
 // Returns { ok: true, moved, hubsMade, hubs, urls }: `urls` are the
@@ -443,5 +397,5 @@ async function setNamesAllowed(session, url, on, o) {
 }
 
 module.exports = { publish, unpublish, setNamesAllowed, buildNode, headerBlock, placement, stampedName, STAMP,
-                   tidyHubs, hubText, ukDate, parentNameOf, HUB_MAX,
+                   tidyHubs, HUB_MAX,
                    toUrl, SOURCE, HUB_SOURCE, HUB_KIND, HUB_NAME, PREFIX };

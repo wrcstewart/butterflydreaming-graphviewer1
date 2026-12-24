@@ -708,21 +708,6 @@ test('publish: with no note the header is three lines and has no note line', () 
   assert.ok(!/bd_note/.test(n.text));
 });
 
-test('publish: the hub\'s text names its parent, counts, and gives UK dates', () => {
-  assert.strictEqual(PUB.ukDate('2026-12-23'), '23/12/2026');
-  assert.strictEqual(PUB.ukDate('nonsense'), '');
-  assert.strictEqual(PUB.hubText('Dreaming of Li Bai', 1, '2026-12-23', '2026-12-23'),
-    'The responses hub for \u2018Dreaming of Li Bai\u2019 holds 1 response. Added 23/12/2026.');
-  assert.strictEqual(PUB.hubText('Dreaming of Li Bai', 7, '2026-12-20', '2026-12-24'),
-    'The responses hub for \u2018Dreaming of Li Bai\u2019 holds 7 responses. First added 20/12/2026. Last added 24/12/2026.');
-  assert.strictEqual(PUB.hubText('X', 2, '2026-12-20', '2026-12-20'), 'The responses hub for \u2018X\u2019 holds 2 responses. Added 20/12/2026.');
-  assert.strictEqual(PUB.hubText('', 0, null, null), 'The responses hub for this node holds 0 responses.');
-  assert.strictEqual(PUB.parentNameOf(null, 'A title', 'A work'), 'A title');
-  assert.strictEqual(PUB.parentNameOf(null, 'A title', 'A work', 40, 38), 'A title (part 2)');
-  assert.strictEqual(PUB.parentNameOf(null, 'A title', 'A work', 38, 38), 'A title');          // the title itself: no part
-  assert.strictEqual(PUB.parentNameOf('Snow White (part 4)', null, null, 9, 5), 'Snow White (part 4)');   // not added twice
-});
-
 test('names: a hub\'s text is never a source of names', () => {
   const INFO = require('../response_node_info');
   assert.strictEqual(INFO.countsForNames({ source: 'response_hub' }), false);

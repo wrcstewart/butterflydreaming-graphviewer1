@@ -2572,7 +2572,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-24c' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-24d' };
 
 let bdViewTitleText = '';
 
@@ -7686,7 +7686,15 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
       // every module node today — falls back to its name, so the card is never
       // blank while the View button offers the work itself.
       const fullText = node.data('text') || '';
-      const rawText  = (bdViewMode === 'create')
+      // 2026-12-24 — A RESPONSES HUB PUTS NO CARD IN THE PANEL (the author:
+      // "it would be better if the hubs did not show their scripts"). A hub
+      // is navigation between a text and its responses; a card for it, even
+      // one line, pushed the parent's text down just when the reader wants
+      // it beside the response. So a hub has no text, does not fall back to
+      // its name, and the empty branch below inserts nothing for it.
+      const isHub = !!node.data('hub_kind');
+      const rawText  = isHub ? ''
+        : (bdViewMode === 'create')
         ? fullText
         : (nodeProse(fullText) || node.data('name') || node.data('label') || '');
       const chunks = splitNodeChunks(rawText);   // → [{body, hint}, …]
@@ -7702,8 +7710,10 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
         // learned to double-tap. The `desc` flag steers getChunkHint to
         // the right message ("Tap once more..." vs "no further descendants").
         readingState = { nodeId: nid, chunkIndex: 0, chunks: [{body: '', hint: null}], hasDescendants: nav, cardsByIdx: {} };
-        const emptyCard = insertNodeChunkAsCard('', getChunkHint(true, nav, node, isRoot), node, 0);
-        if (emptyCard) readingState.cardsByIdx[0] = emptyCard;
+        if (!isHub) {
+          const emptyCard = insertNodeChunkAsCard('', getChunkHint(true, nav, node, isRoot), node, 0);
+          if (emptyCard) readingState.cardsByIdx[0] = emptyCard;
+        }
         // Unified focus: reveal the neighbourhood on the SAME fresh tap.
         if (!textOnly && UNIFIED_FOCUS && nav && !isRoot) navigateInto(node);
         return;
