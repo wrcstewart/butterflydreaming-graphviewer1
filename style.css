@@ -17,7 +17,7 @@
      "css build (none — pre-marker)" while painting the NEW canary colour,
      which is a combination that cannot happen and so could only mean the
      property was not being read. The check caught its own installation.  */
-  --bd-css-build: "2026-12-24ze";
+  --bd-css-build: "2026-12-24zf";
   /* 2026-08-27 — BD's system gold, desaturated from #FFD700 (100 sat) to
      50. Designer feedback singled out the top-row buttons and the helper
      card header as the loudest thing on screen.
@@ -545,9 +545,8 @@ body.view-active #response-sheet { display: none; }
 #back2-btn {
   display: none;
   flex: 0 1 auto;
-  margin-left: auto;                     /* to the right edge of #jb-left, beside Back 1, which stays central */
   min-width: 0;
-  max-width: 60%;                        /* of #jb-left; the name ellipsises beyond it */
+  max-width: 30%;                        /* of the bar; the name ellipsises beyond it */
   height: 44px;
   box-sizing: border-box;
   background: #000000;
@@ -569,9 +568,21 @@ body.view-active #response-sheet { display: none; }
 #back2-btn.visible { display: flex; }
 #back2-btn:hover { filter: brightness(1.3); }
 #back2-btn .btn-role { font-size: 10px; }
-#back2-btn .btn-name { font-size: 13px; }
+#back2-btn .btn-name { font-size: 11px; }
 #back2-btn .btn-role, #back2-btn .btn-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-#jb-left { gap: 8px; }                   /* between Respond and Back 2 */
+/* THE PAIR SITS AT THE RIGHT, Back 1 beside View (the author, 2026-12-24,
+   after trying it central: "move the Back1 to the right next to View so as
+   to prevent Back 2 cramping"). #jb-left is still the one flexible spacer,
+   on the left; #jb-right no longer takes a share of the width, and the
+   spacer that stood in for it when it is hidden is switched off, so the
+   pair is at the right edge on every kind of node. The node names are a
+   little smaller than they were (13px and 11px; were 15 and 13). */
+/* #bd-toppanel in front of each: the rules these replace come LATER in this
+   file with the same weight, and would win otherwise (measured: they did). */
+#bd-toppanel #jb-right { flex: 0 0 auto; }
+body:not(.module-node):not(.text-node) #bd-toppanel::after { display: none; }
+#bd-toppanel #back-btn { min-width: 110px; max-width: 34%; }
+#bd-toppanel #back-btn .btn-name { font-size: 13px; }
 #jb-right {
   flex: 1 1 0;
   justify-content: flex-end;
@@ -2197,7 +2208,7 @@ body.edit-active #sr-wrap-btn    { display: inline-block; }
   z-index: 10;
   background: rgba(0, 0, 0, 0.75);
   color: #fff;
-  border: 2px solid #27ae60;             /* CANARY — green (was red) */
+  border: 2px solid #2980b9;             /* CANARY — blue (was green) */
   border-radius: 0;
   font-family: sans-serif;
   font-size: 11px;
@@ -3547,7 +3558,7 @@ body.view-active > #copy-link-fallback { z-index: 70; }
      button carries the same colour, to be checked without leaving View. It
      rotates WITH the #copy-link-btn border, same commit, same hex. 1px, not
      2px: the view bar is measured to the pixel (see the note below). */
-  border: 1px solid #27ae60;             /* CANARY — green (was red) */
+  border: 1px solid #2980b9;             /* CANARY — blue (was green) */
   color: #d8d8d0;
   /* TWO LINES AND SMALLER TYPE, so the full name costs LESS width than the
      one-word version did: "Copy" at 10px is ~24px of glyphs against ~32px at
