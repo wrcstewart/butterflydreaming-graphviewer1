@@ -6,6 +6,14 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — a gold border on responses and their hubs
+
+- A published response and a responses hub wear a 3px border in BD's system
+  gold (#b09e3b, `--bd-gold`), so they stand out on the graph. Every other
+  node's border stays 0; the white outline that shows what is in view and
+  which node is the centre is drawn outside the border, as before.
+  Canaries RED, build 2026-12-24c.
+
 ## 2026-12-24 — the hub's text gives the part number
 
 - The name in a hub's text now carries the part number its parent's card

@@ -1236,6 +1236,26 @@ function syncAddressBar(node) {
 // see OLD_LINK; one that names none is a plain visit to Root.)
 const ARRIVED_VIA_LINK = NODE_URL_UUID !== null;
 const HALO_THIN = 0.8;   // px — the base ring width; your centre steps off it (SEL_MUL_IN)
+// 2026-12-24 — THE GOLD BORDER OF A RESPONSE AND OF A RESPONSES HUB (the
+// author: "they could stand out more ... make the hubs borders a bit thicker
+// and with our butterfly dreaming yellowy gold colour - the same also for
+// the comments themselves"). Every other node's border is 0: STATE is the
+// white outline, drawn outside the border (renderMembership), so the two
+// never share a line and the outline's thickness still says "in view" and
+// "your centre". The colour is BD's system gold, --bd-gold in style.css
+// (#b09e3b): cytoscape draws on a canvas and cannot read a CSS variable, so
+// it is written here a second time. Change both together.
+const RESPONSE_BORDER_PX = 3;
+const RESPONSE_BORDER_COLOUR = '#b09e3b';
+//   responseBorderOf(node)  node = a cytoscape node.
+//   Returns the border width in px for that node: RESPONSE_BORDER_PX for a
+//   published response or a responses hub, 0 for anything else.
+function responseBorderOf(node) {
+  try {
+    const s = node.data('source');
+    return (s === 'response' || s === 'response_hub') ? RESPONSE_BORDER_PX : 0;
+  } catch (_) { return 0; }
+}
 const HALO_FAT  = 4;     // px
 // 2026-08-29 — TWO TIERS, not three. The predecessor is no longer signalled at
 // all: with amber and blue both carrying a scale, three levels in two colours
@@ -2552,7 +2572,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-24b' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-24c' };
 
 let bdViewTitleText = '';
 
@@ -5278,6 +5298,11 @@ function buildStyle() {
       selector: 'node[type="TextNode"][source="response"]',
       style: {
         'shape': 'cut-rectangle',
+        // The gold border (2026-12-24): see RESPONSE_BORDER_PX. It is also
+        // set inline by renderMembership, which would otherwise zero it.
+        'border-width': RESPONSE_BORDER_PX,
+        'border-color': RESPONSE_BORDER_COLOUR,
+        'border-opacity': 1,
       }
     },
     {
@@ -5293,6 +5318,10 @@ function buildStyle() {
         'width': 42,
         'height': 42,
         'text-max-width': '40px',
+        // The gold border (2026-12-24): see RESPONSE_BORDER_PX.
+        'border-width': RESPONSE_BORDER_PX,
+        'border-color': RESPONSE_BORDER_COLOUR,
+        'border-opacity': 1,
       }
     },
     {
@@ -6845,7 +6874,11 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     cy.batch(() => {
       cy.nodes(':visible').forEach(n => {
         n.style({
-          'border-width': 0,
+          // 0 for every node but a response and a responses hub, whose gold
+          // border is part of what they are and not a state.
+          'border-width': responseBorderOf(n),
+          'border-color': RESPONSE_BORDER_COLOUR,
+          'border-opacity': 1,
           'outline-width': n.id() === centralId ? HALO_THIN * SEL_MUL_IN : HALO_THIN,
           'outline-color': MARK_RING,
           'outline-opacity': RING_LOCAL,
@@ -10641,7 +10674,8 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
         // for six seconds so the arrival is noticed, then the ordinary one.
         // Thickness, not colour. A view change in between repaints every
         // ring anyway, so the timer only ever thins a ring that is still up.
-        const ring = (w) => other.style({ 'border-width': 0, 'outline-width': w,
+        const ring = (w) => other.style({ 'border-width': responseBorderOf(other),
+          'border-color': RESPONSE_BORDER_COLOUR, 'border-opacity': 1, 'outline-width': w,
           'outline-color': MARK_RING, 'outline-opacity': w > HALO_THIN ? 1 : RING_LOCAL,
           'outline-offset': 0 });
         ring(HALO_THIN * SEL_MUL_IN * 1.5);
