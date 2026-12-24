@@ -6,6 +6,11 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — cluster lines at 0.18
+
+- The lines from a passage to its clusters are drawn at 0.18 (was 0.13).
+  Canaries BLUE, build 2026-12-24zc.
+
 ## 2026-12-24 — the part before sits back
 
 - The line from the part before is drawn at 0.4 (was 0.8), and the name
