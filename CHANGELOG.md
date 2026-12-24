@@ -6,6 +6,17 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — word-cloud look: the cluster lines really go
+
+- Build e hid the lines only when BD was opened straight on a text. After a
+  tap from one node to another they stayed. Cause: the class was taken off
+  and put back on the ':visible' lines at each repaint, and straight after
+  the removal that selector matches none of them, so it was never put back.
+  The class now goes on every line touching a cluster, once, when the look
+  turns on or off. Checked by driving taps in a headless browser: text to
+  text hides them, on to a cluster brings them back.
+  Canaries RED, build 2026-12-24f.
+
 ## 2026-12-24 — the word-cloud look, a trial
 
 - The author: make a text's view "look less technical and more like a word

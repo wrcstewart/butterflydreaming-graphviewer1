@@ -1256,6 +1256,7 @@ const HALO_THIN = 0.8;   // px — the base ring width; your centre steps off it
 // read by the count badges (setupNrBadges), which are DOM and not cytoscape.
 const CLOUD_OPACITY = 0.2;
 let wordCloudView = false;      // true while the node being read is a text node
+let cloudLinesHidden = false;   // true while the cluster lines carry the class 'cloud-hidden'
 
 const RESPONSE_BORDER_PX = 3;
 const RESPONSE_BORDER_COLOUR = '#b09e3b';
@@ -2584,7 +2585,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-24e' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-24f' };
 
 let bdViewTitleText = '';
 
@@ -6889,12 +6890,18 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     const centralId = (centralNode && centralNode.length) ? centralNode.id() : null;
     // The word-cloud look: see CLOUD_OPACITY.
     wordCloudView = !!centralId && centralNode.data('type') === 'TextNode';
+    // The class goes on EVERY line that touches a cluster, shown or not, and
+    // only when the look turns on or off. The first version took the class
+    // off and put it back on the ':visible' lines at each repaint, and it
+    // never stuck: measured 2026-12-24, straight after removeClass the
+    // ':visible' selector matches none of those lines, so nothing was put
+    // back. A hidden line carrying the class costs nothing.
+    if (wordCloudView !== cloudLinesHidden) {
+      const lines = cy.edges().filter(e => e.source().data('type') === 'Cluster' || e.target().data('type') === 'Cluster');
+      if (wordCloudView) lines.addClass('cloud-hidden'); else lines.removeClass('cloud-hidden');
+      cloudLinesHidden = wordCloudView;
+    }
     cy.batch(() => {
-      cy.edges('.cloud-hidden').removeClass('cloud-hidden');
-      if (wordCloudView) {
-        cy.edges(':visible').filter(e => e.source().data('type') === 'Cluster' || e.target().data('type') === 'Cluster')
-          .addClass('cloud-hidden');
-      }
       cy.nodes(':visible').forEach(n => {
         n.style({
           // 0 for every node but a response and a responses hub, whose gold
