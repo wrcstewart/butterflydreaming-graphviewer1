@@ -6,6 +6,18 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — the seed texts and Information pages are dated 1 December 2026
+
+- At the author's word the 223 seed text nodes and the 18 nodes of the
+  Information section carry `published: 2026-12-01`, and their cards end
+  with the notice a response has: "Published by ButterflyDreaming on
+  1 December 2026." and "To report this node, write to …". An Information
+  node with no text shows no notice. Other nodes (Root, Settling, Paths,
+  families, clusters) are not dated and show none.
+- The seed check found no serious concern from either reader (219 texts;
+  mild on 17 and 22, mostly Snow White). Nothing was removed.
+  Canaries BLUE, build 2026-12-24t.
+
 ## 2026-12-24 — the seed texts: a safety reading, and the notice
 
 - `response_stages/seed_check.js` and `response_tests/run_seed_check.js`:

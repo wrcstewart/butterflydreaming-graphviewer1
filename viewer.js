@@ -2579,7 +2579,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-24s' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-24t' };
 
 let bdViewTitleText = '';
 
@@ -4486,9 +4486,15 @@ function isResponseEdge(e) {
 // wording; give the nodes a `published` date and the dated line appears.
 function responseHeaderEl(node) {
   if (!node || !node.data) return null;
+  // LATER THAT DAY he gave the date, 1 December 2026, "only for text nodes and
+  // information nodes": it is stored on those nodes as `published`
+  // (YYYY-MM-DD), as on a response. An INFORMATION page (an Entry under the
+  // Information node) carries the notice when it has that date and some
+  // text; other Entry nodes (Settling, Paths) have no date and so no notice.
   const source = node.data('source');
   const isSeed = source === 'seed' && node.data('type') === 'TextNode';
-  if (source !== 'response' && !isSeed) return null;
+  const isInfo = node.data('type') === 'Entry' && !!node.data('published') && !!nodeProse(node.data('text') || '');
+  if (source !== 'response' && !isSeed && !isInfo) return null;
   const M = window.BD_RESPONSE_MESSAGES;
   if (!M || !M.HEADER) return null;
   const el = document.createElement('div');
@@ -4503,7 +4509,7 @@ function responseHeaderEl(node) {
   } else if (isSeed && M.HEADER.published_undated) {
     line(M.HEADER.published_undated);
   }
-  if (!isSeed && node.data('note')) line(String(node.data('note')));
+  if (source === 'response' && node.data('note')) line(String(node.data('note')));
   const uuid = String(node.data('url') || '').split('/n/')[1];
   if (uuid) {
     line(M.HEADER.tell.replace('{address}', M.COMPLAINT_ADDRESS)
