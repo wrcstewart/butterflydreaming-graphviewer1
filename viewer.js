@@ -2599,7 +2599,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-24n' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-24o' };
 
 let bdViewTitleText = '';
 
@@ -5330,15 +5330,19 @@ function buildStyle() {
     {
       // ── A "RESPONSES" HUB (2026-12-20, redrawn 2026-12-24) ────────────────
       // Stands between a node and its responses, from the first response.
-      // It is navigation: no response can be sent to it. A CIRCLE just big
+      // It is navigation: no response can be sent to it. First a CIRCLE just big
       // enough for the arrow and two digits (the author, 2026-12-24: a
       // text's graph is crowded already; it was a barrel, 96 x 46). Its
       // label is the count, "↳ 7"; the arrow is what says "responses".
       selector: 'node[type="TextNode"][hub_kind]',
       style: {
-        'shape': 'ellipse',
-        'width': 42,
-        'height': 42,
+        // A STAR, a trial (the author, 2026-12-24: "the responses are very
+        // important", and with 99 to a hub a graph will hold few of them).
+        // A star's middle is small, so it is larger than the 42px circle it
+        // replaces: 62px leaves room for the arrow and two digits.
+        'shape': 'star',
+        'width': 62,
+        'height': 62,
         'text-max-width': '40px',
         // The gold border (2026-12-24): see RESPONSE_BORDER_PX.
         'border-width': RESPONSE_BORDER_PX,

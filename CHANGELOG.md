@@ -6,6 +6,13 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — the responses hub is a star, a trial
+
+- The hub is drawn as a gold five-pointed star, 62px (it was a 42px
+  circle), with the arrow and the count in its middle. The author: "the
+  responses are very important", and at 99 to a hub a graph holds few.
+  Seen in a headless screenshot. Canaries RED, build 2026-12-24o.
+
 ## 2026-12-24 — brighter rings; no gold on a response
 
 - The white ring every node in view wears is drawn at 0.85 (was 0.5, which
