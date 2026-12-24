@@ -1249,12 +1249,17 @@ const HALO_THIN = 0.8;   // px — the base ring width; your centre steps off it
 // technical and more like a word cloud"). While the node being read is a TEXT
 // node, the clusters round it are drawn quieter: their ring at
 // CLOUD_OPACITY, their count in the colour of their name, and the lines
-// joining them to anything are not drawn. Their names stay at full
+// joining them to anything are all but invisible. Their names stay at full
 // strength: the names are the cloud. Nothing else
-// changes: a hidden line is transparent, not removed, so layout and taps are
-// as before. `wordCloudView` is set by renderMembership on every repaint and
+// changes: the lines are still there and still counted by the layout
+// (see CLOUD_LINE_OPACITY), so positions and taps are as before.
 // read by the count badges (setupNrBadges), which are DOM and not cytoscape.
 const CLOUD_OPACITY = 0.1;        // a cluster's ring beside a text (0.2 at first; the author asked for less)
+// The lines joining clusters are drawn at CLOUD_LINE_OPACITY, NOT 0. At 0
+// cytoscape stops counting a line as visible, and the layout places the
+// clusters by the visible lines: with the lines "removed" the clusters'
+// positions "went wild" (the author, 2026-12-24). Never set this to 0.
+const CLOUD_LINE_OPACITY = 0.05;
 const CLOUD_CAME_FROM_OPACITY = 0.4;   // the one line kept: to the cluster the reader came through (0.7 elsewhere)
 let wordCloudView = false;      // true while the node being read is a text node
 let cloudLinesHidden = false;   // true while the cluster lines carry the class 'cloud-hidden'
@@ -2586,7 +2591,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-24g' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-24h' };
 
 let bdViewTitleText = '';
 
@@ -5853,13 +5858,14 @@ function buildStyle() {
   ];
   // Later rules win in cytoscape, so the experiment is an APPEND and touches
   // none of the above. Switching it off is switching off one flag.
-  // The word-cloud look (CLOUD_OPACITY): a line joining a cluster is not
-  // drawn while a text node is being read. Transparent, not hidden. LAST of
-  // all, because later rules win and every edge rule above sets an opacity.
+  // The word-cloud look (CLOUD_OPACITY): a line joining a cluster is all but
+  // invisible while a text node is being read (CLOUD_LINE_OPACITY, and why
+  // it is not 0). LAST of all, because later rules win and every edge rule
+  // above sets an opacity.
   // The one exception (the author, 2026-12-24: "Keep the line it came from
   // please - but reduce to opacity 0.4"): the line to the cluster the reader
   // came through (fc-edge) stays, quieter than its 0.7 elsewhere.
-  const cloud = [{ selector: 'edge.cloud-hidden', style: { 'opacity': 0 } },
+  const cloud = [{ selector: 'edge.cloud-hidden', style: { 'opacity': CLOUD_LINE_OPACITY } },
                  { selector: 'edge.cloud-hidden.fc-edge', style: { 'opacity': CLOUD_CAME_FROM_OPACITY } }];
   return (INK_MODE ? base.concat(inkModeOverrides()) : base).concat(cloud);
 }

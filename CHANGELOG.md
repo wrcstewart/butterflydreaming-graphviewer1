@@ -6,6 +6,14 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — word-cloud look: lines at 0.05, not 0
+
+- With the cluster lines at opacity 0 the clusters' positions "went wild":
+  cytoscape does not count a line at 0 as visible, and the layout places
+  the clusters by the visible lines. The lines are now drawn at 0.05
+  (`CLOUD_LINE_OPACITY`), which the layout counts. Checked by tapping
+  through: the lines read as visible again. Canaries BLUE, build 2026-12-24h.
+
 ## 2026-12-24 — word-cloud look: the came-from line kept, rings fainter
 
 - At the author's word the line to the cluster the reader came through is
