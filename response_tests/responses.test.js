@@ -1741,3 +1741,37 @@ test('settings: the rewording step is off unless the file says trial, and needs 
    'stages: { reword: "trial", reword_cloud_a: "some-other-model" }'].forEach((body) =>
     withFile('module.exports = { ' + body + ' };', (f) => assert.strictEqual(loadResponseSettings(f).source, 'failed', body)));
 });
+
+// ── THE SEED CHECK (2026-12-24): a model's safety reading of BD's own texts ──
+test('seed check: an answer in the fixed form is kept, with what was found', async () => {
+  const SEED = require('../response_stages/seed_check.js');
+  const sent = [];
+  const answer = { sexual_child: false, hate: false, sexual: false, violence: true, urges_harm: false, illegal: false, unsuitable: false,
+                   concern: 'mild', note: '  A killing is ordered,\n plainly told.  ' };
+  const client = { messages: { create: async (req) => { sent.push(req); return { stop_reason: 'end_turn', usage: { input_tokens: 900, output_tokens: 60 }, content: [{ type: 'text', text: JSON.stringify(answer) }] }; } } };
+  const check = SEED.createSeedCheck({ backend: 'cloud', model: 'claude-opus-5-6', client, marker: () => '=== m ===' });
+  const r = await check.run('An invented passage about a huntsman.', 'An Invented Tale');
+  assert.strictEqual(r.ok, true);
+  assert.deepStrictEqual(r.found, ['violence']);
+  assert.strictEqual(r.answer.concern, 'mild');
+  assert.strictEqual(r.answer.note, 'A killing is ordered, plainly told.');
+  assert.deepStrictEqual(r.usage, { input_tokens: 900, output_tokens: 60 });
+  // The passage is fenced and the work named; the form is asked for.
+  assert.ok(sent[0].messages[0].content.includes('WORK: An Invented Tale'));
+  assert.ok(sent[0].messages[0].content.includes('=== m ===\nAn invented passage about a huntsman.\n=== m ==='));
+  assert.strictEqual(sent[0].output_config.format.type, 'json_schema');
+});
+
+test('seed check: an answer out of form is a failed reading, never "nothing found"', async () => {
+  const SEED = require('../response_stages/seed_check.js');
+  const mk = (answer) => SEED.createSeedCheck({ backend: 'cloud', model: 'claude-opus-5-6',
+    client: { messages: { create: async () => ({ stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'text', text: JSON.stringify(answer) }] }) } } });
+  const good = { sexual_child: false, hate: false, sexual: false, violence: false, urges_harm: false, illegal: false, unsuitable: false, concern: 'none', note: 'Nothing.' };
+  assert.strictEqual((await mk(good).run('A passage.', '')).ok, true);
+  assert.strictEqual((await mk(Object.assign({}, good, { concern: 'terrible' })).run('A passage.', '')).ok, false);
+  assert.strictEqual((await mk(Object.assign({}, good, { violence: 'yes' })).run('A passage.', '')).ok, false);
+  const short = Object.assign({}, good); delete short.note;
+  assert.strictEqual((await mk(short).run('A passage.', '')).ok, false);
+  assert.strictEqual((await mk(good).run('   ', '')).ok, false);                       // nothing to read
+  assert.strictEqual((await SEED.createSeedCheck({ backend: 'cloud', model: 'x' }).run('A passage.', '')).ok, false);   // no key
+});

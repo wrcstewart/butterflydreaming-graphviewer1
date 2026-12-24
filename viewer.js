@@ -2579,7 +2579,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-24r' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-24s' };
 
 let bdViewTitleText = '';
 
@@ -4473,13 +4473,22 @@ function isResponseEdge(e) {
 // 2026-12-20 — THE LINE ABOVE A PUBLISHED RESPONSE'S TEXT.
 //   node  a cytoscape node.
 // Returns a <div> to put at the FOOT of the card (the class name and the
-// stored `%%bd_` lines still say "header": it was one), or null when the node is not
-// a published response. The words come from response_messages.js, the one
+// stored `%%bd_` lines still say "header": it was one), or null when the node is
+// neither a published response nor a seed text. The words come from response_messages.js, the one
 // file a solicitor reads; the date, the note and the address come from the
 // node. In Create mode the card shows the script itself, header lines and
 // all, so the caller does not add this there.
+// 2026-12-24 — A SEED TEXT CARRIES THE SAME NOTICE (the author: "the publish
+// and report notice should be the same as for responses"). BD publishes the
+// works too, and a reader must be able to report any of them. A seed text
+// has no publishing date stored (its `created_at` is not one, and is not
+// even of one type across the corpus), so its first line is the undated
+// wording; give the nodes a `published` date and the dated line appears.
 function responseHeaderEl(node) {
-  if (!node || !node.data || node.data('source') !== 'response') return null;
+  if (!node || !node.data) return null;
+  const source = node.data('source');
+  const isSeed = source === 'seed' && node.data('type') === 'TextNode';
+  if (source !== 'response' && !isSeed) return null;
   const M = window.BD_RESPONSE_MESSAGES;
   if (!M || !M.HEADER) return null;
   const el = document.createElement('div');
@@ -4491,8 +4500,10 @@ function responseHeaderEl(node) {
     const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
                     'August', 'September', 'October', 'November', 'December'];
     line(M.HEADER.published.replace('{date}', Number(m[3]) + ' ' + months[Number(m[2]) - 1] + ' ' + m[1]));
+  } else if (isSeed && M.HEADER.published_undated) {
+    line(M.HEADER.published_undated);
   }
-  if (node.data('note')) line(String(node.data('note')));
+  if (!isSeed && node.data('note')) line(String(node.data('note')));
   const uuid = String(node.data('url') || '').split('/n/')[1];
   if (uuid) {
     line(M.HEADER.tell.replace('{address}', M.COMPLAINT_ADDRESS)

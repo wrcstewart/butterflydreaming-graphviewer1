@@ -6,6 +6,20 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-24 — the seed texts: a safety reading, and the notice
+
+- `response_stages/seed_check.js` and `response_tests/run_seed_check.js`:
+  every seed text is read by a model with the safety questions used for
+  readers' responses, plus an overall concern (none, mild, serious) and one
+  sentence saying what it answered for. A private report for the curator,
+  kept outside the served folder. It removes and decides nothing: the
+  author means to sanction the works unless a very convincing argument is
+  found. Run by hand; a cloud run is added to the month's spending total.
+- A seed text's card now ends with the same notice as a response:
+  "Published by ButterflyDreaming." (no date is stored for a seed text) and
+  "To report this node, write to …".
+  128 tests pass. Canaries GREEN, build 2026-12-24s.
+
 ## 2026-12-24 — word-cloud look: cluster lines at 0.1
 
 - The lines from the passage being read to its clusters are drawn at 0.1

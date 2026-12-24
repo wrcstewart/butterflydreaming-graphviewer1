@@ -194,6 +194,8 @@
     // address. The node's one-sentence note is shown between the two.
     HEADER: {
       published: 'Published by ButterflyDreaming on {date}.',
+      // Under a seed text, which has no publishing date stored (2026-12-24).
+      published_undated: 'Published by ButterflyDreaming.',
       // 2026-12-24 (the author): "report", not "tell us about", which
       // readers could take for the way to respond to a text.
       tell:      'To report this node, write to {address} and quote {node}.',
