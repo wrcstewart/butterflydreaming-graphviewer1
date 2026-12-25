@@ -2037,7 +2037,7 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
       return Object.assign(head, { outcome: r.outcome, reason: r.reason, text: r.text, model_text: r.model_text, name: r.name,
                                    invitation: r.invitation, copied: r.copied, found: r.found, ms: r.ms, version: r.version,
                                    dollars: r.dollars, mode: r.mode || 'full', why_full: r.why_full || null,
-                                   kept_text: r.kept_text || '', check: r.check || null });
+                                   kept_text: r.kept_text || '', check: r.check || null, check_full: r.check_full || null });
     }));
     if (st.model2_cloud === 'trial' || responseRewriters.some((w) => w.where === 'cloud')) {
       const t = responseSpend.total();

@@ -277,6 +277,8 @@
     stage_failed: 'the model gave no usable answer', nothing_left: 'nothing of the response was left',
     too_long: 'the new text was too long', label_left: 'the new text had a square bracket in it',
     not_clean: 'the pattern checks found something in the new text', copied: 'too much of the reader\'s own wording was kept',
+    out_of_place: 'the second reading found something that does not belong, in the full rewording as well',
+    check_failed: 'the second reading gave no usable answer',
   };
   const REWORD_NOT_RUN = Object.assign({}, NOT_RUN, {
     not_passed: 'Not run: model 2\'s judging did not pass the response on.',
@@ -358,6 +360,10 @@
       if (w.kept_text) { b.appendChild(el('p', 'meta', 'The account that was set aside:')); b.appendChild(el('div', 'quote', w.kept_text)); }
     } else if (w.check && !w.check.failed) {
       b.appendChild(el('p', 'meta', 'Second reading (' + w.check.model + '): nothing out of place.'));
+    }
+    if (w.check_full && !w.check_full.failed) {
+      b.appendChild(el('p', w.check_full.out_of_place ? 'found' : 'meta', 'Second reading of the full rewording (' + w.check_full.model + '): ' +
+        (w.check_full.out_of_place ? 'out of place: “' + (w.check_full.phrases || []).join('”, “') + '”.' : 'nothing out of place.')));
     }
     outEl.appendChild(b);
     if (!stop) {

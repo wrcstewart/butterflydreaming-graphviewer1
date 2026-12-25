@@ -1826,8 +1826,10 @@ test('rewording, keep: the account in the reader\'s words is used unless the sec
     const sys = body.messages[0].content;
     const which = sys === R.PROMPT_KEEP ? 'keep' : sys === R.CHECK_PROMPT ? 'check' : sys === R.PROMPT ? 'full' : 'other';
     seen.push({ which, user: body.messages[1].content, format: body.format });
-    if (answers[which] === undefined) throw new Error('down');
-    return { ok: true, json: async () => ({ message: { content: JSON.stringify(answers[which]) } }) };
+    // `check` may be a function of what the second reader was sent.
+    const ans = which === 'check' && typeof answers.check === 'function' ? answers.check(body.messages[1].content) : answers[which];
+    if (ans === undefined) throw new Error('down');
+    return { ok: true, json: async () => ({ message: { content: JSON.stringify(ans) } }) };
   };
   const mk = (answers) => R.createRewriter({ backend: 'local', model: 'm', keep: true, fetch: chat(answers),
                                              check: { backend: 'local', model: 'c', fetch: chat(answers) } });
@@ -1848,21 +1850,27 @@ test('rewording, keep: the account in the reader\'s words is used unless the sec
 
   // Something out of place: the full rewording instead.
   seen.length = 0;
-  r = await mk({ keep, check: { out_of_place: true, phrases: ['quiet-river'] }, full }).run(RESP, TEXT, null, new Set());
+  const objects = (u) => (u.includes(KEPT) ? { out_of_place: true, phrases: ['quiet-river'] } : { out_of_place: false, phrases: [] });
+  r = await mk({ keep, check: objects, full }).run(RESP, TEXT, null, new Set());
   assert.strictEqual(r.outcome, 'reworded');
   assert.strictEqual(r.mode, 'full');
   assert.strictEqual(r.why_full, 'out_of_place');
   assert.strictEqual(r.text, FULL);
   assert.strictEqual(r.kept_text, KEPT);
   assert.deepStrictEqual(r.check.phrases, ['quiet-river']);
-  assert.deepStrictEqual(seen.map((x) => x.which), ['keep', 'check', 'full']);
-  // A phrase listed with out_of_place false still counts.
+  assert.deepStrictEqual(seen.map((x) => x.which), ['keep', 'check', 'full', 'check']);
+  assert.ok(seen[3].user.includes(FULL));
+  assert.strictEqual(r.check_full.out_of_place, false);
+  // A phrase listed with out_of_place false still counts. The full rewording
+  // is read twice as well: objected to there too, nothing is published.
   r = await mk({ keep, check: { out_of_place: false, phrases: ['x'] }, full }).run(RESP, TEXT, null, new Set());
   assert.strictEqual(r.why_full, 'out_of_place');
+  assert.strictEqual(r.outcome, 'failed'); assert.strictEqual(r.reason, 'out_of_place'); assert.strictEqual(r.text, '');
 
   // The second reading gives no answer, a wrong form, or there is no second reader: fail closed, the full rewording.
   r = await mk({ keep, full }).run(RESP, TEXT, null, new Set());
   assert.strictEqual(r.mode, 'full'); assert.strictEqual(r.why_full, 'check_failed');
+  assert.strictEqual(r.outcome, 'failed'); assert.strictEqual(r.reason, 'check_failed');   // no second reader for the full rewording either
   r = await mk({ keep, check: { out_of_place: 'no' }, full }).run(RESP, TEXT, null, new Set());
   assert.strictEqual(r.why_full, 'check_failed');
   r = await R.createRewriter({ backend: 'local', model: 'm', keep: true, fetch: chat({ keep, full }) }).run(RESP, TEXT, null, new Set());
@@ -1873,8 +1881,8 @@ test('rewording, keep: the account in the reader\'s words is used unless the sec
   r = await mk({ keep: { text: 'The reader recalls what old Thaddeus said of water.', invitation: 'none' }, check: { out_of_place: false, phrases: [] }, full })
     .run(RESP, TEXT, null, new Set());
   assert.strictEqual(r.mode, 'full'); assert.strictEqual(r.why_full, 'not_clean'); assert.strictEqual(r.text, FULL);
-  assert.deepStrictEqual(seen.map((x) => x.which), ['keep', 'full']);
-  r = await mk({ keep, check: { out_of_place: true, phrases: [] }, full: { text: RESP, invitation: 'none' } }).run(RESP, TEXT, null, new Set());
+  assert.deepStrictEqual(seen.map((x) => x.which), ['keep', 'full', 'check']);
+  r = await mk({ keep, check: objects, full: { text: RESP, invitation: 'none' } }).run(RESP, TEXT, null, new Set());
   assert.strictEqual(r.outcome, 'failed'); assert.strictEqual(r.reason, 'copied');
 
   // An invitation taken out of an account still brings BD's fixed sentence.

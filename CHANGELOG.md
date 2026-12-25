@@ -6,6 +6,19 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-25 — every published response is the editor's account; the fallback is read twice too
+
+- The author's "yes": the full rewording (the fallback) is written in the
+  third person as well ("The reader supposes ..."), so a published response
+  reads as the editor's account whichever way it was made.
+- The full rewording is now given the second reading too. What did not
+  belong in the account could be carried over in other words; a full
+  rewording the second reading objects to, or cannot read, is not used.
+- The reader-facing notice is unchanged, by the author's decision: "review
+  and rewriting does not imply any particular level of editorial
+  intervention. Some rewriting has been done by changing the voice."
+  132 tests pass. Rewording version 2026-12-25c. Canaries GREEN, build 2026-12-25c.
+
 ## 2026-12-25 — the reader's own words are kept; a second reading; full rewording only as a fallback
 
 - The author: "The system must try to use the users own words unless there
