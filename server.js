@@ -157,6 +157,7 @@ const { createSafetyCheck }     = require('./response_stages/safety_check');
 const { createJudge, cost: judgeCost } = require('./response_stages/model2_judge');
 const { createSpend }           = require('./response_stages/spend_limit');
 const { createNameJudge }       = require('./response_stages/name_judge');
+const { createWordReader }      = require('./response_stages/word_reader');
 const { createRewriter, FIXED: FIXED_SENTENCES, FIXED_DAYS } = require('./response_stages/model2_reword');
 
 // ── LIVE UPDATE (2026-12-20) ──────────────────────────────────────────────
@@ -229,9 +230,17 @@ function referralCount() { try { return responseReferrals.count(); } catch (_) {
 // THE LOCAL LAYERS (increment 4, 2026-12-21). Made only when their switch is
 // 'trial'; null otherwise. In trial they answer the trial page and decide
 // nothing about any response: processResponse does not call them.
+// The word reader (2026-12-25): a second opinion, from the name reader's
+// local model, on a lower-case word the small remover takes for a name. See
+// response_stages/word_reader.js. 45 s at most, as for the name reader.
+const responseWordReader = RESPONSE_SETTINGS.stages.name_judge === 'trial' && RESPONSE_SETTINGS.stages.name_judge_name
+  ? createWordReader({ model: RESPONSE_SETTINGS.stages.name_judge_name, think: RESPONSE_SETTINGS.stages.name_judge_think,
+                       timeoutMs: 45000 })
+  : null;
 const responseEntityStage = RESPONSE_SETTINGS.stages.entity_model === 'trial'
   ? createEntityStage({ model: RESPONSE_SETTINGS.stages.entity_name,
-                        threshold: RESPONSE_SETTINGS.stages.entity_threshold })
+                        threshold: RESPONSE_SETTINGS.stages.entity_threshold,
+                        wordReader: responseWordReader })
   : null;
 const responseLocalStage = RESPONSE_SETTINGS.stages.local_model === 'trial'
   ? createLocalModelStage({ model: RESPONSE_SETTINGS.stages.local_name })
@@ -1968,7 +1977,7 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
     if (!stopped && responseEntityStage) {
       const two = await responseEntityStage.run(work, allow, firstFinds);
       out.stage2 = { verdict: two.verdict, reason: two.reason, kinds: responseChecks.countKinds(two.finds),
-                     stripped: two.stripped, ms: two.ms, version: two.version };
+                     stripped: two.stripped, ms: two.ms, version: two.version, second: two.second || null };
       if (two.verdict === 'pass') { finds = finds.concat(two.finds); passedSmall = true; read = two.stripped; } else stopped = true;
     }
     if (!stopped && responseLocalStage) {

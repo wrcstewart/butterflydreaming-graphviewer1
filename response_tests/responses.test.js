@@ -1892,3 +1892,50 @@ test('rewording, keep: the account in the reader\'s words is used unless the sec
   r = await mk({}).run(RESP, TEXT, null, new Set());
   assert.strictEqual(r.outcome, 'failed'); assert.strictEqual(r.reason, 'stage_failed');
 });
+
+// ── 2026-12-25: the word reader, a second opinion on a lower-case word taken for a name ─
+test('small remover: a lower-case word taken for a name gets a second opinion; without an answer it goes', async () => {
+  const { createWordReader, PROMPT, WORDS_MAX } = require('../response_stages/word_reader');
+  const text = 'my sister is cllever said dazza';
+  const spans = [{ start: 13, end: 20, label: 'person', score: 0.8 }, { start: 26, end: 31, label: 'person', score: 0.9 }];
+  const sent = [];
+  const reader = (answer, extra) => createWordReader({ model: 'm', marker: () => '=== MARK ===',
+    fetch: fakeChat(typeof answer === 'string' ? answer : JSON.stringify(answer), extra) });
+  const stage = (wordReader) => createEntityStage({ ordinary: ORD, fetch: fakeSpans(spans), wordReader });
+
+  // The slip of spelling is left in; the nickname still goes.
+  let r = await stage(reader({ word_1: true, word_2: false }, { capture: sent })).run(text, null);
+  assert.strictEqual(r.stripped, 'my sister is cllever said [person]');
+  assert.deepStrictEqual(r.finds.map((f) => text.slice(f.start, f.end)), ['dazza']);
+  assert.deepStrictEqual(r.second, { asked: 2, left_in: 1, ms: r.second.ms, failed: false });
+  // The reader is sent the fenced response and the words, on this machine; the instructions hold neither.
+  const user = sent[0].messages[1].content;
+  assert.ok(user.includes('=== MARK ===\n' + text + '\n=== MARK ===') && user.includes('1. cllever\n2. dazza'));
+  assert.ok(!PROMPT.includes('dazza ') && sent[0].messages[0].content === PROMPT);
+
+  // FAIL CLOSED: no reader, no answer, a wrong form, the service down: both go, as before.
+  const both = 'my sister is [person] said [person]';
+  assert.strictEqual((await stage(undefined).run(text, null)).stripped, both);
+  assert.strictEqual((await stage(undefined).run(text, null)).second, null);
+  for (const bad of [reader('not json'), reader({ word_1: true }), reader({ word_1: true, word_2: 'no' }),
+                     reader({ word_1: true, word_2: false }, { throws: true }), createWordReader({ fetch: fakeChat('{}') }),
+                     { run: async () => { throw new Error('x'); } }]) {
+    r = await stage(bad).run(text, null);
+    assert.strictEqual(r.stripped, both);
+    assert.strictEqual(r.second.failed, true);
+  }
+  // Only a single lower-case word marked as a person or nickname is put to it:
+  // not a capitalised word, two words, or a place.
+  const asked = [];
+  const spy = { run: async (t, words) => { asked.push(words); return { ordinary: words.map(() => true), ms: 1, failed: false }; } };
+  const t2 = 'saw Dazza in grimblethorpe so said jonno mcfee';
+  r = await createEntityStage({ ordinary: ORD, wordReader: spy, fetch: fakeSpans([
+    { start: 4, end: 9, label: 'person', score: 0.9 }, { start: 13, end: 26, label: 'place', score: 0.9 },
+    { start: 35, end: 46, label: 'person', score: 0.9 }]) }).run(t2, null);
+  assert.deepStrictEqual(asked, []);
+  assert.strictEqual(r.stripped, 'saw [person] in [place] so said [person]');
+  // Too many words at once: none is ruled on.
+  const many = Array.from({ length: WORDS_MAX + 1 }, (_, i) => 'w' + i);
+  const rr = await reader({}).run('x', many);
+  assert.strictEqual(rr.failed, true); assert.ok(rr.ordinary.every((x) => x === false));
+});

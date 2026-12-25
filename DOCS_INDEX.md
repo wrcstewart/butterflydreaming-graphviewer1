@@ -90,6 +90,7 @@ dated account; each file's own header says what it does and why.
 | **response_referrals.js** / **response_mail.js** | Responses referred to the curator, and the email that says one is waiting (it carries no response text). |
 | **response_trial.html** | The curator's trial page: every part's result for one response, ratings, comments, and "Publish this one". |
 | **response_stages/name_judge.js** | Local: puts back single names of public knowledge that the checks took out. |
+| **response_stages/word_reader.js** | Local: second opinion on a lower-case word the small remover took for a name; a slip of spelling is left in. |
 | **response_stages/safety_check.js** | Local: reads a response for unfit content before anything more is stripped. |
 | **response_stages/entity_model.js** / **entity_service.py** | Local: the small remover (names and places). |
 | **response_stages/local_model.js** | Local: the large remover (identifying and meeting detail with no name in it). |

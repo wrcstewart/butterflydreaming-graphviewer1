@@ -424,6 +424,12 @@
       if (!stop) {
         b.appendChild(el('p', 'meta', 'Looks for names and places the client screening missed. ' + kindsLine(two.kinds)));
         b.appendChild(el('div', 'quote', two.stripped));
+        if (two.second) {
+          b.appendChild(el('p', 'meta', 'Second opinion: ' + two.second.asked + ' lower-case word' + (two.second.asked === 1 ? '' : 's') +
+            ' it took for a name ' + (two.second.asked === 1 ? 'was' : 'were') + ' put to the local word reader, which ' +
+            (two.second.failed ? 'gave no answer, so nothing was left in.' : 'left ' + two.second.left_in + ' in as ordinary words (a slip of spelling).') +
+            ' ' + (two.second.ms / 1000).toFixed(1) + ' s.'));
+        }
       }
       b.appendChild(el('p', 'meta', 'Model time ' + two.ms + ' ms. ' + two.version));
     } else {

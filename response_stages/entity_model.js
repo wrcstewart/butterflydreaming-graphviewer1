@@ -53,6 +53,11 @@
 //                     two named above. Pass [] for none.
 //     opts.ordinary   a ready Set of ordinary words in lower case, for tests
 //                     (used in place of the file).
+//     opts.wordReader the second opinion (word_reader.js), or left out. A
+//                     single LOWER-CASE word the model marks as a person or
+//                     nickname is put to it; a word it calls ordinary (a
+//                     slip of spelling) is left in. The author, 2026-12-25.
+//                     Without it, or when it gives no answer, the word goes.
 //
 //   run(text, allow, earlier) returns a promise of
 //     { verdict, reason, finds, stripped, ms, ran_on, version }
@@ -76,6 +81,9 @@
 //     ms       how long the model itself took.
 //     ran_on   'local'.
 //     version  this file's version and the model's name.
+//     second   null, or the second opinion: { asked, left_in, ms, failed }
+//              (how many words were put to the word reader and how many it
+//              left in).
 //
 //   health() returns a promise of the list of loaded model names, or null if
 //   the service cannot be reached.
@@ -86,7 +94,7 @@ const { render, ordinaryCap, firstName } = require('../response_checks.js');
 const fs = require('fs');
 const path = require('path');
 
-const VERSION = '2026-12-22m';
+const VERSION = '2026-12-25a';
 
 // Ordinary words the 1934 dictionary does not have.
 const MODERN = ['ok', 'okay', 'lol', 'online', 'internet', 'website', 'email', 'blog',
@@ -251,10 +259,29 @@ function createEntityStage(opts) {
                    score: typeof s.score === 'number' ? s.score : 0 });
     }
 
+    // THE SECOND OPINION: a single lower-case word marked as a person or
+    // nickname may be a slip of spelling. The word reader sees the response
+    // with everything else already shown as labels.
+    let second = null, kept = finds;
+    const doubt = finds.filter((f) => (f.kind === 'model_person' || f.kind === 'model_nickname') &&
+      /^[a-z\u00DF-\u00FF]{3,}$/.test(text.slice(f.start, f.end)));
+    if (o.wordReader && doubt.length) {
+      const others = before.concat(finds.filter((f) => !doubt.includes(f)));
+      // Positions move when labels go in, so the reader is shown the text
+      // with the others rendered and the doubted words standing as typed.
+      const shown = render(text, others);
+      let got;
+      try { got = await o.wordReader.run(shown, doubt.map((f) => text.slice(f.start, f.end))); } catch (_) { got = null; }
+      const okay = got && !got.failed && Array.isArray(got.ordinary) && got.ordinary.length === doubt.length;
+      const leave = new Set(okay ? doubt.filter((_, i) => got.ordinary[i] === true) : []);
+      kept = finds.filter((f) => !leave.has(f));
+      second = { asked: doubt.length, left_in: leave.size, ms: (got && got.ms) || 0, failed: !okay };
+    }
+
     // What goes on: every find so far, stage 1's and this stage's, as labels.
-    const stripped = render(text, before.concat(finds));
-    return { verdict: 'pass', reason: null, finds, stripped,
-             ms: Number.isInteger(body.ms) ? body.ms : 0, ran_on: 'local', version };
+    const stripped = render(text, before.concat(kept));
+    return { verdict: 'pass', reason: null, finds: kept, stripped,
+             ms: Number.isInteger(body.ms) ? body.ms : 0, ran_on: 'local', version, second };
   }
 
   async function health() {
