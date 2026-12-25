@@ -15,7 +15,13 @@
 // Each line holds `ratings` ([{ model, where, gold, rating|null }]) and
 // `result`, what every part of the chain answered for that response.
 // A trial he both rated and published is in both files: it is counted ONCE
-// (by what model 2 read), taking the later record.
+// (by what model 2 read and the rewording code's version), taking the later
+// record.
+//
+// 2026-12-25: since the reader's own words are kept, a model's answer is one
+// of two KINDS, and they are counted apart: 'words kept' (the editor's
+// account in the reader's words) and 'full rewording' (the fallback, and
+// everything before 25 December).
 //
 // WHAT IT PRINTS: numbers only. No response text, no comment, no name.
 //   per rewording model: trials it took part in; how many it reworded and
@@ -62,7 +68,10 @@ function trials() {
   const put = (rec, published) => {
     const result = rec.result || {};
     const read = (result.model2 && result.model2.read) || rec.read || null;
-    const key = read || ('no-read:' + rec.at);
+    // The same words sent again under changed rewording code are another
+    // trial (2026-12-25: a resend had replaced the record of a failure).
+    const ver = ((result.reword || []).find((w) => w && w.version) || {}).version || '';
+    const key = read ? read + '\u0000' + ver.split('/')[0] : ('no-read:' + rec.at);
     const was = byRead.get(key);
     const entry = { at: rec.at, result, ratings: Array.isArray(rec.ratings) ? rec.ratings : [], published: published || (was && was.published) || null };
     // Keep the later record's ratings, unless it has none and the earlier had some.
@@ -83,29 +92,33 @@ console.log('');
 
 // ── the rewording models ────────────────────────────────────────────────
 const models = new Map();
+const kindOf = (w) => (w && w.mode === 'kept' ? 'words kept' : 'full rewording');
 const of = (name) => { if (!models.has(name)) models.set(name, { ran: 0, reworded: 0, unusable: 0, ratings: [], chosen: 0, ms: [], dollars: [], copied: [] }); return models.get(name); };
 all.forEach((t) => {
   (t.result.reword || []).forEach((w) => {
     if (!w || w.not_run) return;
-    const m = of(w.model);
+    const m = of(w.model + '  ' + kindOf(w));
     m.ran++;
+    if (w.why_full) m.fellBack = (m.fellBack || 0) + 1;
     if (w.outcome === 'reworded') { m.reworded++; if (typeof w.copied === 'number') m.copied.push(w.copied); } else m.unusable++;
     if (typeof w.ms === 'number') m.ms.push(w.ms);
     if (typeof w.dollars === 'number') m.dollars.push(w.dollars);
   });
-  t.ratings.forEach((r) => { if (r && r.rating !== null && typeof r.rating === 'number') of(r.model).ratings.push(r.rating); });
-  if (t.published) of(t.published).chosen++;
+  const entryOf = (model) => (t.result.reword || []).find((w) => w && w.model === model && !w.not_run);
+  t.ratings.forEach((r) => { if (r && r.rating !== null && typeof r.rating === 'number') of(r.model + '  ' + kindOf(entryOf(r.model))).ratings.push(r.rating); });
+  if (t.published) of(t.published + '  ' + kindOf(entryOf(t.published))).chosen++;
 });
 console.log('REWORDING MODELS');
 if (!models.size) console.log('  nothing yet.');
 else {
-  table(['model', 'ran', 'reworded', 'unusable', 'rated', 'mean', 'median', 'low', 'high', 'published', 'secs', 'cost $', 'kept %'],
+  table(['model and kind', 'ran', 'usable', 'unusable', 'rated', 'mean', 'median', 'low', 'high', 'published', 'secs', 'cost $', 'kept %'],
     Array.from(models.entries()).sort((a, b) => (mean(b[1].ratings) || -1) - (mean(a[1].ratings) || -1)).map(([name, m]) => [
       name, m.ran, m.reworded, m.unusable, m.ratings.length, show(mean(m.ratings), 1), show(median(m.ratings), 1),
       m.ratings.length ? Math.min.apply(null, m.ratings) : '-', m.ratings.length ? Math.max.apply(null, m.ratings) : '-',
       m.chosen, show(mean(m.ms) === null ? null : mean(m.ms) / 1000, 1), show(mean(m.dollars), 4),
       show(mean(m.copied) === null ? null : mean(m.copied) * 100, 0)]));
   console.log('');
+  console.log('  words kept = the editor\'s account in the reader\'s own words; full rewording = the fallback, and every trial before 25 Dec.');
   console.log('  ran = took part in a trial; unusable = its answer failed the checks; rated/mean/median/low/high = your marks (0-10);');
   console.log('  published = times its version was the one you published; kept % = share of the reader\'s three-word runs kept.');
   const few = Array.from(models.values()).some((m) => m.ratings.length < 20);

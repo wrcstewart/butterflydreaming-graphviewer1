@@ -6,6 +6,16 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-25 — the rating statistics tell the two kinds of answer apart
+
+- `response_tests/rating_stats.js`: a model's row is now split into 'words
+  kept' (the editor's account in the reader's words) and 'full rewording'
+  (the fallback, and every trial before 25 December), so marks for the two
+  are not averaged together.
+- The same words sent again under changed rewording code are counted as
+  another trial. A resend had replaced the record of an unusable answer.
+  Canaries BLUE, build 2026-12-25d.
+
 ## 2026-12-25 — every published response is the editor's account; the fallback is read twice too
 
 - The author's "yes": the full rewording (the fallback) is written in the
