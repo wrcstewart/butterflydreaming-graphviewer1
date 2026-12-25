@@ -62,7 +62,7 @@ const crypto = require('crypto');
 const checks = require('../response_checks.js');
 const { ask } = require('./model2_judge.js');
 
-const VERSION = '2026-12-23m';
+const VERSION = '2026-12-25a';
 
 const NAME = 'An edited response';
 const FIXED = {
@@ -98,6 +98,10 @@ const PROMPT = [
   '  comment of your own. Do not make it longer than the response.',
   '- Plain, natural English prose. No headings, lists, quotation marks',
   '  around the whole, or square brackets.',
+  '- Capital letters: begin a sentence with one, and write "I" with one.',
+  '  Otherwise give a word a capital only if it has that capital in the',
+  '  TEXT or in the response. Write "the common era", "the middle ages",',
+  '  "the bronze age", not "the Common Era".',
   '- Some names, numbers and places were taken out before you saw the',
   '  response. A label in square brackets stands where each was: [person],',
   '  [name], [place], [organisation], [identifying detail], [meeting',

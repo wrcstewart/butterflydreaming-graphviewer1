@@ -6,6 +6,18 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-25 — the rewording models are told the capital-letters rule
+
+- A rewording from one cloud model was thrown away by BD's own check: it
+  had written "the Common Era", and a capitalised word in mid-sentence that
+  BD's texts do not hold is treated as a possible name. The check is right
+  to fail closed; the models had never been told the rule.
+- The rewording instructions now say: a capital only at the start of a
+  sentence, on "I", or where the word has one in the text or the response.
+  Tried on the response that failed: 12 of 12 rewordings passed (three
+  models, four runs each). Rewording version 2026-12-25a.
+  131 tests pass. Canaries BLUE, build 2026-12-25a.
+
 ## 2026-12-24 — the same buttons on every node below the top layers
 
 - The author: "all nodes under top levels should have the same array of
