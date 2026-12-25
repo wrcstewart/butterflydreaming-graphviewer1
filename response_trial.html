@@ -283,6 +283,8 @@
     no_judge: 'Not run: no judging step ran, so nothing was passed on.',
     gold_not_asked: 'Not asked: the box "Ask the gold standard as well" is not ticked.',
   });
+  const WHY_FULL = { out_of_place: 'the second reading found something that does not belong in it.',
+                     check_failed: 'the second reading gave no usable answer.' };
   // publishButton(b, w): under a usable rewording, the button that publishes
   // exactly that text as a node under the text answered (a demonstration
   // response; the curator is its final screen). One response is published
@@ -347,7 +349,16 @@
     const stop = w.outcome !== 'reworded';
     const b = el('div', 'stage' + (stop ? ' stop' : ''));
     b.appendChild(el('h2', '', title));
-    b.appendChild(el('p', 'verdict', stop ? '✖ NOT USED: ' + (REWORD_FAIL[w.reason] || w.reason) : '✔ REWORDED'));
+    b.appendChild(el('p', 'verdict', stop ? '✖ NOT USED: ' + (REWORD_FAIL[w.reason] || w.reason)
+      : w.mode === 'kept' ? '✔ THE READER\'S WORDS KEPT (an editor\'s account)' : '✔ REWORDED IN FULL'));
+    // Why the reader's words were not kept, and what the second reading said.
+    if (w.why_full) {
+      b.appendChild(el('p', 'found', 'The account in the reader\'s own words was set aside: ' + (WHY_FULL[w.why_full] || REWORD_FAIL[w.why_full] || w.why_full) +
+        (w.check && w.check.phrases && w.check.phrases.length ? ' Out of place: “' + w.check.phrases.join('”, “') + '”.' : '')));
+      if (w.kept_text) { b.appendChild(el('p', 'meta', 'The account that was set aside:')); b.appendChild(el('div', 'quote', w.kept_text)); }
+    } else if (w.check && !w.check.failed) {
+      b.appendChild(el('p', 'meta', 'Second reading (' + w.check.model + '): nothing out of place.'));
+    }
     outEl.appendChild(b);
     if (!stop) {
       b.appendChild(el('p', 'meta', 'What would be published, as a node named “' + w.name + '” with the time of publishing (UTC) after it:'));

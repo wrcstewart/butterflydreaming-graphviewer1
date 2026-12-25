@@ -301,14 +301,17 @@ const responseRewriters = (() => {
   const list = [];
   if (st.reword_local_name) {
     list.push({ where: 'local', model: st.reword_local_name,
-                step: createRewriter({ backend: 'local', model: st.reword_local_name, think: st.reword_local_think }) });
+                step: createRewriter({ backend: 'local', model: st.reword_local_name, think: st.reword_local_think, keep: true,
+                                       check: { backend: 'local', model: st.reword_local_name, think: st.reword_local_think } }) });
   }
   let apiKey = '';
   try { apiKey = fs.readFileSync(path.join(RESPONSE_DATA_DIR, 'model2_key.txt'), 'utf8').trim(); } catch (_) {}
   [st.reword_cloud_a, st.reword_cloud_b, st.reword_cloud_gold].filter((m, i, a) => m && a.indexOf(m) === i).forEach((model) => {
     // `gold`: the gold standard, asked only when the trial page's box is ticked.
     list.push({ where: 'cloud', model, gold: model === st.reword_cloud_gold,
-                step: apiKey ? createRewriter({ backend: 'cloud', model, apiKey }) : null });
+                checkModel: st.model2_cloud_name || model,
+                step: apiKey ? createRewriter({ backend: 'cloud', model, apiKey, keep: true,
+                                                check: { backend: 'cloud', model: st.model2_cloud_name || model, apiKey } }) : null });
   });
   return list;
 })();
@@ -2014,6 +2017,13 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
         if (!(passedSmall && passedLarge)) return no('removers_off');
         r = await withinLimit(w.model, go, w.gold ? 0.50 : 0.10);
         if (r.not_run) return no(r.not_run);
+        // The second reading is another model's call: its cost is added.
+        if (r.check_usage) {
+          const c = judgeCost(w.checkModel, r.check_usage);
+          const more = (typeof c === 'number') ? c : 0.01;
+          responseSpend.add(more);
+          r.dollars = (r.dollars || 0) + more;
+        }
       } else {
         r = await go();
       }
@@ -2022,11 +2032,12 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
         // `result`: the whole of this trial's answer (every part's result),
         // kept with the record if this version is published.
         head.publish_id = rememberPublishable({ group, node: answered, text: r.text, name: r.name, invitation: r.invitation,
-                                                model: w.model, where: w.where, gold: w.gold === true, read, result: out });
+                                                model: w.model, where: w.where, gold: w.gold === true, mode: r.mode || 'full', read, result: out });
       }
       return Object.assign(head, { outcome: r.outcome, reason: r.reason, text: r.text, model_text: r.model_text, name: r.name,
                                    invitation: r.invitation, copied: r.copied, found: r.found, ms: r.ms, version: r.version,
-                                   dollars: r.dollars });
+                                   dollars: r.dollars, mode: r.mode || 'full', why_full: r.why_full || null,
+                                   kept_text: r.kept_text || '', check: r.check || null });
     }));
     if (st.model2_cloud === 'trial' || responseRewriters.some((w) => w.where === 'cloud')) {
       const t = responseSpend.total();

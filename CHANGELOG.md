@@ -6,6 +6,33 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-25 — the reader's own words are kept; a second reading; full rewording only as a fallback
+
+- The author: "The system must try to use the users own words unless there
+  are contraindications - the way to demonstrate editorial intervention ...
+  should be by adding phrases like - 'as the user put it' hence projecting a
+  third party (editors) view of the text." And: "Throwing away the readers
+  words massively reduces their creative input". This reverses the rule
+  that a response is never published in the reader's own wording.
+- Model 2's rewording step now works in up to three calls
+  (`response_stages/model2_reword.js`, a rewriter made with `keep: true`):
+  1. AN EDITOR'S ACCOUNT of the response, in the third person ("The reader
+     wonders ..."), in the reader's own words, with their own expressions
+     marked as theirs ("as the reader puts it"). Held to the pattern checks
+     as before, but not to the limit on copied wording.
+  2. A SECOND READING by another model, which sees the text and the account
+     and never the response as sent, for anything that does not belong.
+  3. THE FULL REWORDING, as before, only if the account could not be used,
+     the second reading objected, or it gave no answer (fail closed). A
+     contraindication costs the reader their wording, not their response.
+- The trial page says which of the two would be published, shows what the
+  second reading found, and shows an account that was set aside.
+- The second reader is the cloud judging model for a cloud rewording and the
+  local model for the local one; its cost is added to the spending total.
+- NOT changed, and the author's to decide: the reader-facing notice still
+  says "review and rewriting" and "reshaped in our own words".
+  132 tests pass. Rewording version 2026-12-25b. Canaries RED, build 2026-12-25b.
+
 ## 2026-12-25 — the rewording models are told the capital-letters rule
 
 - A rewording from one cloud model was thrown away by BD's own check: it

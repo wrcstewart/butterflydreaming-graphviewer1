@@ -1811,3 +1811,76 @@ test('publish: a node records its fixed sentence and when it goes', () => {
   assert.strictEqual(plain.fixed_sentence, undefined);
   assert.strictEqual(built(null, { text: 'Some words.', name: 'X', note: '', fixed: { kind: 'nonsense', until: 1 } }).fixed_sentence, undefined);
 });
+
+// ── 2026-12-25: keeping the reader's words (an editor's account, a second reading) ─
+test('rewording, keep: the account in the reader\'s words is used unless the second reading objects', async () => {
+  const R = require('../response_stages/model2_reword');
+  const TEXT = 'The supreme good is like water.';
+  const RESP = 'Water just getting on with it is a proper quiet-river sort of thing and never makes a fuss.';
+  const KEPT = 'The reader says water just getting on with it is a proper quiet-river sort of thing and never makes a fuss.';
+  const FULL = 'Water quietly doing its work delights me, and it calls my grandmother to mind.';
+  // A stand-in that answers by which instructions it was sent.
+  const seen = [];
+  const chat = (answers) => async (url, init) => {
+    const body = JSON.parse(init.body);
+    const sys = body.messages[0].content;
+    const which = sys === R.PROMPT_KEEP ? 'keep' : sys === R.CHECK_PROMPT ? 'check' : sys === R.PROMPT ? 'full' : 'other';
+    seen.push({ which, user: body.messages[1].content, format: body.format });
+    if (answers[which] === undefined) throw new Error('down');
+    return { ok: true, json: async () => ({ message: { content: JSON.stringify(answers[which]) } }) };
+  };
+  const mk = (answers) => R.createRewriter({ backend: 'local', model: 'm', keep: true, fetch: chat(answers),
+                                             check: { backend: 'local', model: 'c', fetch: chat(answers) } });
+  const keep = { text: KEPT, invitation: 'none' }, full = { text: FULL, invitation: 'none' };
+
+  // Nothing out of place: the account is what would be published, though most of it is the reader's wording.
+  let r = await mk({ keep, check: { out_of_place: false, phrases: [] } }).run(RESP, TEXT, null, new Set());
+  assert.strictEqual(r.outcome, 'reworded');
+  assert.strictEqual(r.mode, 'kept');
+  assert.strictEqual(r.text, KEPT);
+  assert.strictEqual(r.why_full, null);
+  assert.ok(r.copied > R.MAX_COPIED);
+  assert.deepStrictEqual(seen.map((x) => x.which), ['keep', 'check']);
+  // The second reader is given the account and the text, never the response as sent.
+  assert.ok(seen[1].user.includes(KEPT) && !seen[1].user.includes(RESP));
+  assert.deepStrictEqual(seen[1].format, R.CHECK_FORM);
+  assert.ok(!R.PROMPT_KEEP.includes('quiet-river') && !R.CHECK_PROMPT.includes('quiet-river'));
+
+  // Something out of place: the full rewording instead.
+  seen.length = 0;
+  r = await mk({ keep, check: { out_of_place: true, phrases: ['quiet-river'] }, full }).run(RESP, TEXT, null, new Set());
+  assert.strictEqual(r.outcome, 'reworded');
+  assert.strictEqual(r.mode, 'full');
+  assert.strictEqual(r.why_full, 'out_of_place');
+  assert.strictEqual(r.text, FULL);
+  assert.strictEqual(r.kept_text, KEPT);
+  assert.deepStrictEqual(r.check.phrases, ['quiet-river']);
+  assert.deepStrictEqual(seen.map((x) => x.which), ['keep', 'check', 'full']);
+  // A phrase listed with out_of_place false still counts.
+  r = await mk({ keep, check: { out_of_place: false, phrases: ['x'] }, full }).run(RESP, TEXT, null, new Set());
+  assert.strictEqual(r.why_full, 'out_of_place');
+
+  // The second reading gives no answer, a wrong form, or there is no second reader: fail closed, the full rewording.
+  r = await mk({ keep, full }).run(RESP, TEXT, null, new Set());
+  assert.strictEqual(r.mode, 'full'); assert.strictEqual(r.why_full, 'check_failed');
+  r = await mk({ keep, check: { out_of_place: 'no' }, full }).run(RESP, TEXT, null, new Set());
+  assert.strictEqual(r.why_full, 'check_failed');
+  r = await R.createRewriter({ backend: 'local', model: 'm', keep: true, fetch: chat({ keep, full }) }).run(RESP, TEXT, null, new Set());
+  assert.strictEqual(r.mode, 'full'); assert.strictEqual(r.why_full, 'check_failed');
+
+  // An account the pattern checks refuse is not read twice: the full rewording, held to the copy limit as before.
+  seen.length = 0;
+  r = await mk({ keep: { text: 'The reader recalls what old Thaddeus said of water.', invitation: 'none' }, check: { out_of_place: false, phrases: [] }, full })
+    .run(RESP, TEXT, null, new Set());
+  assert.strictEqual(r.mode, 'full'); assert.strictEqual(r.why_full, 'not_clean'); assert.strictEqual(r.text, FULL);
+  assert.deepStrictEqual(seen.map((x) => x.which), ['keep', 'full']);
+  r = await mk({ keep, check: { out_of_place: true, phrases: [] }, full: { text: RESP, invitation: 'none' } }).run(RESP, TEXT, null, new Set());
+  assert.strictEqual(r.outcome, 'failed'); assert.strictEqual(r.reason, 'copied');
+
+  // An invitation taken out of an account still brings BD's fixed sentence.
+  r = await mk({ keep: { text: KEPT, invitation: 'meeting' }, check: { out_of_place: false, phrases: [] } }).run(RESP, TEXT, null, new Set());
+  assert.strictEqual(r.text, KEPT + ' ' + R.FIXED.meeting);
+  // No answer to the first call: nothing to publish.
+  r = await mk({}).run(RESP, TEXT, null, new Set());
+  assert.strictEqual(r.outcome, 'failed'); assert.strictEqual(r.reason, 'stage_failed');
+});
