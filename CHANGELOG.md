@@ -6,6 +6,17 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-25 — the code box can be seen on a small tablet
+
+- **Reported by the author:** on an iPad the Browse and Create buttons were at the far left and no code
+  box could be seen.
+- **Cause:** below 768px wide the reading panel is full width (the phone layout). The code box kept its
+  place at the left under the top row, which in that layout is on top of the panel's frame, where its
+  deliberately faint outline could not be seen. It was there and could be tapped, but not found.
+- **Fix (`style.css`):** between 560px and 767px the code box and its Sv / Wr / Re buttons sit on the top
+  row, to the right of Speak. Below 560px (a phone) and from 768px up nothing changes.
+- Measured and seen in a headless browser at 500, 600, 744 and 820px. Canaries GREEN, build 2026-12-25f.
+
 ## 2026-12-25 — a misspelling is not a name; quoting an AI is not instructing one
 
 - THE WORD READER (`response_stages/word_reader.js`, new). The small remover
