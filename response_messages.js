@@ -135,6 +135,9 @@
       trial_busy:       'Curator: the response trial page is still working on the last one. Nothing was sent. Try again when it has finished.',
       trial_no_code:    'Curator: the response trial page has no curation code entered. Nothing was sent.',
       trial_not_a_text: 'Curator: the response trial page does not offer this node. Nothing was sent.',
+      // No trial page answered (2026-12-26): the words wait in this browser for it.
+      trial_open:       'Curator: the response trial page is not open in this browser, or is not following BD. Nothing was sent to the server. Your words are waiting for it and will be tried when it opens:',
+      trial_open_link:  'Open the response trial page',
     },
 
     // WHAT THE CHECKS FOUND (increment 3, 2026-12-20). Shown under the box as

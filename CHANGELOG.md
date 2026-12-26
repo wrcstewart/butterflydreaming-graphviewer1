@@ -6,6 +6,22 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-26 — a response to a response reaches the trial page
+
+- **Reported by the author:** a response to a published response, sent from BD's box with the code
+  entered, did not arrive on the response trial page; it turned up on the referrals page.
+- **Two causes.** (1) The trial page's list of texts still left published responses out, though the box
+  has taken a response to a response since 2026-12-24. (2) When no trial page answered the box's offer
+  (the page shut, or not following BD), the send went to the server "as before", where a test setting
+  refers every send of the curator's.
+- **Fix.** `server.js`: the trial list offers published responses, each called by its node's name as BD
+  shows it and then its opening words. `response_box.js`: when no trial page answers, the curator's
+  words are left for it in this browser (localStorage, `bd_trial_handover`), the status line says so with
+  a link that opens the page, and nothing goes to the server. `response_trial.html`: once it has its code
+  and its list it takes waiting words (not older than 30 minutes), chooses the node, and runs the trial.
+  A reader's send is unchanged: it never takes this path.
+- Driven in a headless browser at both ends. 133 tests pass. Canaries RED, build 2026-12-26b.
+
 ## 2026-12-26 — the editor says whose words a passed-on passage is
 
 - **Seen by the author:** with the reader's words kept, the four models' accounts of one response were

@@ -601,8 +601,37 @@
       textsLoaded = true;
       follow();
       showChosen();
+      takeWaiting();
     } catch (_) {}
   }
+  // WORDS LEFT BY BD'S BOX WHILE THIS PAGE WAS SHUT (2026-12-26). When no
+  // trial page answers the box's offer, the box leaves the words in this
+  // browser's localStorage, key bd_trial_handover: { uuid, text, at }. Once
+  // the code is in and the list is here they are taken exactly as an offer
+  // on the channel is: the text chosen, the words put in the box, the trial
+  // run. They are removed first, so a reload never tries them twice; words
+  // older than 30 minutes are removed and not tried.
+  function takeWaiting() {
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem('bd_trial_handover') || 'null'); } catch (_) {}
+    if (!d || typeof d.uuid !== 'string' || typeof d.text !== 'string') return;
+    if (goEl.disabled) return;                       // a trial is running: left for the next load
+    try { localStorage.removeItem('bd_trial_handover'); } catch (_) {}
+    if (!(Date.now() - Number(d.at) < 30 * 60 * 1000)) return;
+    const uuid = d.uuid.toLowerCase();
+    if (!allTexts.some((t) => t.node === uuid)) {
+      followedEl.textContent = '✖ BD\'s box left a response for a node this page does not offer. It was not tried.';
+      return;
+    }
+    if (findEl.value) findEl.value = '';
+    fillTexts();
+    nodeEl.value = uuid;
+    showChosen();
+    textEl.value = d.text.slice(0, 5000);
+    followedEl.textContent = '✔ A response sent from BD\'s box was waiting, was brought here and is being tried.';
+    run();
+  }
+  window.addEventListener('storage', (e) => { if (e.key === 'bd_trial_handover' && e.newValue && textsLoaded) takeWaiting(); });
   codeEl.addEventListener('change', loadTexts);
   nodeEl.addEventListener('pointerdown', loadTexts);
   nodeEl.addEventListener('focus', loadTexts);

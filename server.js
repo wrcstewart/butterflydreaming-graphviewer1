@@ -1838,10 +1838,16 @@ app.get('/response-trial', (req, res) => {
 // (response_node_info.js): since 2026-12-24 that is every node below the top
 // layers. So: every text (passages, gateways, title pages), the families,
 // sub-families and clusters, and the information pages. Left out: Root; an
-// Entry that is not an information page; hubs, support texts and published
-// responses. `start` is the opening of the node's prose, or for a node with
-// none its name and what it is. The three texts of the test set come first;
-// the rest in the order of their opening words.
+// Entry that is not an information page; hubs and support texts. `start` is
+// the opening of the node's prose, or for a node with none its name and what
+// it is. The three texts of the test set come first; the rest in the order
+// of their opening words.
+// A PUBLISHED RESPONSE IS OFFERED TOO (2026-12-26). The box in BD has taken
+// a response to a response since 2026-12-24, but this list still left them
+// out, so the author's send from the box found no such node here. Its
+// `start` begins with the NODE'S NAME as BD shows it ("An edited response,
+// 26 Dec 2026, 18:01 UTC"), then its opening words: the accounts all open
+// "The reader ...", so the name is what tells one from another.
 app.get('/api/response-trial-texts', requireCuration, async (req, res) => {
   const s = driver.session({ database: 'memgraph' });
   try {
@@ -1850,8 +1856,8 @@ app.get('/api/response-trial-texts', requireCuration, async (req, res) => {
       '  AND n.hub_kind IS NULL AND (n.source IS NULL OR NOT n.source IN $closed) ' +
       'OPTIONAL MATCH (i:Entry)-[:CONTAINS*1..8]->(n) WHERE i.url = $info ' +
       'WITH n, count(i) AS under WHERE NOT n:Entry OR under > 0 ' +
-      'RETURN n.url AS url, n.text AS text, labels(n) AS labels, coalesce(n.name, n.title, n.source_text) AS name',
-      { closed: ['support', responsePublish.SOURCE, responsePublish.HUB_SOURCE], info: INFORMATION_NODE_URL });
+      'RETURN n.url AS url, n.text AS text, labels(n) AS labels, n.source AS source, coalesce(n.name, n.title, n.source_text) AS name',
+      { closed: ['support', responsePublish.HUB_SOURCE], info: INFORMATION_NODE_URL });
     const first = [], rest = [];
     r.records.forEach((rec) => {
       const m = /([0-9a-f-]{36})$/i.exec(String(rec.get('url') || ''));
@@ -1861,7 +1867,8 @@ app.get('/api/response-trial-texts', requireCuration, async (req, res) => {
       const what = labels.indexOf('Cluster') !== -1 ? 'cluster' : labels.indexOf('SubFamily') !== -1 ? 'sub-family'
                  : labels.indexOf('Family') !== -1 ? 'family' : labels.indexOf('Entry') !== -1 ? 'information page' : 'node';
       const name = String(rec.get('name') || '').replace(/\s+/g, ' ').trim();
-      const start = t ? t.slice(0, 90) : (name ? name + ' (' + what + ', no text)' : '');
+      const start = (rec.get('source') === responsePublish.SOURCE && name) ? (name + ': ' + t).slice(0, 110)
+                  : t ? t.slice(0, 90) : (name ? name + ' (' + what + ', no text)' : '');
       if (!start) return;
       const entry = { node: m[1].toLowerCase(), start };
       (TRIAL_TEXTS.indexOf(entry.node) !== -1 ? first : rest).push(entry);

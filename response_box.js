@@ -727,8 +727,17 @@ function onConfirm() {
 //   offerToTrial(node, text, otherwise)
 //     node       uuid of the node answered.
 //     text       the words as typed (the trial page strips them itself).
-//     otherwise  called if no trial page answers within 400 ms: the send
-//                goes to the server exactly as before.
+//     otherwise  called only if the words cannot be left for the trial
+//                page either (see below): the send goes to the server.
+// NO TRIAL PAGE ANSWERS WITHIN 400 ms (2026-12-26). Until today the send then
+// went to the server "as before", where a test setting referred it, and the
+// author found his response on the referrals page when he expected the trial
+// page. Now the words are LEFT for the trial page in this browser's
+// localStorage (key bd_trial_handover: { uuid, text, at }), the status line
+// says so with a link that opens the page, and nothing goes to the server.
+// The trial page takes them when it has its code and its list, and removes
+// them. A link he presses, not window.open: a window opened after a timer is
+// refused (a gesture does not survive the wait).
 // The trial page answers { type: 'response_taken', id } or
 // { type: 'response_not_taken', id, why }. Either way nothing is sent to the
 // server and the words stay in the box, so he can change them and send again.
@@ -740,9 +749,20 @@ function offerToTrial(node, text, otherwise) {
     done = true;
     clearTimeout(timer);
     try { channel.close(); } catch (_) {}
-    if (!label) { otherwise(); return; }
+    if (!label) {
+      try { localStorage.setItem('bd_trial_handover', JSON.stringify({ uuid: node, text, at: Date.now() })); }
+      catch (_) { otherwise(); return; }
+    }
     els.confirm.textContent = MSG.LABELS.notice_confirm;
     hideNotice();
+    if (!label) {
+      setStatus(MSG.LABELS.trial_open + ' ', true);
+      const a = document.createElement('a');
+      a.href = '/response-trial'; a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = MSG.LABELS.trial_open_link;
+      els.status.appendChild(a);
+      return;
+    }
     setStatus(MSG.LABELS[label] || MSG.LABELS.trial_busy, true);
   };
   const timer = setTimeout(() => finish(null), 400);
