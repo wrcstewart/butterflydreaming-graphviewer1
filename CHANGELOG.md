@@ -6,6 +6,20 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-26 — the editor says whose words a passed-on passage is
+
+- **Seen by the author:** with the reader's words kept, the four models' accounts of one response were
+  about 90% the same as each other (as they should be: each keeps the same words), and differed mainly in
+  whose thought they made a passage the response had passed on from an AI.
+- **Change (`response_stages/model2_reword.js`, version 2026-12-26a), at the author's word:** both sets of
+  editing instructions now say that where a response passes on a quotation, something another person said
+  or an answer from an AI, the account says whose words they are; a doubt or opinion in them is theirs,
+  not the reader's; where the reader plainly speaks for themselves again it is the reader; and only where
+  the response truly does not show where the passed-on words end, the account does not guess, and gives
+  what follows as "the response goes on to say".
+- Tried with the real models (local, Sonnet, Opus, Fable) on the response in question and two invented
+  ones: all four now attribute the passage the same way. 133 tests pass. Canaries BLUE, build 2026-12-26a.
+
 ## 2026-12-25 — the code box can be seen on a small tablet
 
 - **Reported by the author:** on an iPad the Browse and Create buttons were at the far left and no code

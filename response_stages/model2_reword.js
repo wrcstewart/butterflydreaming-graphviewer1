@@ -73,7 +73,7 @@ const crypto = require('crypto');
 const checks = require('../response_checks.js');
 const { ask } = require('./model2_judge.js');
 
-const VERSION = '2026-12-25c';
+const VERSION = '2026-12-26a';
 
 const NAME = 'An edited response';
 const FIXED = {
@@ -110,6 +110,16 @@ const PROMPT = [
   '  in the TEXT may stay as they are.',
   '- Add nothing. No new facts, names, examples, opinions or advice, and no',
   '  comment of your own. Do not make it longer than the response.',
+  '- Words that are not the reader\'s own. Where the response passes on a',
+  '  quotation, something another person said, or an answer from an AI, say',
+  '  whose words they are ("the reader passes on what an AI said: ..."). A',
+  '  doubt or opinion in those words is theirs, not the reader\'s. Where',
+  '  the reader then plainly speaks for themselves ("I never agreed with',
+  '  that"), it is the reader again. Only if the response truly does not',
+  '  show where the passed-on words end, do not guess: give to the other',
+  '  speaker only the passage that plainly follows the words introducing',
+  '  them, and give what comes after as "the response goes on to say ...",',
+  '  without saying whose thought it is.',
   '- Plain, natural English prose. No headings, lists, quotation marks',
   '  around the whole, or square brackets.',
   '- Capital letters: begin a sentence with one. Otherwise give a word a',
@@ -200,6 +210,16 @@ const PROMPT_KEEP = [
   '- Add nothing. No new facts, names, examples, opinions or advice, and no',
   '  comment of your own on the reader or on the TEXT. Do not make it much',
   '  longer than the response.',
+  '- Words that are not the reader\'s own. Where the response passes on a',
+  '  quotation, something another person said, or an answer from an AI, say',
+  '  whose words they are ("the reader passes on what an AI said: ..."). A',
+  '  doubt or opinion in those words is theirs, not the reader\'s. Where',
+  '  the reader then plainly speaks for themselves ("I never agreed with',
+  '  that"), it is the reader again. Only if the response truly does not',
+  '  show where the passed-on words end, do not guess: give to the other',
+  '  speaker only the passage that plainly follows the words introducing',
+  '  them, and give what comes after as "the response goes on to say ...",',
+  '  without saying whose thought it is.',
   '- Plain, natural English prose in one paragraph. No headings, lists,',
   '  quotation marks or square brackets.',
   '- Capital letters: begin a sentence with one. Otherwise give a word a',
