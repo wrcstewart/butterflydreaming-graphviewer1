@@ -1,0 +1,311 @@
+// MEDIA RESPONSES: THE SETTINGS TABLES AND THE CHECK, in one file for the page
+// and the server (as response_checks.js is), so the two cannot drift apart.
+//
+// 2026-12-27. The author's rule: "from now on every media module must have
+// ability to save settings ie directives as a new node." A reader who has
+// changed a module's settings may send them with a response; the response is
+// published as a module node of its own, the words first and the script
+// after them.
+//
+// THE SCRIPT IS REBUILT, NEVER COPIED. check() reads the values out of what
+// the reader's page sent and writes a FRESH script from the table below, in
+// the table's order. So nothing that is not in the table can survive: no
+// unknown line, no stray prose, no odd spacing. This is the whole of the
+// screening for settings; they are not reworded and no model reads them.
+//
+// WHAT A READER MAY CHANGE
+//   - a number: a plain number inside its range, rounded to its decimals.
+//   - a choice: one of the listed words, exactly.
+//   - a colour: #rrggbb, or the words the module itself uses.
+//   - a grammar (the L-system): ANY grammar made from the module's fixed set
+//     of symbols (the author: "the freedom to invent new grammars (from a
+//     fixed set of symbols) is important"), inside the size limits, and
+//     short enough when grown (lib/lsystem_estimate.js; a grammar too long
+//     at the depth asked for has its depth held, as the module itself does).
+// A value that is out of range or malformed can only come from a page that
+// has been tampered with; that ONE setting falls back to the parent's value.
+// A grammar that breaks the rules is different: the reader wrote it, so the
+// settings are refused with a reason and the reader is told.
+//
+// THE PARENT IS TRUSTED. The node being answered was published by BD (a seed)
+// or passed this check (a variation), so its script is read without the
+// range checks, and a grammar the same as the parent's is always accepted.
+// The module must be the parent's: a variation cannot change what a node is.
+//
+// WHICH STEPPERS SHOW (the p_ mark on a line) is copied from the parent. A
+// reader changes values, not the layout of the controls.
+//
+//   moduleOf(script)           -> the module id, or null.
+//   knows(moduleId)            -> true if there is a table for it.
+//   canon(script)              -> { ok, script } the parent's script rebuilt
+//                                 in the table's form, unchecked (trusted).
+//   check(script, parentScript)
+//       -> { ok: true, same, script, changed: [names], notes: [codes] }
+//          same     true when nothing differs from the parent once both are
+//                   rebuilt: the response is a COMMENT and carries no script.
+//          script   the rebuilt script (the parent's own, rebuilt, if same).
+//          changed  the settings that differ ('score' for the grammar).
+//          notes    'fell_back:<name>' (a bad value took the parent's),
+//                   'depth_held' (the grammar was too long at that depth).
+//       -> { ok: false, reason } with reason one of REASONS.
+//
+// NOT HERE YET (2026-12-27): the other modules' tables (Lorenz, Shan Shui,
+// Fractal music, Drone, ABC) and collages. knows() says which are in.
+(function (root) {
+  'use strict';
+
+  const LS = (typeof module !== 'undefined' && module.exports)
+    ? require('./lib/lsystem_estimate.js') : root.BDLsystem;
+
+  const REASONS = {
+    no_module:        'the settings do not name a module',
+    unknown_module:   'this module cannot save settings yet',
+    wrong_module:     'the settings are for a different module than the node answered',
+    too_big:          'the settings are too long',
+    no_grammar:       'the grammar has no axiom',
+    grammar_symbol:   'the grammar uses a symbol that is not allowed',
+    grammar_rule:     'a rule is not one allowed letter, a colon and its replacement',
+    grammar_repeat:   'two rules are given for one letter',
+    grammar_size:     'the grammar is longer than is allowed',
+    grammar_brackets: 'the square brackets in the grammar do not pair up',
+    grammar_too_long: 'the grammar grows too long to draw even at its shallowest',
+  };
+  const SCRIPT_MAX = 6000;                 // characters of script the page may send
+  const GRAMMAR = { axiomMax: 64, rulesMax: 6, ruleMax: 48 };
+
+  // n(name, min, max, dp): a number. c(name, list): a choice.
+  const n = (name, min, max, dp) => ({ name, kind: 'number', min, max, dp: dp || 0 });
+  const c = (name, list) => ({ name, kind: 'choice', list });
+  const POW2 = (from, to) => { const a = []; for (let e = from; e <= to; e++) a.push(String(Math.pow(2, e))); return a; };
+
+  // The L-system grammar of the two Kolam modules: a %%bd_score block.
+  //   turtle   symbols the turtle acts on.   letters  rewriting letters only.
+  //   Rule names may be F, f or a rewriting letter.
+  const KOLAM_GRAMMAR = { turtle: 'Ff+-[]|', letters: 'XYZAB', names: 'FfXYZAB', depth: 'depth', minDepth: 1 };
+
+  const MODULES = {
+    bd_V_Kolam: {
+      settings: [
+        n('symmetry', 1, 16), n('depth', 1, 5), n('step', 10, 9900, 2), n('angle', 0, 359),
+        n('angle_minutes', 0, 59), n('angle_drift', 0, 100),
+        c('colour_speed', POW2(-2, 4)), n('weight', 0.5, 5, 1),
+        { name: 'stroke', kind: 'colour', words: ['angle'] },
+        n('saturation', 0, 100), n('lightness', 0, 100), n('opacity', 0, 1, 2),
+        { name: 'background', kind: 'colour', words: ['transparent'] },
+      ],
+      grammar: KOLAM_GRAMMAR,
+    },
+    bd_V_Kolam3D: {
+      settings: [
+        n('symmetry', 1, 16), n('depth', 1, 5), n('step', 0.01, 200, 3), n('stretch', 0, 4, 2),
+        n('angle', 0, 359), n('pitch', 0, 359), n('angle_minutes', 0, 59), n('pitch_minutes', 0, 59),
+        n('angle_drift', 0, 100), n('pitch_drift', 0, 100),
+        n('cam_azimuth', 0, 359), n('cam_elevation', -180, 179),
+        n('cam_azimuth_minutes', 0, 59), n('cam_elevation_minutes', 0, 59),
+        n('cam_elevation_speed', 0, 60), n('cam_roll', 0, 359), n('cam_roll_speed', -60, 60),
+        n('cam_axis', 0, 16), n('cam_distance', 0.02, 2000, 2), n('cam_distance_speed', -5, 5, 2),
+        c('colour_speed', POW2(-10, 10)),
+        n('saturation', 0, 100), n('lightness', 0, 100), n('opacity', 0, 1, 2),
+        { name: 'background', kind: 'colour', words: ['transparent'] },
+      ],
+      grammar: KOLAM_GRAMMAR,
+    },
+  };
+
+  function knows(id) { return Object.prototype.hasOwnProperty.call(MODULES, String(id)); }
+
+  // read(script) -> { module, values: { name: { raw, marked } }, score: string|null }
+  // Only directive lines are read. A block ("name [" ... "%%bd_]") is kept
+  // whole under its name. The last line of a name wins, as in the modules.
+  function read(script) {
+    const out = { module: null, values: Object.create(null), score: null };
+    const lines = String(script || '').replace(/\r\n?/g, '\n').split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      const m = /^%%bd_(p_)?([A-Za-z_0-9]+)[ \t]+(.*)$/.exec(lines[i]);
+      if (!m) continue;
+      const marked = !!m[1], name = m[2], val = m[3].trim();
+      if (val === '[') {
+        const body = [];
+        i += 1;
+        while (i < lines.length && lines[i].trim() !== '%%bd_]') { body.push(lines[i]); i += 1; }
+        if (name === 'score') out.score = body.join('\n');
+        continue;
+      }
+      if (name === 'module') { if (!out.module) out.module = val.split(/\s+/)[0]; continue; }
+      out.values[name] = { raw: val, marked };
+    }
+    return out;
+  }
+  function moduleOf(script) { return read(script).module; }
+
+  // A value in the table's form, or null if it is not acceptable.
+  //   strict  true: the range and the list are enforced (a reader's value).
+  //           false: a well-formed value is taken as it stands (the parent's).
+  function norm(setting, raw, strict) {
+    const s = String(raw === undefined || raw === null ? '' : raw).trim();
+    if (setting.kind === 'number') {
+      if (!/^-?(\d+\.?\d*|\.\d+)$/.test(s)) return null;
+      const v = Number(s);
+      if (!Number.isFinite(v)) return null;
+      if (strict && (v < setting.min || v > setting.max)) return null;
+      const f = Math.pow(10, setting.dp);
+      const r = Math.round(v * f) / f;
+      return String(Object.is(r, -0) ? 0 : r);
+    }
+    if (setting.kind === 'choice') {
+      if (/^-?(\d+\.?\d*|\.\d+)$/.test(s)) {              // "4.0" is the choice "4"
+        const as = String(Number(s));
+        if (setting.list.indexOf(as) !== -1) return as;
+      }
+      if (setting.list.indexOf(s) !== -1) return s;
+      return strict ? null : (s && /^[\w.#-]{1,40}$/.test(s) ? s : null);
+    }
+    if (setting.kind === 'colour') {
+      const low = s.toLowerCase();
+      if (/^#[0-9a-f]{6}$/.test(low)) return low;
+      if (low === 'none' && setting.words.indexOf('transparent') !== -1) return 'transparent';
+      if (setting.words.indexOf(low) !== -1) return low;
+      return strict ? null : (/^[#\w(),.% -]{1,40}$/.test(s) ? s : null);
+    }
+    return null;
+  }
+
+  // The grammar of a %%bd_score block, as the Kolam modules read it:
+  //   "axiom: ..." and "X: ..." lines; blank lines and # lines skipped.
+  // -> { axiom, rules: [[name, replacement]] }, in the order written.
+  function readScore(text) {
+    const g = { axiom: null, rules: [] };
+    for (const line of String(text || '').split('\n')) {
+      const t = line.trim();
+      if (!t || t.charAt(0) === '#') continue;
+      if (t.indexOf('axiom:') === 0) { g.axiom = t.slice(6).trim(); continue; }
+      const k = t.indexOf(':');
+      if (k === -1) { g.rules.push([t, null]); continue; }      // not a rule: caught by checkGrammar
+      g.rules.push([t.slice(0, k).trim(), t.slice(k + 1).trim()]);
+    }
+    return g;
+  }
+  function scoreText(g) {
+    return ['axiom: ' + g.axiom].concat(g.rules.map((r) => r[0] + ': ' + r[1])).join('\n');
+  }
+  function balanced(s) {
+    let d = 0;
+    for (const ch of s) { if (ch === '[') d += 1; else if (ch === ']') { d -= 1; if (d < 0) return false; } }
+    return d === 0;
+  }
+  // null if the grammar keeps the rules, or a REASONS code.
+  function checkGrammar(g, spec) {
+    const allowed = spec.turtle + spec.letters;
+    const only = (s) => { for (const ch of s) if (allowed.indexOf(ch) === -1) return false; return true; };
+    if (!g.axiom) return 'no_grammar';
+    if (g.rules.length > GRAMMAR.rulesMax || g.axiom.length > GRAMMAR.axiomMax) return 'grammar_size';
+    if (!only(g.axiom)) return 'grammar_symbol';
+    if (!balanced(g.axiom)) return 'grammar_brackets';
+    const seen = Object.create(null);
+    for (const [name, rep] of g.rules) {
+      if (rep === null || name.length !== 1) return 'grammar_rule';
+      if (spec.names.indexOf(name) === -1) return allowed.indexOf(name) === -1 ? 'grammar_symbol' : 'grammar_rule';
+      if (seen[name]) return 'grammar_repeat';
+      seen[name] = true;
+      if (rep.length > GRAMMAR.ruleMax) return 'grammar_size';
+      if (!only(rep)) return 'grammar_symbol';
+      if (!balanced(rep)) return 'grammar_brackets';
+    }
+    return null;
+  }
+  function rulesObject(g) { const o = {}; g.rules.forEach((r) => { if (r[1] !== null) o[r[0]] = r[1]; }); return o; }
+
+  // Write a script from the table. values: { name: value }, marks: { name: bool }.
+  function write(id, values, marks, score) {
+    const lines = ['%%bd_module ' + id];
+    MODULES[id].settings.forEach((s) => {
+      if (values[s.name] === undefined || values[s.name] === null) return;
+      lines.push('%%bd_' + (marks[s.name] ? 'p_' : '') + s.name + ' ' + values[s.name]);
+    });
+    if (score !== null && score !== undefined) lines.push('%%bd_score [', score, '%%bd_]');
+    return lines.join('\n');
+  }
+
+  // The parent's script in the table's form: { ok, id, values, marks, grammar, script }.
+  function canonParts(script) {
+    const r = read(script);
+    if (!r.module) return { ok: false, reason: 'no_module' };
+    if (!knows(r.module)) return { ok: false, reason: 'unknown_module' };
+    const spec = MODULES[r.module];
+    const values = {}, marks = {};
+    spec.settings.forEach((s) => {
+      const got = r.values[s.name];
+      if (!got) return;
+      const v = norm(s, got.raw, false);
+      if (v === null) return;
+      values[s.name] = v; marks[s.name] = got.marked;
+    });
+    const grammar = (spec.grammar && r.score !== null) ? readScore(r.score) : null;
+    const score = grammar && grammar.axiom ? scoreText(grammar) : null;
+    return { ok: true, id: r.module, values, marks, grammar: score === null ? null : grammar,
+             script: write(r.module, values, marks, score) };
+  }
+  function canon(script) {
+    const p = canonParts(script);
+    return p.ok ? { ok: true, script: p.script } : { ok: false, reason: p.reason };
+  }
+
+  function check(script, parentScript) {
+    if (typeof script !== 'string' || script.length > SCRIPT_MAX) return { ok: false, reason: 'too_big' };
+    const parent = canonParts(parentScript);
+    if (!parent.ok) return { ok: false, reason: parent.reason };
+    const r = read(script);
+    if (!r.module) return { ok: false, reason: 'no_module' };
+    if (r.module !== parent.id) return { ok: false, reason: 'wrong_module' };
+    const spec = MODULES[parent.id];
+    const values = {}, notes = [], changed = [];
+
+    spec.settings.forEach((s) => {
+      const got = r.values[s.name];
+      const was = parent.values[s.name];
+      if (!got) { if (was !== undefined) values[s.name] = was; return; }
+      // The same as the parent's (once both are in the table's form) is always taken.
+      const loose = norm(s, got.raw, false);
+      if (was !== undefined && loose === was) { values[s.name] = was; return; }
+      const v = norm(s, got.raw, true);
+      if (v === null) {
+        notes.push('fell_back:' + s.name);
+        if (was !== undefined) values[s.name] = was;
+        return;
+      }
+      values[s.name] = v;
+    });
+
+    let score = null;
+    if (spec.grammar) {
+      const g = r.score !== null ? readScore(r.score) : null;
+      const parentScore = parent.grammar ? scoreText(parent.grammar) : null;
+      let use = parent.grammar;
+      if (g && g.axiom !== null && scoreText({ axiom: g.axiom || '', rules: g.rules.map((x) => [x[0], x[1] === null ? '' : x[1]]) }) !== parentScore) {
+        const bad = checkGrammar(g, spec.grammar);
+        if (bad) return { ok: false, reason: bad };
+        use = g;
+      } else if (g && g.axiom === null && g.rules.length) {
+        return { ok: false, reason: 'no_grammar' };
+      }
+      if (use) {
+        score = scoreText(use);
+        // The depth the module would really draw: held, as the module holds it.
+        const dName = spec.grammar.depth;
+        const asked = Number(values[dName] !== undefined ? values[dName] : spec.grammar.minDepth);
+        const fit = LS.fitDepth(use.axiom, rulesObject(use), asked, LS.LIMITS, { minDepth: spec.grammar.minDepth });
+        if (fit.depth < spec.grammar.minDepth) return { ok: false, reason: 'grammar_too_long' };
+        if (fit.capped) { values[dName] = String(fit.depth); notes.push('depth_held'); }
+      }
+      if (score !== parentScore) changed.push('score');
+    }
+
+    spec.settings.forEach((s) => { if (values[s.name] !== parent.values[s.name]) changed.push(s.name); });
+    const out = write(parent.id, values, parent.marks, score);
+    return { ok: true, same: changed.length === 0, script: out, changed, notes };
+  }
+
+  const api = { knows, moduleOf, canon, check, read, REASONS, MODULES, GRAMMAR, SCRIPT_MAX };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.BDMediaSettings = api;
+})(typeof window !== 'undefined' ? window : this);

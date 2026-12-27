@@ -1,0 +1,101 @@
+// Media responses: the length estimator and the settings check.
+//   node --test response_tests/media.test.js
+const test = require('node:test');
+const assert = require('node:assert');
+const LS = require('../lib/lsystem_estimate.js');
+const MS = require('../media_settings.js');
+
+const SEED = [
+  '%%bd_module bd_V_Kolam', '%%bd_p_symmetry 8', '%%bd_p_depth 2', '%%bd_p_step 299', '%%bd_p_angle 90',
+  '%%bd_p_angle_minutes 26', '%%bd_p_angle_drift 4', '%%bd_p_colour_speed 4', '%%bd_p_weight 0.5',
+  '%%bd_stroke angle', '%%bd_p_saturation 100', '%%bd_p_lightness 65', '%%bd_p_opacity 0.76',
+  '%%bd_background #0a0a0f', '%%bd_score [', 'axiom: F+F+F+F+F+F+F+F', 'F: F+F-F-F+F+F+F-F', '%%bd_]',
+].join('\n');
+const set = (script, name, value) => script.replace(new RegExp('^(%%bd_(?:p_)?' + name + ') .*$', 'm'), '$1 ' + value);
+const grammar = (script, lines) => script.replace(/%%bd_score \[[\s\S]*%%bd_\]/, '%%bd_score [\n' + lines.join('\n') + '\n%%bd_]');
+
+test('estimator: the same lengths as growing the string', () => {
+  const grow = (ax, rules, d) => { let s = ax; for (let i = 0; i < d; i++) s = Array.from(s).map((ch) => (rules[ch] !== undefined && rules[ch] !== '' ? rules[ch] : ch)).join(''); return s; };
+  const cases = [['F+F+F+F+F+F+F+F', { F: 'F+F-F-F+F+F+F-F' }], ['X', { X: 'FYFX+F+YFXFY-F-XFYFX', Y: 'FXFY-F-XFYFX+F+YFXFY' }], ['F[+F]F', { F: 'F[+F][-F]f' }], ['A', { A: 'AB', B: '' }]];
+  for (const [ax, rules] of cases) for (let d = 0; d <= 4; d++) {
+    const s = grow(ax, rules, d), e = LS.estimate(ax, rules, d);
+    assert.strictEqual(e.length, s.length);
+    assert.strictEqual(e.draws, s.split('F').length - 1);
+  }
+});
+
+test('estimator: a depth over the ceiling is held; an axiom over it is refused', () => {
+  assert.deepStrictEqual([LS.fitDepth('F+F+F+F+F+F+F+F', { F: 'F+F-F-F+F+F+F-F' }, 5).depth, LS.fitDepth('F+F+F+F+F+F+F+F', { F: 'F+F-F-F+F+F+F-F' }, 5).capped], [5, false]);
+  const big = LS.fitDepth('F', { F: 'F'.repeat(1000) }, 5);
+  assert.strictEqual(big.depth, 1); assert.strictEqual(big.capped, true); assert.strictEqual(big.askedLength, 1e15);
+  assert.strictEqual(LS.fitDepth('F'.repeat(700000), {}, 3).depth, 0);
+  assert.strictEqual(LS.estimate('F', { F: 'F'.repeat(48) }, 400).length, Infinity);
+});
+
+test('settings: the unchanged script is a comment, whatever its spacing or order', () => {
+  const r = MS.check(SEED, SEED);
+  assert.strictEqual(r.ok, true); assert.strictEqual(r.same, true); assert.deepStrictEqual(r.changed, []);
+  const shuffled = SEED.split('\n').slice(0, 1).concat(SEED.split('\n').slice(1, 14).reverse(), SEED.split('\n').slice(14)).join('\n').replace('%%bd_p_weight 0.5', '%%bd_weight   0.50');
+  assert.strictEqual(MS.check(shuffled, SEED).same, true);
+  assert.strictEqual(MS.check(shuffled, SEED).script, MS.canon(SEED).script);
+});
+
+test('settings: a changed value is a variation; the script is rebuilt and the marks are the parent\'s', () => {
+  const r = MS.check(set(SEED, 'angle', '68').replace('%%bd_p_weight', '%%bd_weight') + '\nMeet me at noon.\n%%bd_note hello\n%%bd_evil 1', SEED);
+  assert.strictEqual(r.ok, true); assert.strictEqual(r.same, false); assert.deepStrictEqual(r.changed, ['angle']);
+  assert.match(r.script, /^%%bd_p_angle 68$/m);
+  assert.match(r.script, /^%%bd_p_weight 0\.5$/m);
+  assert.doesNotMatch(r.script, /noon|note|evil/);
+  assert.strictEqual(r.script.split('\n')[0], '%%bd_module bd_V_Kolam');
+});
+
+test('settings: a value out of range or malformed falls back to the parent\'s', () => {
+  for (const [name, bad] of [['symmetry', '100000000'], ['depth', '9'], ['angle', '12abc'], ['opacity', '-1'], ['colour_speed', '3'], ['background', 'url(http://x)'], ['stroke', 'red; x']]) {
+    const r = MS.check(set(SEED, name, bad), SEED);
+    assert.strictEqual(r.ok, true, name); assert.strictEqual(r.same, true, name);
+    assert.deepStrictEqual(r.notes, ['fell_back:' + name]);
+  }
+  const ok = MS.check(set(set(SEED, 'background', 'TRANSPARENT'), 'stroke', '#AABBCC'), SEED);
+  assert.deepStrictEqual(ok.changed, ['stroke', 'background']);
+  assert.match(ok.script, /^%%bd_stroke #aabbcc$/m); assert.match(ok.script, /^%%bd_background transparent$/m);
+});
+
+test('settings: any grammar from the fixed symbols is allowed; anything else is refused with a reason', () => {
+  const good = MS.check(grammar(SEED, ['axiom: X', 'X: F[+X]F[-X]+Y', 'Y: fF|A', 'A: B', 'B: FF']), SEED);
+  assert.strictEqual(good.ok, true); assert.deepStrictEqual(good.changed, ['score']);
+  assert.match(good.script, /axiom: X\nX: F\[\+X\]F\[-X\]\+Y\nY: fF\|A\nA: B\nB: FF\n%%bd_\]$/);
+  const bad = (lines) => MS.check(grammar(SEED, lines), SEED);
+  assert.strictEqual(bad(['axiom: HELLO', 'F: FF']).reason, 'grammar_symbol');
+  assert.strictEqual(bad(['axiom: F', 'F: F MEET F']).reason, 'grammar_symbol');
+  assert.strictEqual(bad(['axiom: F', 'Q: FF']).reason, 'grammar_symbol');
+  assert.strictEqual(bad(['axiom: F', '+: FF']).reason, 'grammar_rule');
+  assert.strictEqual(bad(['axiom: F', 'A<F>B: FF']).reason, 'grammar_rule');
+  assert.strictEqual(bad(['axiom: F', 'just some words']).reason, 'grammar_rule');
+  assert.strictEqual(bad(['axiom: F', 'F: FF', 'F: F+F']).reason, 'grammar_repeat');
+  assert.strictEqual(bad(['axiom: F[', 'F: FF']).reason, 'grammar_brackets');
+  assert.strictEqual(bad(['axiom: F', 'F: ' + 'F'.repeat(49)]).reason, 'grammar_size');
+  assert.strictEqual(bad(['axiom: ' + 'F'.repeat(65)]).reason, 'grammar_size');
+  assert.strictEqual(bad(['F: FF']).reason, 'no_grammar');
+});
+
+test('settings: a grammar too long at the depth asked has its depth held, as the module does', () => {
+  const r = MS.check(set(grammar(SEED, ['axiom: F', 'F: ' + 'F'.repeat(48)]), 'depth', '5'), SEED);
+  assert.strictEqual(r.ok, true); assert.ok(r.notes.indexOf('depth_held') !== -1);
+  assert.match(r.script, /^%%bd_p_depth 3$/m);                 // 48^3 = 110,592 fits; 48^4 does not
+});
+
+test('settings: the module must be the parent\'s, and must be one with a table', () => {
+  assert.strictEqual(MS.check(SEED.replace('bd_V_Kolam', 'bd_V_Kolam3D'), SEED).reason, 'wrong_module');
+  assert.strictEqual(MS.check(SEED.replace('%%bd_module bd_V_Kolam\n', ''), SEED).reason, 'no_module');
+  const abc = '%%bd_module bd_M_ABC\n%%bd_p_loop true';
+  assert.strictEqual(MS.check(abc, abc).reason, 'unknown_module');
+  assert.strictEqual(MS.check('x'.repeat(7000), SEED).reason, 'too_big');
+  assert.strictEqual(MS.knows('bd_V_Kolam3D'), true); assert.strictEqual(MS.knows('constructor'), false);
+});
+
+test('settings: a trusted parent keeps values a reader could not send', () => {
+  const parent = set(SEED, 'background', 'black').replace('axiom: F+F+F+F+F+F+F+F', 'axiom: QQF');
+  const r = MS.check(set(parent, 'angle', '45'), parent);
+  assert.strictEqual(r.ok, true); assert.deepStrictEqual(r.changed, ['angle']);
+  assert.match(r.script, /^%%bd_background black$/m); assert.match(r.script, /axiom: QQF/);
+});

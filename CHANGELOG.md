@@ -6,6 +6,21 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-27 — media responses, first part: the settings tables and the check (not yet used by any page)
+
+- **The author's rule:** every media module must be able to save its settings as a new node, the reader's
+  words first and the script after them.
+- **New `media_settings.js`** (one file for the page and the server). `check(script, parentScript)` reads the
+  values out of what was sent and REBUILDS the script from a table, so nothing outside the table survives.
+  Numbers must be plain numbers in range; choices must be listed; colours are `#rrggbb` or the module's own
+  words; a bad value falls back to the parent's. The module must be the parent's. Which steppers show is
+  copied from the parent. Unchanged settings (whatever their spacing or order) make the response a comment.
+- **The grammar add-on:** a reader may write any grammar from the module's fixed symbols (`F f + - [ ] |`
+  and the rewriting letters `X Y Z A B`): at most 6 rules of 48 symbols, an axiom of 64, brackets paired.
+  A grammar too long at the depth asked has its depth held, as the module itself now holds it.
+- Tables so far: the two Kolam modules. New `response_tests/media.test.js` (9 tests; 142 in all pass).
+  No page loads the file yet, so the canaries are unchanged (GREEN, build 2026-12-27a).
+
 ## 2026-12-27 — the Kolam modules work out how long a grammar's output will be, and hold it
 
 - **At the author's word:** an estimator of the length of an L-system's output, with a cap, in the modules

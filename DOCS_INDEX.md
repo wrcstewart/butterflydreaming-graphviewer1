@@ -82,6 +82,8 @@ dated account; each file's own header says what it does and why.
 |---|---|
 | **response_box.js** | The reader's Respond window: drafts, the notice, the pattern checks as they type, sending. With a curation code, a send is offered to the trial page first. |
 | **response_checks.js** | The pattern checks (the client screening). The same file runs on the page and on the server. |
+| **media_settings.js** | Media responses: the table of each module's settings and their ranges, the grammar rules, and the check that REBUILDS a reader's script from the table. The same file runs on the page and on the server. Tests in `response_tests/media.test.js`. |
+| **lib/lsystem_estimate.js** | Works out by arithmetic how long an L-system's output will be, and the deepest depth inside the ceiling. Loaded by the L-system modules and by `media_settings.js`. |
 | **response_messages.js** | Every word shown to a reader, and the notice. The one file a solicitor reads. |
 | **response_settings.js** / **response_config.example.js** | The settings and their limits; the private settings file lives outside this folder. |
 | **response_intake.js** | Receives a send: limits, the server's repeat of the checks, the decision record. |
