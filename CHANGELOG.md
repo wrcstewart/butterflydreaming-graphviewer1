@@ -6,6 +6,23 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-27 — the Kolam modules work out how long a grammar's output will be, and hold it
+
+- **At the author's word:** an estimator of the length of an L-system's output, with a cap, in the modules
+  themselves. Until now only the depth was capped (at 5); the axiom and the rules had no limit, and the
+  output grows as the rule length to the power of the depth.
+- **New `lib/lsystem_estimate.js`** (one file for the modules and the server): counts the symbols of the
+  finished string by arithmetic, without building it. Checked against the lindenmayer library at depths
+  1 to 4: the same lengths and the same number of drawing symbols.
+- **`V_Kolam/visual_module.html`, `V_Kolam3D/visual_module.html`:** before rewriting, the depth asked for
+  is checked against a ceiling of 600,000 symbols and 300,000 drawing symbols (the fullest seed at depth
+  5 is 524,287 and 262,144). Over it, the deepest depth that fits is drawn and the status line says so;
+  if even depth 1 is over, nothing is drawn and the reason is shown. The script itself is not changed.
+- **Also held to their ranges when drawing:** the 2D module's symmetry (1 to 16) and both modules' minutes
+  of angle (0 to 59). The steppers already showed these ranges; the drawing read the raw number.
+- Driven in a headless browser on both modules: ordinary, deepest, explosive and oversized grammars, and
+  an out-of-range symmetry. Canaries GREEN, build 2026-12-27a.
+
 ## 2026-12-26 — a response to a response reaches the trial page
 
 - **Reported by the author:** a response to a published response, sent from BD's box with the code

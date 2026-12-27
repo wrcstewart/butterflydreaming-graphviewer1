@@ -593,6 +593,8 @@
        would resolve against the page, which broke the voice files on /n/ links.
        MIT; the notice travels in the file. See its header for the full why. -->
   <script src="/lib/lindenmayer-1.5.4.js"></script>
+  <!-- 2026-12-27: the length estimator and its ceiling (BDLsystem). -->
+  <script src="/lib/lsystem_estimate.js"></script>
 
   <script>
     'use strict';
@@ -1508,7 +1510,10 @@
 
         // Apply defaults for any missing rendering parameters
         const params = {
-          symmetry:   safeParseInt(directives.symmetry, 8),
+          // 2026-12-27: held to the stepper's own range HERE. The stepper clamped
+          // what it showed, but the picture was drawn from the script's raw
+          // number, and a very large one froze the page in the copying loop.
+          symmetry:   Math.min(Math.max(safeParseInt(directives.symmetry, 8), 1), 16),
           depth:      Math.min(Math.max(safeParseInt(directives.depth, 4), 1), 5),
           step:       clampStep(safeParseNumber(directives.step, 40)),
           angle:      Math.min(Math.max(safeParseNumber(directives.angle, 45), ANGLE_MIN), ANGLE_MAX),
@@ -1525,7 +1530,7 @@
         // angle_seconds is internal-only (not in the script) — read live from the slider so drift
         // updates the visual every tick, not just when minutes carry over.
         const liveSeconds = safeParseNumber(angleSecondsSlider.value, 0);
-        params.effectiveAngle = params.angle + (safeParseNumber(directives.angle_minutes, 0) / 60) + (liveSeconds / 3600);
+        params.effectiveAngle = params.angle + (Math.min(Math.max(safeParseNumber(directives.angle_minutes, 0), 0), 59) / 60) + (liveSeconds / 3600);
         // Ensure colourSpeed is valid for hue cycling
         if (!Number.isFinite(params.colourSpeed) || params.colourSpeed <= 0) {
           params.colourSpeed = 4;
@@ -1563,6 +1568,27 @@
         ctx.strokeRect(0, 0, canvas.width, canvas.height);
         ctx.globalAlpha = 1;
 
+        // HOW LONG WILL THIS GRAMMAR'S OUTPUT BE? (2026-12-27, the author:
+        // the estimator and its cap belong IN the module, not only where a
+        // script is saved.) Until now only the depth was capped, and a long
+        // rule froze the page before any error could show. BDLsystem
+        // (/lib/lsystem_estimate.js) works the length out by arithmetic. If
+        // the depth asked for is over the ceiling, the deepest depth that
+        // fits is drawn and the status line says so; if even depth 1 is over,
+        // nothing is drawn. The SCRIPT is not changed: the stepper still
+        // shows what was asked.
+        if (typeof BDLsystem === 'undefined') throw new Error('The length estimator did not load');
+        const fit = BDLsystem.fitDepth(score.axiom, score.productions, params.depth);
+        if (fit.depth < 1) {
+          throw new Error('This grammar is too long to draw: ' + BDLsystem.say(fit.length) +
+            ' symbols at depth 1 (the most is ' + BDLsystem.say(BDLsystem.LIMITS.length) + ')');
+        }
+        const depthHeld = fit.capped
+          ? 'Depth held at ' + fit.depth + ': at depth ' + fit.asked + ' this grammar would be ' +
+            BDLsystem.say(fit.askedLength) + ' symbols long (the most is ' + BDLsystem.say(BDLsystem.LIMITS.length) + ').'
+          : '';
+        params.depth = fit.depth;
+
         // Run L-system rewriting
         const lsystem = new LSystem({
           axiom: score.axiom,
@@ -1591,7 +1617,7 @@
         // Apply symmetry
         applySymmetry(offscreen, params.symmetry);
 
-        setStatus('');   // 2026-08-17 — no "Ready" clutter; errors still shown via setStatus
+        setStatus(depthHeld);   // 2026-08-17 — no "Ready" clutter; 2026-12-27 — but a held depth is said
 
         lastError = null;
 
