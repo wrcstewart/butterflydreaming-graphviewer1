@@ -203,8 +203,8 @@
     }
     .step-btn {
       background: #0f0f18;
-      border: 1px solid #c0392b;
-      color: #c0392b;
+      border: 1px solid #27ae60;
+      color: #27ae60;
       font-family: 'Courier New', Courier, monospace;
       font-size: 1.25rem;                      
       padding: 0;
@@ -581,7 +581,7 @@ function placeCamera() {
 
     // Bump on every change to this file, with the stepper-button colour in the
     // stylesheet (the module's canary): red → green → blue.
-    const LZ_BUILD = '2026-12-28h';
+    const LZ_BUILD = '2026-12-28i';
 
     // ── THE CONTROLS — ONE TABLE ────────────────────────────────────────────
     // Each entry: the directive name (as written after %%bd_ / %%bd_p_), the
@@ -1060,6 +1060,7 @@ function placeCamera() {
     // is spinning. At speed 0 and spin 0 it STOPS — the figure stays as drawn
     // and costs nothing — and a stepper press or a script draws one frame.
     let rafId = 0, stopped = false;
+    let bdPaused = false;                // BD's Drift button: see 'bd_pause' below
     const lzClock = SCENE_OK ? new THREE.Clock() : null;
     function requestFrame() {
       if (!SCENE_OK || stopped || waitingForFirstScript || rafId) return;
@@ -1073,14 +1074,14 @@ function placeCamera() {
       rafId = 0;
       if (stopped) return;
       const dt = Math.min(lzClock.getDelta(), 0.1);
-      const drawing = state.spf > 0 && !ranAway;
+      const drawing = !bdPaused && state.spf > 0 && !ranAway;
       if (drawing && !step(state.spf) && !ranAwayReported) {
         ranAwayReported = true;
         setStatus('The trace ran away — try a smaller time step or gentler constants.');
         console.warn('[lorenz] trace ran away at t=' + t.toFixed(3) + ' (sigma ' + state.sigma +
                      ', rho ' + state.rho + ', beta ' + state.beta + ', dt ' + state.dt + ')');
       }
-      if (state.spin) {
+      if (state.spin && !bdPaused) {
         state.az = ((state.az + state.spin * dt) % 360 + 360) % 360;
         placeCamera();
         const now = performance.now();
@@ -1099,7 +1100,7 @@ function placeCamera() {
       }
       syncTrace();
       renderer.render(scene, camera);
-      if ((state.spf > 0 && !ranAway) || state.spin) rafId = requestAnimationFrame(frame);
+      if (!bdPaused && ((state.spf > 0 && !ranAway) || state.spin)) rafId = requestAnimationFrame(frame);
     }
     function stopLoop() {
       stopped = true;
@@ -1141,6 +1142,58 @@ function placeCamera() {
           case 'bd_script_request':
             window.parent.postMessage({ type: 'bd_script_response', script: storedText }, '*');
             break;
+          // DRIFT (2026-12-28, the author): BD's Drift button, and its Respond
+          // button, send { type: 'bd_pause', paused }. While paused nothing
+          // moves by itself; every rate stays in the script, a stepper still
+          // redraws, and Play goes on from the picture that was held.
+          case 'bd_pause': {
+            const was = bdPaused;
+            bdPaused = data.paused === true;
+            if (bdPaused && !was) {
+              // The spinning azimuth is written into the script at once, so
+              // the script says where the view was held.
+              if (state.spin && storedText) {
+                const c = CONTROLS.find(x => x.key === 'az');
+                c.input.value = formatForScript(c);
+                updateValueDisplays();
+                storedText = applyControlDirectives(storedText);
+                written.az = parseFloat(formatForScript(c));
+                renderingFromDrift = true;
+                try { announce(); } finally { renderingFromDrift = false; }
+              }
+            }
+            postToParent({ type: 'bd_pause_state', paused: bdPaused });
+            requestFrame();
+            break;
+          }
+          // SAVE IMAGE (2026-12-28, the author: "just stick to 4k as the only
+          // option"): the picture as it stands, as a PNG whose longer side is
+          // 4096 pixels (2048 if this browser cannot hold that), rendered at
+          // that size and the screen's size then put back. Drawn and read in
+          // ONE task: a WebGL canvas read later is empty. Lines and points
+          // keep their width in pixels, so they are finer at this size.
+          //   -> { type: 'bd_snapshot_result', blob, width, height }, blob null on failure.
+          case 'bd_snapshot': {
+            const answer = (blob, w, h) => postToParent({ type: 'bd_snapshot_result', blob, width: w, height: h });
+            const el = renderer.domElement;
+            const ratio = (el.width > 0 && el.height > 0) ? el.height / el.width : 1;
+            const restore = () => { try { renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); updateCanvasSize(); renderer.render(scene, camera); } catch (_) {} };
+            const attempt = (sides) => {
+              if (!sides.length || !SCENE_OK) { answer(null, 0, 0); return; }
+              const W = ratio <= 1 ? sides[0] : Math.round(sides[0] / ratio);
+              const H = ratio <= 1 ? Math.round(sides[0] * ratio) : sides[0];
+              try {
+                renderer.setPixelRatio(1);
+                renderer.setSize(W, H, false);           // false: the box on the page keeps its size
+                renderer.render(scene, camera);
+                const made = el.width === W && el.height === H;
+                el.toBlob((b) => { if (made && b && b.size > 500) answer(b, W, H); else attempt(sides.slice(1)); }, 'image/png');
+              } catch (_) { attempt(sides.slice(1)); }
+              finally { restore(); }
+            };
+            attempt([4096, 2048]);
+            break;
+          }
           case 'BD_INIT': {
             const raw = payload && payload.text;
             renderFromScript(typeof raw === 'string' ? raw : raw == null ? '' : String(raw));
@@ -1180,7 +1233,7 @@ function placeCamera() {
       }
     });
 
-    console.log('[lorenz] bd_V_LorenzV1 build ' + LZ_BUILD + ' — the stepper +/- buttons are RED #c0392b, in step with BD, ShanShui, Kolam3D and DroneFrac.');
+    console.log('[lorenz] bd_V_LorenzV1 build ' + LZ_BUILD + ' — the stepper +/- buttons are GREEN #27ae60, in step with BD, ShanShui, Kolam3D and DroneFrac.');
     try { document.body.dataset.lzBuild = LZ_BUILD; } catch (_) {}
     postToParent({ type: 'BD_READY' });
 

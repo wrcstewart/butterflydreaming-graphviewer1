@@ -71,7 +71,8 @@
     // Two sites of three, which is precisely the trap this project has a note
     // about, met for the third time.
     const RELAY_DOWN = new Set(['bd_script_update', 'bd_script_request', 'bd_param_update',
-                                'bd_ui_config', 'BD_STOP', 'bd_collage_layout']);
+                                'bd_ui_config', 'BD_STOP', 'bd_collage_layout',
+                                'bd_pause', 'bd_snapshot']);   // 2026-12-28: BD's Drift and Save image buttons
 
     // BD_ERROR is here and is NOT in the 2D wrapper's set, for a reason
     // specific to this module: it depends on three.js arriving from a CDN, and
@@ -79,7 +80,8 @@
     // Without BD_ERROR in this whitelist that sentence would stop at the
     // wrapper and BD would show an empty square with no explanation.
     const RELAY_UP   = new Set(['bd_script_response', 'bd_param_update', 'BD_READY',
-                                'bd_av_state', 'bd_module_log', 'BD_ERROR']);
+                                'bd_av_state', 'bd_module_log', 'BD_ERROR',
+                                'bd_snapshot_result']);   // 2026-12-28: Save image
 
     const moduleFrame = document.getElementById('module-frame');
 

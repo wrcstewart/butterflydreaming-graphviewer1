@@ -54,8 +54,9 @@
 //                   'depth_held' (the grammar was too long at that depth).
 //       -> { ok: false, reason } with reason one of REASONS.
 //
-// NOT HERE YET (2026-12-27): the other modules' tables (Lorenz, Shan Shui,
-// Fractal music, Drone, ABC) and collages. knows() says which are in.
+// NOT HERE YET: the tables for Fractal music, Drone and ABC, and collages.
+// knows() says which are in (the Kolams 2026-12-27; Lorenz and Shan Shui
+// 2026-12-28).
 (function (root) {
   'use strict';
 
@@ -131,6 +132,44 @@
       clock: { angle: 'angle_drift', angle_minutes: 'angle_drift', pitch: 'pitch_drift', pitch_minutes: 'pitch_drift',
                cam_elevation: 'cam_elevation_speed', cam_elevation_minutes: 'cam_elevation_speed',
                cam_roll: 'cam_roll_speed', cam_distance: 'cam_distance_speed' },
+    },
+    // LORENZ (2026-12-28). The module's own CONTROLS table, V_Lorenz/visual_module.html.
+    // What moves by itself: the TRACE (it grows while speed is above 0; no
+    // setting changes, so it is named 'trace' here only to say so) and the
+    // azimuth while spin is not 0. A rate left out of a script runs at the
+    // module's default (rateDefault), so drifts() must know those.
+    // NOTE for a variation: the script holds the constants and the starting
+    // point, not how far the trace had got, so a published variation draws
+    // the same figure from its start, not the held picture.
+    bd_V_LorenzV1: {
+      settings: [
+        n('sigma', 0.5, 30, 1), n('rho', 0.5, 100, 1), n('beta', 0.1, 8, 3),
+        n('x0', -30, 30, 2), n('y0', -30, 30, 2), n('z0', -10, 50, 2),
+        n('speed', 0, 30), n('trail', 500, 60000), n('opacity', 0.02, 1, 2),
+        c('projection', ['none', 'xy', 'xz', 'both']),
+        n('azimuth', 0, 359), n('elevation', -89, 89), n('distance', 20, 250), n('spin', -30, 30),
+        n('time_step', 0.001, 0.02, 3), n('axes', 0, 1),
+      ],
+      clock: { trace: 'speed', azimuth: 'spin' },
+      rateDefault: { speed: 6, spin: 0 },
+    },
+    // SHAN SHUI (2026-12-28). The module's own CONTROLS table, V_ShanShui/visual_module.html.
+    // What moves by itself: the place (travel_speed; not a setting, named
+    // 'place' here only to say so) and the hour, the moon and the date while
+    // minutes_per_second is above 0.
+    // NOTE for a variation: the script does not hold how far the traveller
+    // had gone, so a published variation starts from the world's beginning.
+    bd_V_ShanShuiV1: {
+      settings: [
+        n('travel_speed', 0, 4, 1), n('smoothing', 0.1, 0.95, 2), n('detail', 2, 9), n('relief', 0.1, 1, 2),
+        n('widest_mountain', 1, 12, 1), n('shadow_softness', 1, 8, 1), n('fov', 25, 100), n('look_up', 0, 70),
+        n('opacity', 0.05, 1, 2), n('mist', 0, 3, 2), n('time_of_day', 0, 23.95, 2), n('minutes_per_second', 0, 20, 1),
+        n('stars', 0, 2.5, 1), c('palette', ['ink', 'inkInv', 'blue', 'blueInv']), n('world_seed', 1, 100),
+        n('moon_phase', 0, 29.25, 2), n('direction_of_travel', 0, 359), n('date', 1, 365), n('latitude', -60, 70),
+        n('sun_size', 0.3, 3, 1), n('moon_size', 0.3, 3, 1), n('star_size', 0.3, 3, 1),
+      ],
+      clock: { place: 'travel_speed', time_of_day: 'minutes_per_second', moon_phase: 'minutes_per_second', date: 'minutes_per_second' },
+      rateDefault: { travel_speed: 0.2, minutes_per_second: 0 },
     },
   };
 
@@ -284,9 +323,11 @@
     const r = read(script);
     if (!r.module || !knows(r.module)) return false;
     const clock = MODULES[r.module].clock || {};
+    const dflt = MODULES[r.module].rateDefault || {};
     return Object.keys(clock).some((k) => {
       const rate = r.values[clock[k]];
-      return !!rate && Number(rate.raw) !== 0 && Number.isFinite(Number(rate.raw));
+      const v = rate ? Number(rate.raw) : Number(dflt[clock[k]] || 0);   // left out: the module's default
+      return Number.isFinite(v) && v !== 0;
     });
   }
 

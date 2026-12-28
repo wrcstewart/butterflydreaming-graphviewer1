@@ -204,8 +204,8 @@
     }
     .step-btn {
       background: #0f0f18;
-      border: 1px solid #c0392b;
-      color: #c0392b;
+      border: 1px solid #27ae60;
+      color: #27ae60;
       font-family: 'Courier New', Courier, monospace;
       font-size: 1.25rem;                      
       padding: 0;
@@ -906,7 +906,7 @@ buildChunk = (cx, cz) => { built++; return _build(cx, cz); };
 
     // Bump on every change to this file, with the stepper-button colour in the
     // stylesheet (the module's canary): red → green → blue.
-    const SS_BUILD = '2026-12-28h';
+    const SS_BUILD = '2026-12-28i';
 
     // ── THE CONTROLS — ONE TABLE ────────────────────────────────────────────
     // Each entry: the directive name (as written after %%bd_ / %%bd_p_), the
@@ -1443,18 +1443,21 @@ buildChunk = (cx, cz) => { built++; return _build(cx, cz); };
     // How often the moving clock values are written back into the script.
     const WRITE_MS = 200;
     let lastWrite = 0;
+    let bdPaused = false;                // BD's Drift button: see 'bd_pause' below
     function frame() {
       rafId = 0;
       if (stopped) return;
       const dt = Math.min(ssClock.getDelta(), 0.1);
-      const moving = state.speed > 0 || state.flow > 0;
-      if (state.speed > 0) controls.target.z -= 0.12 * state.speed * dt;   // glide north (−z)
+      // Paused (BD's Drift button): the travel and the clock both stand still;
+      // the frame is still drawn, and the ground still fills in.
+      const moving = !bdPaused && (state.speed > 0 || state.flow > 0);
+      if (state.speed > 0 && !bdPaused) controls.target.z -= 0.12 * state.speed * dt;   // glide north (−z)
       // The point looked at stays at a FIXED height (0.15, where it starts).
       // It used to follow the ground under it, and with the camera at a fixed
       // height that tilted the whole view up and down over every ridge — the
       // stars bounced with it (reported 2026-11-12). Fixed aim, steady view.
       controls.update();
-      if (state.flow > 0) {                // minutes of day per second → hours this frame
+      if (state.flow > 0 && !bdPaused) {   // minutes of day per second → hours this frame
         const hours = state.flow * dt / 60;
         state.time = (state.time + hours) % 24;
         state.moonAge = (state.moonAge + hours / 24) % LUNAR_MONTH;
@@ -1524,6 +1527,57 @@ buildChunk = (cx, cz) => { built++; return _build(cx, cz); };
           case 'bd_script_request':
             window.parent.postMessage({ type: 'bd_script_response', script: storedText }, '*');
             break;
+          // DRIFT (2026-12-28, the author): BD's Drift button, and its Respond
+          // button, send { type: 'bd_pause', paused }. While paused nothing
+          // moves by itself; every rate stays in the script, a stepper still
+          // redraws, and Play goes on from the picture that was held.
+          case 'bd_pause': {
+            const was = bdPaused;
+            bdPaused = data.paused === true;
+            if (bdPaused && !was) {
+              // The moving clock values are written into the script at once,
+              // so the script says the hour the picture was held at.
+              if (state.flow > 0 && storedText) {
+                updateValueDisplays();
+                for (const c of CONTROLS) if (c.key in written) c.input.value = formatForScript(c);
+                storedText = applyControlDirectives(storedText);
+                for (const c of CONTROLS) if (c.key in written) written[c.key] = parseFloat(formatForScript(c));
+                renderingFromDrift = true;
+                try { announce(); } finally { renderingFromDrift = false; }
+              }
+            }
+            postToParent({ type: 'bd_pause_state', paused: bdPaused });
+            requestFrame();
+            break;
+          }
+          // SAVE IMAGE (2026-12-28, the author: "just stick to 4k as the only
+          // option"): the picture as it stands, as a PNG whose longer side is
+          // 4096 pixels (2048 if this browser cannot hold that), rendered at
+          // that size and the screen's size then put back. Drawn and read in
+          // ONE task: a WebGL canvas read later is empty. Lines and points
+          // keep their width in pixels, so they are finer at this size.
+          //   -> { type: 'bd_snapshot_result', blob, width, height }, blob null on failure.
+          case 'bd_snapshot': {
+            const answer = (blob, w, h) => postToParent({ type: 'bd_snapshot_result', blob, width: w, height: h });
+            const el = renderer.domElement;
+            const ratio = (el.width > 0 && el.height > 0) ? el.height / el.width : 1;
+            const restore = () => { try { renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); updateCanvasSize(); renderer.render(scene, camera); } catch (_) {} };
+            const attempt = (sides) => {
+              if (!sides.length || !SCENE_OK) { answer(null, 0, 0); return; }
+              const W = ratio <= 1 ? sides[0] : Math.round(sides[0] / ratio);
+              const H = ratio <= 1 ? Math.round(sides[0] * ratio) : sides[0];
+              try {
+                renderer.setPixelRatio(1);
+                renderer.setSize(W, H, false);           // false: the box on the page keeps its size
+                renderer.render(scene, camera);
+                const made = el.width === W && el.height === H;
+                el.toBlob((b) => { if (made && b && b.size > 500) answer(b, W, H); else attempt(sides.slice(1)); }, 'image/png');
+              } catch (_) { attempt(sides.slice(1)); }
+              finally { restore(); }
+            };
+            attempt([4096, 2048]);
+            break;
+          }
           case 'BD_INIT': {
             const raw = payload && payload.text;
             renderFromScript(typeof raw === 'string' ? raw : raw == null ? '' : String(raw));
@@ -1564,7 +1618,7 @@ buildChunk = (cx, cz) => { built++; return _build(cx, cz); };
       }
     });
 
-    console.log('[shanshui] bd_V_ShanShuiV1 build ' + SS_BUILD + ' — the stepper +/- buttons are RED #c0392b, in step with BD, Kolam3D and DroneFrac.');
+    console.log('[shanshui] bd_V_ShanShuiV1 build ' + SS_BUILD + ' — the stepper +/- buttons are GREEN #27ae60, in step with BD, Kolam3D and DroneFrac.');
     try { document.body.dataset.ssBuild = SS_BUILD; } catch (_) {}
     postToParent({ type: 'BD_READY' });
 

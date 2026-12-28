@@ -6,6 +6,22 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-28 — Lorenz and Shan Shui: Drift, Save image and settings tables (build 2026-12-28i, GREEN)
+
+- **The author:** these two have steppers and things that move by themselves; give them the Drift button.
+- **Both modules** take `bd_pause` (Lorenz: the trace stops growing and the spin stops; Shan Shui: the
+  travel and the clock stop; in both the moving values are written into the script as it pauses) and
+  `bd_snapshot` (a PNG whose longer side is 4096, rendered at that size and the screen size put back).
+  Both wrappers relay `bd_pause`, `bd_snapshot` and `bd_snapshot_result`.
+- **`media_settings.js`** has their tables (16 and 22 settings, from each module's own `CONTROLS`), so a
+  response from either can carry its settings. `drifts()` now knows a rate LEFT OUT of a script runs at
+  the module's default (`rateDefault`: Lorenz speed 6, Shan Shui travel_speed 0.2).
+- **Not in a script, so not in a variation:** how far the Lorenz trace had got, and how far the Shan Shui
+  traveller had gone. A published variation of either starts again from its beginning. Save image keeps
+  the exact picture.
+- Both seed nodes pass through the tables unchanged. Driven with software WebGL: moving, held, saved at
+  4096 x 4096, moving again. 148 tests pass.
+
 ## 2026-12-28 — Save image; a comment shows the picture it comments on; a mark for a variation (build 2026-12-28g, BLUE)
 
 - **Save image** (the author: "some of these images are very nice and i think user might want to keep").

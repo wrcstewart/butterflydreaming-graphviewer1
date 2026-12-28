@@ -164,3 +164,22 @@ test('settings: a drifted angle is a variation (the picture on screen is what is
   const k3 = '%%bd_module bd_V_Kolam3D\n%%bd_angle_drift 0\n%%bd_pitch_drift 0\n%%bd_cam_roll_speed -3';
   assert.strictEqual(MS.drifts(k3), true); assert.strictEqual(MS.drifts(k3.replace('-3', '0')), false);
 });
+
+test('settings: Lorenz and Shan Shui have tables; a rate left out runs at the module\'s default', () => {
+  const lz = '%%bd_module bd_V_LorenzV1\n%%bd_p_sigma 10\n%%bd_p_rho 28\n%%bd_p_beta 2.667\n%%bd_p_speed 6\n%%bd_p_azimuth 40\n%%bd_p_spin 0\n%%bd_projection none';
+  assert.strictEqual(MS.knows('bd_V_LorenzV1'), true); assert.strictEqual(MS.knows('bd_V_ShanShuiV1'), true);
+  assert.strictEqual(MS.check(lz, lz).same, true);
+  const v = MS.check(set(set(lz, 'rho', '99.5'), 'projection', 'xz') + '\nwords', lz);
+  assert.deepStrictEqual(v.changed.sort(), ['projection', 'rho']); assert.doesNotMatch(v.script, /words/);
+  assert.deepStrictEqual(MS.check(set(lz, 'rho', '500'), lz).notes, ['fell_back:rho']);
+  assert.deepStrictEqual(MS.check(set(lz, 'projection', 'sideways'), lz).notes, ['fell_back:projection']);
+  assert.strictEqual(MS.drifts(lz), true);                                   // the trace is being drawn
+  assert.strictEqual(MS.drifts(set(lz, 'speed', '0')), false);
+  assert.strictEqual(MS.drifts(set(set(lz, 'speed', '0'), 'spin', '-3')), true);
+  assert.strictEqual(MS.drifts('%%bd_module bd_V_LorenzV1\n%%bd_p_sigma 10'), true);   // speed left out: 6
+  const ss = '%%bd_module bd_V_ShanShuiV1\n%%bd_p_travel_speed 0\n%%bd_p_time_of_day 6.5\n%%bd_p_minutes_per_second 0\n%%bd_palette ink';
+  assert.strictEqual(MS.drifts(ss), false);
+  assert.strictEqual(MS.drifts(set(ss, 'minutes_per_second', '2')), true);
+  assert.strictEqual(MS.drifts('%%bd_module bd_V_ShanShuiV1\n%%bd_palette ink'), true); // travel_speed left out: 0.2
+  assert.deepStrictEqual(MS.check(set(ss, 'palette', 'blueInv'), ss).changed, ['palette']);
+});
