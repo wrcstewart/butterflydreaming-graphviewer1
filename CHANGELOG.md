@@ -6,6 +6,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-28 — A media response says there is a picture to see (no build change)
+
+- **The author:** when a response carries settings as well as words, add after the words "Click View or Create to see the reader's adjustments to the media."
+- `response_publish.js`: `MEDIA_NOTE`, put by `buildNode` between the words and the script, only when there is a script. `proseOf` leaves it out (it is BD's line, not the reader's words) and `stripFixed` steps over it. A words-only response is unchanged. Variations published before this do not have the line.
+- 148 tests pass.
+
 ## 2026-12-28 — Lorenz and Shan Shui: Drift, Save image and settings tables (build 2026-12-28i, GREEN)
 
 - **The author:** these two have steppers and things that move by themselves; give them the Drift button.

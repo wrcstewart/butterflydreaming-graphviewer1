@@ -117,7 +117,9 @@ test('publishing: a variation is the header, the words, then the rebuilt script'
                  parent: { url: RP.PREFIX + '80429777-bfe6-4375-a676-24c08567d6f1', source: 'seed' } };
   const node = RP.buildNode(Object.assign({ rewrite: { text: 'The reader prefers six arms.', name: 'An edited response', script: v.script } }, base));
   assert.strictEqual(node.variation, 'bd_V_Kolam');
-  assert.match(node.text, /^%%bd_node_name An edited response\n%%bd_node_url .*\n%%bd_published 2026-12-28\n\nThe reader prefers six arms\.\n\n%%bd_module bd_V_Kolam\n/);
+  assert.match(node.text, /^%%bd_node_name An edited response\n%%bd_node_url .*\n%%bd_published 2026-12-28\n\nThe reader prefers six arms\.\n\nClick View or Create to see the reader's adjustments to the media\.\n\n%%bd_module bd_V_Kolam\n/);
+  // BD's own line is there once, and only on a response that carries settings.
+  assert.strictEqual(node.text.split(RP.MEDIA_NOTE).length, 2);
   assert.ok(node.text.endsWith('%%bd_]\n'));
   assert.strictEqual(RP.proseOf(node.text), 'The reader prefers six arms.');
   // The node is itself a parent a reader can vary again, and compares as unchanged with itself.
@@ -127,6 +129,7 @@ test('publishing: a variation is the header, the words, then the rebuilt script'
   // A comment: no script, no mark.
   const plain = RP.buildNode(Object.assign({ rewrite: { text: 'Words.', name: 'An edited response' } }, base));
   assert.strictEqual(plain.variation, undefined); assert.ok(plain.text.endsWith('Words.'));
+  assert.ok(plain.text.indexOf(RP.MEDIA_NOTE) === -1);
 });
 
 test('publishing: only a script of the rebuilt shape can be appended to a node', () => {
@@ -147,6 +150,11 @@ test('publishing: the fixed sentence comes off the words and the script stays', 
   assert.strictEqual(out.changed, true); assert.strictEqual(out.empty, false);
   assert.strictEqual(out.text, '%%bd_node_name N\n%%bd_published 2026-12-28\n\nWords here.\n\n' + v + '\n');
   assert.strictEqual(RP.stripFixed('%%bd_node_name N\n\nFIXED\n\n' + v, ['FIXED']).empty, true);
+  // BD's line about the settings stays where it was, between the words and the script.
+  const noted = RP.stripFixed('%%bd_node_name N\n\nWords here. FIXED\n\n' + RP.MEDIA_NOTE + '\n\n' + v + '\n', ['FIXED']);
+  assert.strictEqual(noted.changed, true);
+  assert.strictEqual(noted.text, '%%bd_node_name N\n\nWords here.\n\n' + RP.MEDIA_NOTE + '\n\n' + v + '\n');
+  assert.strictEqual(RP.stripFixed('%%bd_node_name N\n\nFIXED\n\n' + RP.MEDIA_NOTE + '\n\n' + v, ['FIXED']).empty, true);
   // A text response is as before.
   assert.strictEqual(RP.stripFixed('%%bd_node_name N\n\nWords. FIXED', ['FIXED']).text, '%%bd_node_name N\n\nWords.');
 });

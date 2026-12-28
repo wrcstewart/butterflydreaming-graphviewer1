@@ -102,11 +102,13 @@ function stampedName(name, ms) {
 // collage's "%%bd_text [" block holds the words a reader sees.
 function proseOf(text) {
   const out = [];
+  // MEDIA_NOTE is BD's own line on a media response, not the reader's words.
   let inBlock = false;
   for (const line of String(text || '').split('\n')) {
     if (inBlock) { if (/^%%bd_\][ \t]*$/.test(line)) inBlock = false; continue; }
     if (/^%%bd_(?:p_)?score[ \t]+\[[ \t]*$/.test(line)) { inBlock = true; continue; }
     if (/^\s*%%bd_/.test(line)) continue;
+    if (line.trim() === MEDIA_NOTE) continue;
     out.push(line);
   }
   return out.join('\n').trim();
@@ -121,6 +123,11 @@ function proseOf(text) {
 // directive lines, with free lines only inside a block.
 //   scriptModule(script) -> the module id, or null if the shape is wrong.
 const SCRIPT_MAX = 8000;
+// THE LINE BD ADDS TO A MEDIA RESPONSE (the author's words, 2026-12-28): put
+// after the reader's words and before the script, only when the response
+// carries settings, so a reader of the text knows there is a picture to see.
+// proseOf() leaves it out and stripFixed() steps over it.
+const MEDIA_NOTE = "Click View or Create to see the reader's adjustments to the media.";
 function scriptModule(script) {
   if (typeof script !== 'string' || !script || script.length > SCRIPT_MAX) return null;
   const lines = script.split('\n');
@@ -179,7 +186,7 @@ function buildNode(o) {
     url:            url,
     name:           name,
     title:          name,
-    text:           headerBlock({ name, url, date, note }) + '\n\n' + rw.text.trim() + (script ? '\n\n' + script + '\n' : ''),
+    text:           headerBlock({ name, url, date, note }) + '\n\n' + rw.text.trim() + (script ? '\n\n' + MEDIA_NOTE + '\n\n' + script + '\n' : ''),
     source:         SOURCE,
     note:           note,
     published:      date,
@@ -456,8 +463,11 @@ function stripFixed(text, sentences) {
   let end = lines.length;
   for (let i = n; i < lines.length; i++) if (/^%%bd_module[ \t]/.test(lines[i])) { end = i; break; }
   const script = lines.slice(end).join('\n').trim();
-  const tail = script ? '\n\n' + script + '\n' : '';
   let prose = lines.slice(n, end).join('\n').trim();
+  // BD's own line about the settings sits between the prose and the script.
+  let noted = false;
+  if (script && prose.endsWith(MEDIA_NOTE)) { prose = prose.slice(0, prose.length - MEDIA_NOTE.length).trim(); noted = true; }
+  const tail = script ? '\n\n' + (noted ? MEDIA_NOTE + '\n\n' : '') + script + '\n' : '';
   const was = prose;
   let again = true;
   while (again) {
@@ -520,5 +530,5 @@ async function setNamesAllowed(session, url, on, o) {
 }
 
 module.exports = { publish, unpublish, setNamesAllowed, buildNode, headerBlock, placement, stampedName, STAMP,
-                   tidyHubs, HUB_MAX, stripFixed, expireFixed, proseOf, scriptModule,
+                   tidyHubs, HUB_MAX, stripFixed, expireFixed, proseOf, scriptModule, MEDIA_NOTE,
                    toUrl, SOURCE, HUB_SOURCE, HUB_KIND, HUB_NAME, PREFIX };
