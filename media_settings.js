@@ -36,6 +36,9 @@
 // reader changes values, not the layout of the controls.
 //
 //   moduleOf(script)           -> the module id, or null.
+//   drifts(script)             -> true if the module's own clock is moving a
+//                                 setting (a rate in the table's `clock` map
+//                                 is not 0): BD then offers Pause.
 //   several(script)            -> true for a collage (more than one module):
 //                                 no table yet, so check() turns it away.
 //   knows(moduleId)            -> true if there is a table for it.
@@ -48,9 +51,7 @@
 //          script   the rebuilt script (the parent's own, rebuilt, if same).
 //          changed  the settings that differ ('score' for the grammar).
 //          notes    'fell_back:<name>' (a bad value took the parent's),
-//                   'depth_held' (the grammar was too long at that depth),
-//                   'clock_only' (only the module's own drift had moved
-//                   anything: a comment; see THE CLOCK IS NOT THE READER).
+//                   'depth_held' (the grammar was too long at that depth).
 //       -> { ok: false, reason } with reason one of REASONS.
 //
 // NOT HERE YET (2026-12-27): the other modules' tables (Lorenz, Shan Shui,
@@ -83,17 +84,17 @@
   const c = (name, list) => ({ name, kind: 'choice', list });
   const POW2 = (from, to) => { const a = []; for (let e = from; e <= to; e++) a.push(String(Math.pow(2, e))); return a; };
 
-  // THE CLOCK IS NOT THE READER (2026-12-28). A drifting module moves some of
-  // its own settings: with angle_drift above 0 the angle on screen is never
-  // the stored one, so every response sent from a drifting Kolam would be a
-  // "variation" though the reader touched nothing. So each table names its
-  // clock-driven settings and the rate that drives each:
-  //   clock: { <setting>: <its rate setting> }
-  // If the ONLY differences from the parent are clock-driven settings whose
-  // rate is not 0, nothing was changed by hand: the response is a comment
-  // (same: true, note 'clock_only'). If anything else differs it is a
-  // variation and carries every value as it stood on screen, the moved ones
-  // included: that is the picture the reader was looking at.
+  // WHAT THE MODULE'S OWN CLOCK MOVES (2026-12-28). A drifting module moves
+  // some of its own settings: with angle_drift above 0 the angle on screen is
+  // never the stored one. Each table names those settings and the rate that
+  // drives each:   clock: { <setting>: <its rate setting> }
+  // It is used ONLY by drifts(), which tells BD whether to offer Pause.
+  // (For a few hours on 2026-12-28 a response whose only differences were
+  // clock-driven was called a comment. The author: "The angle variants are
+  // true variations because they can produce very different images"; what
+  // is wanted is the reader's commitment to one picture, so BD pauses the
+  // module when Respond is pressed and whatever is then on screen in Create
+  // is saved. That rule is gone.)
 
   // The L-system grammar of the two Kolam modules: a %%bd_score block.
   //   turtle   symbols the turtle acts on.   letters  rewriting letters only.
@@ -278,6 +279,17 @@
     return /^%%bd_(p_)?collage\b/m.test(s) || (s.match(/^%%bd_(p_)?module[ \t]/gm) || []).length > 1;
   }
 
+  function drifts(script) {
+    if (several(script)) return false;
+    const r = read(script);
+    if (!r.module || !knows(r.module)) return false;
+    const clock = MODULES[r.module].clock || {};
+    return Object.keys(clock).some((k) => {
+      const rate = r.values[clock[k]];
+      return !!rate && Number(rate.raw) !== 0 && Number.isFinite(Number(rate.raw));
+    });
+  }
+
   function check(script, parentScript) {
     if (typeof script !== 'string' || script.length > SCRIPT_MAX) return { ok: false, reason: 'too_big' };
     if (several(script) || several(parentScript)) return { ok: false, reason: 'unknown_module' };
@@ -330,17 +342,11 @@
     }
 
     spec.settings.forEach((s) => { if (values[s.name] !== parent.values[s.name]) changed.push(s.name); });
-    const clock = spec.clock || {};
-    const byClock = (name) => !!clock[name] && Number(values[clock[name]]) !== 0;
-    if (changed.length && changed.every(byClock)) {
-      notes.push('clock_only');
-      return { ok: true, same: true, script: parent.script, changed: [], notes };
-    }
     const out = write(parent.id, values, parent.marks, score);
     return { ok: true, same: changed.length === 0, script: out, changed, notes };
   }
 
-  const api = { knows, moduleOf, canon, check, read, several, REASONS, MODULES, GRAMMAR, SCRIPT_MAX };
+  const api = { knows, moduleOf, canon, check, read, several, drifts, REASONS, MODULES, GRAMMAR, SCRIPT_MAX };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BDMediaSettings = api;
 })(typeof window !== 'undefined' ? window : this);

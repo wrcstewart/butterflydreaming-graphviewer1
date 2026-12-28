@@ -436,8 +436,7 @@
       return;
     }
     if (m.same) {
-      const drift = (m.notes || []).indexOf('clock_only') !== -1;
-      const b = box(title, false, 'a COMMENT: the settings are the same as the node\'s own' + (drift ? ' (only the module\'s own drift had moved anything)' : ''));
+      const b = box(title, false, 'a COMMENT: the settings are the same as the node\'s own');
       b.appendChild(el('p', 'meta', 'No script is kept. If published, the response is words only, as on any text.'));
       return;
     }

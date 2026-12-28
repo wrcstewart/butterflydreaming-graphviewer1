@@ -65,7 +65,8 @@
     // M_DroneFrac's wrapper had already written the gap down for "the two
     // older music wrappers" — and did not notice this one was missing too.
     const RELAY_DOWN = new Set(['bd_script_update', 'bd_script_request', 'bd_param_update',
-                                'bd_ui_config']);
+                                'bd_ui_config',
+                                'bd_pause']);   // 2026-12-28: BD's Pause button. The middle site, remembered this time.
     // 2026-09-14: bd_av_state added. The inner module announces its live script
     // on every render; without it in this set the announcement stops here, at
     // the wrapper, and BD never learns that a stepper moved — which is exactly

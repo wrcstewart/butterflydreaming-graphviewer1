@@ -2582,7 +2582,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-28a' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-28b' };
 
 let bdViewTitleText = '';
 
@@ -17617,6 +17617,85 @@ async function init() {
   }
 
   const userCountPanel = document.getElementById('user-count-panel');
+
+  // ── DRIFT PAUSE (2026-12-28, the author) ────────────────────────────────
+  // "any module in which a slider exists that is under autorun ie drift
+  // should have a pause button ... The response button when pressed should
+  // activate the Pause state ... and it should remain that way till the
+  // respond panels are finally dismissed after which user can press Play if
+  // they wish."
+  //
+  // WHY: a response sent from Create saves the picture on screen (media
+  // responses). A drifting picture is a different picture every second, so
+  // the reader must be able to commit to one, and Respond commits for them.
+  //
+  // #drift-btn shows only while a module is on screen (body.player-active)
+  // AND its script has a clock running (BDMediaSettings.drifts: a rate in
+  // the module's table is not 0). The script is the module's own latest
+  // announcement (bd_av_state), from #visual-iframe only.
+  //   Pause  -> { type: 'bd_pause', paused: true } to the module: its clocks
+  //             stop, its rates stay in the script, a stepper still redraws.
+  //   Play   -> paused: false: it runs on from the picture that was held.
+  //   Respond pressed (body.response-open appears) -> paused, if not already.
+  //             Closing the response window does NOT play again: his rule.
+  //   Another node opened -> playing again (a pause is for one picture).
+  // Modules that do not know bd_pause ignore it; they have no table with a
+  // clock, so the button never shows for them. NOT COVERED: a Device viewer
+  // or View runs its own clock and is not paused by this.
+  {
+    const driftBtn = document.getElementById('drift-btn');
+    const copyBtn  = document.getElementById('copy-link-btn');
+    const frame    = () => document.getElementById('visual-iframe');
+    let paused = false, liveScript = '', lastNode = null, wasResponding = false;
+    const offered = () => {
+      const MS = window.BDMediaSettings;
+      return document.body.classList.contains('player-active') && !!MS && MS.drifts(liveScript);
+    };
+    const paint = () => {
+      if (!driftBtn) return;
+      driftBtn.hidden = !offered();
+      driftBtn.textContent = paused ? '▶ Play' : '❚❚ Pause';
+      driftBtn.setAttribute('aria-pressed', paused ? 'true' : 'false');
+    };
+    const setPaused = (p) => {
+      paused = p === true;
+      try { const f = frame(); if (f && f.contentWindow) f.contentWindow.postMessage({ type: 'bd_pause', paused }, '*'); } catch (_) {}
+      paint();
+    };
+    window.addEventListener('message', (e) => {
+      const d = e && e.data, f = frame();
+      if (!d || d.type !== 'bd_av_state' || typeof d.text !== 'string' || !f || e.source !== f.contentWindow) return;
+      liveScript = d.text;
+      paint();
+    });
+    if (driftBtn) driftBtn.addEventListener('click', () => setPaused(!paused));
+    // Respond pressed, or the layout changed (the module came or went).
+    new MutationObserver(() => {
+      const responding = document.body.classList.contains('response-open');
+      if (responding && !wasResponding && offered() && !paused) setPaused(true);
+      wasResponding = responding;
+      paint();
+    }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    // A pause is for one picture: another node starts playing.
+    document.addEventListener('bd:node-read', (e) => {
+      const uuid = (e && e.detail && e.detail.uuid) || null;
+      if (uuid === lastNode) return;
+      lastNode = uuid;
+      liveScript = '';
+      if (paused) setPaused(false); else paint();
+    });
+    // Copy Link sits immediately to the right of the reader count, whose
+    // width changes with what it says (and which is hidden until connected).
+    const placeCopy = () => {
+      if (!copyBtn || !userCountPanel) return;
+      const r = userCountPanel.getBoundingClientRect();
+      if (r.width > 0) copyBtn.style.left = Math.round(r.right + 6) + 'px'; else copyBtn.style.left = '';
+    };
+    try { new ResizeObserver(placeCopy).observe(userCountPanel); } catch (_) {}
+    window.addEventListener('resize', placeCopy);
+    placeCopy();
+    paint();
+  }
 
   // 2026-08-18 — general BD status pane. The "N connected" label area is
   // reused as a horizontally-scrollable status strip: the connection count

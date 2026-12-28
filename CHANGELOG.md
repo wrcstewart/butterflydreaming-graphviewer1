@@ -6,6 +6,28 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-28 — Pause / Play for a drifting module; Respond pauses it (build 2026-12-28b, RED)
+
+- **The author's design.** "The angle variants are true variations because they can produce very different
+  images"; what is needed is the reader's commitment to one picture before responding. So a module whose
+  own clock moves a setting gets a Pause / Play button, and pressing Respond pauses it. It stays paused
+  after the response window is closed; the reader presses Play.
+- **`#drift-btn`** sits on the bottom row where Copy Link sat. **Copy Link moved left**, immediately to the
+  right of the reader count (placed by measuring the count, whose width changes). The button shows only
+  while a module is on screen in Create and `BDMediaSettings.drifts(script)` is true (a rate in the
+  table's `clock` map is not 0). Paused is said by the label ("▶ Play") and by white-on-black inverted.
+- **The modules** (both Kolams) take `{ type: 'bd_pause', paused }`: their clocks stop, every rate stays in
+  the script, a stepper still redraws, Play runs on from the held picture. The 3D module writes its
+  camera's exact position into the script as it pauses (`camWriteScript`, lifted out of the camera tick).
+  Both wrapper pages (`index.html`) relay `bd_pause` down: the middle site of three, missed at first.
+- **The rule of the morning is gone.** A response whose only differences were clock-driven was called a
+  comment; now whatever is on screen in Create is saved. THE RULE: Create saves the picture, Browse sends
+  words only (his choice: entering Create means adjusting the picture).
+- Driven headless on Kolam_001 and both 3D nodes: playing moves, paused holds (angle, roll and distance),
+  Play resumes, Respond pauses, closing the window leaves it paused. 147 tests pass.
+- NOT COVERED: View and a Device viewer run their own clocks and are not paused. Lorenz and Shan Shui
+  have moving settings but no table yet, so no button.
+
 ## 2026-12-28 — media responses, second part: Kolam end to end on the trial page (build 2026-12-28a, BLUE)
 
 - **The box asks the module what is on screen.** `window.BD_MODULE_ON_SCREEN()` (viewer.js) sends

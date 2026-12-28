@@ -17,7 +17,7 @@
      "css build (none — pre-marker)" while painting the NEW canary colour,
      which is a combination that cannot happen and so could only mean the
      property was not being read. The check caught its own installation.  */
-  --bd-css-build: "2026-12-28a";
+  --bd-css-build: "2026-12-28b";
   /* 2026-08-27 — BD's system gold, desaturated from #FFD700 (100 sat) to
      50. Designer feedback singled out the top-row buttons and the helper
      card header as the loudest thing on screen.
@@ -2227,13 +2227,16 @@ body.edit-active #sr-wrap-btn    { display: inline-block; }
 #copy-link-btn {
   position: fixed;
   bottom: 6px;
-  /* 2026-08-14 v2 — panel-aligned on desktop; edge-flush on mobile
-     (media query below). */
-  right: 30%;
+  /* 2026-12-28 (the author) — MOVED LEFT, to sit immediately to the right of
+     the reader count (#user-count-panel), whose width changes with what it
+     says. viewer.js ("DRIFT PAUSE") measures the count and sets `left`; this
+     value is where it sits until then, or with no count showing. The place
+     it had (right: 30%, right: 8px on a phone) is now #drift-btn's. */
+  left: calc(30% + 96px);
   z-index: 10;
   background: rgba(0, 0, 0, 0.75);
   color: #fff;
-  border: 2px solid #2980b9;             /* CANARY — blue (was green) */
+  border: 2px solid #c0392b;             /* CANARY — red (was blue) */
   border-radius: 0;
   font-family: sans-serif;
   font-size: 11px;
@@ -2244,7 +2247,33 @@ body.edit-active #sr-wrap-btn    { display: inline-block; }
   white-space: nowrap;
 }
 @media (max-width: 767px) {
-  #copy-link-btn { right: 8px; }
+  #copy-link-btn { left: 104px; }
+}
+/* PAUSE / PLAY (2026-12-28): where Copy Link sat. Same family as the rest of
+   the bottom row. PAUSED is said by the label ("▶ Play") and by the button
+   turning white with black text: luminance, not hue. */
+#drift-btn {
+  position: fixed;
+  bottom: 6px;
+  right: 30%;
+  z-index: 10;
+  background: rgba(0, 0, 0, 0.75);
+  color: #fff;
+  border: 2px solid #9aa0aa;
+  border-radius: 0;
+  font-family: sans-serif;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.4;
+  padding: 2px 10px;
+  min-width: 64px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#drift-btn[hidden] { display: none; }
+#drift-btn[aria-pressed="true"] { background: #ffffff; color: #000000; border-color: #ffffff; font-weight: 700; }
+@media (max-width: 767px) {
+  #drift-btn { right: 8px; }
 }
 #copy-link-btn:hover:not(:disabled) {
   border-color: #7fb0ff;
@@ -3595,7 +3624,7 @@ body.view-active > #copy-link-fallback { z-index: 70; }
      button carries the same colour, to be checked without leaving View. It
      rotates WITH the #copy-link-btn border, same commit, same hex. 1px, not
      2px: the view bar is measured to the pixel (see the note below). */
-  border: 1px solid #2980b9;             /* CANARY — blue (was green) */
+  border: 1px solid #c0392b;             /* CANARY — red (was blue) */
   color: #d8d8d0;
   /* TWO LINES AND SMALLER TYPE, so the full name costs LESS width than the
      one-word version did: "Copy" at 10px is ~24px of glyphs against ~32px at

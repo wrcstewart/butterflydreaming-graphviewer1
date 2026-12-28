@@ -1231,8 +1231,15 @@
     // driftNextDue is the wall-clock moment the NEXT tick is owed.
     let driftNextDue = 0;
 
+    // PAUSE (2026-12-28, the author). BD's Pause button, and its Respond
+    // button, send { type: 'bd_pause', paused }. While paused the drift clock
+    // does not run and NOTHING ELSE CHANGES: the drift rate stays in its
+    // stepper and in the script, so Play goes on from the picture that was
+    // held. A stepper pressed while paused still redraws.
+    let bdPaused = false;
+
     function manageDriftInterval() {
-      const drift = parseInt(angleDriftSlider.value, 10);
+      const drift = bdPaused ? 0 : parseInt(angleDriftSlider.value, 10);
       if (drift === 0) {
         if (driftInterval !== null) {
           clearTimeout(driftInterval);
@@ -1248,7 +1255,7 @@
       // Do NOT null driftInterval here — manageDriftInterval (called via render →
       // setControlValues) checks it to avoid double-scheduling. We overwrite the
       // stale handle at the end once we know whether to continue.
-      const drift = parseInt(angleDriftSlider.value, 10);
+      const drift = bdPaused ? 0 : parseInt(angleDriftSlider.value, 10);
       if (drift === 0) {
         driftInterval = null; // stopped — allow manageDriftInterval to restart later
         return;
@@ -1784,6 +1791,12 @@
               { type: 'bd_script_response', script: storedText },
               '*'
             );
+            break;
+          }
+          case 'bd_pause': {
+            bdPaused = event.data.paused === true;
+            manageDriftInterval();
+            postToParent({ type: 'bd_pause_state', paused: bdPaused });
             break;
           }
 

@@ -527,8 +527,8 @@
          reads as one colour at a glance.
          K3D_BUILD in the script carries the same rotation as a string and is
          logged at startup; bump BOTH on every change. */
-      border: 1px solid #2980b9;
-      color: #2980b9;
+      border: 1px solid #c0392b;
+      color: #c0392b;
       font-family: 'Courier New', Courier, monospace;
       font-size: 1.25rem;                      /* 2026-08-17 — glyph scales with the bigger button */
       padding: 0;
@@ -1402,7 +1402,7 @@
     const canvasWrapper  = document.querySelector('.canvas-wrapper');
     // The canary's authoritative half, bumped on every change to this file
     // together with the .step-btn colour above: red, then green, then blue.
-    const K3D_BUILD = '2026-12-28a';
+    const K3D_BUILD = '2026-12-28b';
     const controlPanel   = document.querySelector('.control-panel');
     const moduleLayout   = document.querySelector('.module-layout');
 
@@ -2157,7 +2157,17 @@
     // session. driftNextDue is the moment the NEXT tick is owed.
     let driftNextDue = 0;
 
+    // PAUSE (2026-12-28, the author). BD's Pause button, and its Respond
+    // button, send { type: 'bd_pause', paused }. While paused neither clock
+    // runs (the drift timer here, the camera's below) and NOTHING ELSE
+    // CHANGES: every rate stays in its stepper and in the script, so Play goes
+    // on from the picture that was held. A stepper pressed while paused still
+    // redraws. On pausing, the camera's position is written into the script
+    // at once (camWriteScript), so the script says what is on screen.
+    let bdPaused = false;
+
     function driftRunning() {
+      if (bdPaused) return false;
       return parseInt(angleDriftSlider.value, 10) > 0 ||
              parseInt(pitchDriftSlider.value, 10) > 0;
     }
@@ -2581,6 +2591,11 @@
     // geometry. A camera move rebuilds nothing, so this one runs at 20 a second
     // whatever the depth, and the rotation is as smooth at depth 5 as at 1.
     function manageCamSpin() {
+      // Paused: the clock stops and nothing is handed back, so Play resumes.
+      if (bdPaused) {
+        if (camSpinTimer !== null) { clearTimeout(camSpinTimer); camSpinTimer = null; }
+        return;
+      }
       const speed = safeParseNumber(camElevationSpeedSlider.value, 0);
       // ── ONE CLOCK FOR BOTH MOVES (2026-10-15) ──────────────────────────
       // cam_distance_speed rides on this timer rather than bringing its own.
@@ -2663,13 +2678,56 @@
       }
     }
 
+    // camWriteScript(speed, dSpeed, rSpeed): put the camera's exact position
+    // into the steppers and the script, and announce it. The three arguments
+    // are the three rates (elevation, distance, roll): only a value whose rate
+    // is running is written. Called every CAM_WRITE_MS by the clock, and once
+    // on Pause (2026-12-28) so the held picture and the script agree.
+    function camWriteScript(speed, dSpeed, rSpeed) {
+      if (camElevationExact === null || camDistanceExact === null || camRollExact === null) return;
+      const whole = wrapElevation(Math.round(camElevationExact));
+      const wholeD = camRound(camDistanceExact);
+      const wholeR = wrapAngle(Math.round(camRollExact));
+      const elMoved = (speed > 0) && String(whole) !== camElevationSlider.value;
+      const dMoved  = !!dSpeed && String(wholeD) !== camDistanceSlider.value;
+      const rMoved  = !!rSpeed && String(wholeR) !== camRollSlider.value;
+      if (dMoved) {
+        camDistanceSlider.value = String(wholeD);
+        camDistanceWritten = wholeD;
+        // The script now names cam_distance, so the module must stop framing
+        // for itself — exactly as a human press does. Without this the next
+        // rebuild would auto-fit and throw the travel away.
+        camDistanceExplicit = true;
+      }
+      if (elMoved || dMoved || rMoved) {
+        if (elMoved) {
+          camElevationSlider.value = String(whole);
+          camElevationWritten = whole;
+        }
+        if (rMoved) {
+          camRollSlider.value = String(wholeR);
+          camRollWritten = wholeR;
+        }
+        updateValueDisplays();
+        if (storedText) {
+          storedText = applyControlDirectives(storedText);
+          // Labelled as drift, because that is exactly what it is: a timer
+          // moved it, not a person, and a viewer is computing the same
+          // rotation from the same script. RULE 7 — and the reason BD can
+          // decline to forward it rather than snapping the viewer backwards.
+          renderingFromDrift = true;
+          try { announce(); } finally { renderingFromDrift = false; }
+        }
+      }
+    }
+
     function camSpinTick() {
       // Do NOT null camSpinTimer here — manageCamSpin checks it to avoid
       // double-scheduling. The stale handle is overwritten at the end.
       const speed  = safeParseNumber(camElevationSpeedSlider.value, 0);
       const dSpeed = safeParseNumber(camDistanceSpeedSlider.value, 0);
       const rSpeed = safeParseNumber(camRollSpeedSlider.value, 0);
-      if (!(speed > 0) && !dSpeed && !rSpeed) { camSpinTimer = null; return; }
+      if (bdPaused || (!(speed > 0) && !dSpeed && !rSpeed)) { camSpinTimer = null; return; }
       if (camElevationExact === null) {
         camElevationExact = wrapElevation(elevationTotal());
       }
@@ -2715,40 +2773,7 @@
       const now = Date.now();
       if (now - camSpinLastWrite >= CAM_WRITE_MS) {
         camSpinLastWrite = now;
-        const whole = wrapElevation(Math.round(camElevationExact));
-        const wholeD = camRound(camDistanceExact);
-        const wholeR = wrapAngle(Math.round(camRollExact));
-        const elMoved = (speed > 0) && String(whole) !== camElevationSlider.value;
-        const dMoved  = !!dSpeed && String(wholeD) !== camDistanceSlider.value;
-        const rMoved  = !!rSpeed && String(wholeR) !== camRollSlider.value;
-        if (dMoved) {
-          camDistanceSlider.value = String(wholeD);
-          camDistanceWritten = wholeD;
-          // The script now names cam_distance, so the module must stop framing
-          // for itself — exactly as a human press does. Without this the next
-          // rebuild would auto-fit and throw the travel away.
-          camDistanceExplicit = true;
-        }
-        if (elMoved || dMoved || rMoved) {
-          if (elMoved) {
-            camElevationSlider.value = String(whole);
-            camElevationWritten = whole;
-          }
-          if (rMoved) {
-            camRollSlider.value = String(wholeR);
-            camRollWritten = wholeR;
-          }
-          updateValueDisplays();
-          if (storedText) {
-            storedText = applyControlDirectives(storedText);
-            // Labelled as drift, because that is exactly what it is: a timer
-            // moved it, not a person, and a viewer is computing the same
-            // rotation from the same script. RULE 7 — and the reason BD can
-            // decline to forward it rather than snapping the viewer backwards.
-            renderingFromDrift = true;
-            try { announce(); } finally { renderingFromDrift = false; }
-          }
-        }
+        camWriteScript(speed, dSpeed, rSpeed);
       }
 
       // ── ARRIVED ────────────────────────────────────────────────────────
@@ -3544,6 +3569,19 @@
             window.parent.postMessage({ type: 'bd_script_response', script: storedText }, '*');
             break;
           }
+          case 'bd_pause': {
+            const was = bdPaused;
+            bdPaused = event.data.paused === true;
+            if (bdPaused && !was) {
+              camWriteScript(safeParseNumber(camElevationSpeedSlider.value, 0),
+                             safeParseNumber(camDistanceSpeedSlider.value, 0),
+                             safeParseNumber(camRollSpeedSlider.value, 0));
+            }
+            manageDriftInterval();
+            manageCamSpin();
+            postToParent({ type: 'bd_pause_state', paused: bdPaused });
+            break;
+          }
 
           case 'BD_INIT': {
             const rawText = payload && payload.text;
@@ -3627,7 +3665,7 @@
     });
 
     console.log('[module3d] V_Kolam3D build ' + K3D_BUILD +
-                ' — the stepper +/- buttons are BLUE #2980b9, in step with BD and DroneFrac.');
+                ' — the stepper +/- buttons are RED #c0392b, in step with BD and DroneFrac.');
     try { document.body.dataset.k3dBuild = K3D_BUILD; } catch (_) {}
 
     postToParent({ type: 'BD_READY' });

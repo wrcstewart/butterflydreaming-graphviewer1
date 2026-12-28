@@ -151,19 +151,16 @@ test('publishing: the fixed sentence comes off the words and the script stays', 
   assert.strictEqual(RP.stripFixed('%%bd_node_name N\n\nWords. FIXED', ['FIXED']).text, '%%bd_node_name N\n\nWords.');
 });
 
-test('settings: what the module\'s own drift moved is not a change by the reader', () => {
-  // Kolam_001 drifts (angle_drift 4): the angle on screen is never the stored one.
+test('settings: a drifted angle is a variation (the picture on screen is what is saved); drifts() says when Pause is offered', () => {
+  // The author, 2026-12-28: "The angle variants are true variations because they can produce very different images".
   const drifted = set(set(SEED, 'angle', '97'), 'angle_minutes', '3');
   const r = MS.check(drifted, SEED);
-  assert.strictEqual(r.same, true); assert.deepStrictEqual(r.notes, ['clock_only']);
-  assert.strictEqual(r.script, MS.canon(SEED).script);
-  // With something else changed too it is a variation, carrying the angle as it stood.
-  const v = MS.check(set(drifted, 'symmetry', '6'), SEED);
-  assert.strictEqual(v.same, false); assert.deepStrictEqual(v.changed.sort(), ['angle', 'angle_minutes', 'symmetry']);
-  assert.match(v.script, /^%%bd_p_angle 97$/m);
-  // Drift at 0: an angle that differs was set by hand.
-  const still = set(SEED, 'angle_drift', '0');
-  assert.deepStrictEqual(MS.check(set(still, 'angle', '97'), still).changed, ['angle']);
-  // Stopping the drift is itself a change.
-  assert.strictEqual(MS.check(set(drifted, 'angle_drift', '0'), SEED).same, false);
+  assert.strictEqual(r.same, false); assert.deepStrictEqual(r.changed, ['angle', 'angle_minutes']);
+  assert.match(r.script, /^%%bd_p_angle 97$/m); assert.match(r.script, /^%%bd_p_angle_drift 4$/m);
+  assert.strictEqual(MS.drifts(SEED), true);
+  assert.strictEqual(MS.drifts(set(SEED, 'angle_drift', '0')), false);
+  assert.strictEqual(MS.drifts(SEED.replace('%%bd_p_angle_drift 4\n', '')), false);
+  assert.strictEqual(MS.drifts('%%bd_module bd_M_ABC\n%%bd_angle_drift 4'), false);
+  const k3 = '%%bd_module bd_V_Kolam3D\n%%bd_angle_drift 0\n%%bd_pitch_drift 0\n%%bd_cam_roll_speed -3';
+  assert.strictEqual(MS.drifts(k3), true); assert.strictEqual(MS.drifts(k3.replace('-3', '0')), false);
 });
