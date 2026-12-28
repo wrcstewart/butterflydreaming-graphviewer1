@@ -2582,7 +2582,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-28f' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-28g' };
 
 let bdViewTitleText = '';
 
@@ -17654,7 +17654,58 @@ async function init() {
       const MS = window.BDMediaSettings;
       return document.body.classList.contains('player-active') && !!MS && MS.drifts(liveScript);
     };
+    // SAVE IMAGE (2026-12-28, the author: "some of these images are very nice
+    // and i think user might want to keep"). #snap-btn shows while the
+    // picture is STILL: Drift paused, or a module with a settings table that
+    // is not drifting at all. It asks the module ({ type: 'bd_snapshot' });
+    // the module answers { type: 'bd_snapshot_result', dataUrl } with a PNG
+    // (he suggested "uncompressed jpeg": JPEG is always lossy, PNG is the
+    // lossless one), which is saved as <node name>_<date>-<time>.png. Nothing
+    // goes to the server. Both wrappers relay both messages.
+    const snapBtn = document.getElementById('snap-btn');
+    let nodeName = '', snapWaiting = null;
+    const still = () => {
+      const MS = window.BDMediaSettings;
+      if (!document.body.classList.contains('player-active') || !MS || !liveScript) return false;
+      if (MS.several(liveScript) || !MS.knows(MS.moduleOf(liveScript))) return false;
+      return paused || !MS.drifts(liveScript);
+    };
+    const snapDone = (label) => {
+      clearTimeout(snapWaiting); snapWaiting = null;
+      if (!snapBtn) return;
+      snapBtn.disabled = false;
+      snapBtn.textContent = label || 'Save image';
+      if (label) setTimeout(() => { if (!snapWaiting) snapBtn.textContent = 'Save image'; }, 2500);
+    };
+    if (snapBtn) snapBtn.addEventListener('click', () => {
+      const f = frame();
+      if (snapWaiting || !f || !f.contentWindow) return;
+      snapBtn.disabled = true;
+      snapWaiting = setTimeout(() => snapDone('Could not save'), 4000);
+      try { f.contentWindow.postMessage({ type: 'bd_snapshot' }, '*'); } catch (_) { snapDone('Could not save'); }
+    });
+    window.addEventListener('message', (e) => {
+      const d = e && e.data, f = frame();
+      if (!d || d.type !== 'bd_snapshot_result' || !snapWaiting || !f || e.source !== f.contentWindow) return;
+      if (typeof d.dataUrl !== 'string' || d.dataUrl.indexOf('data:image/png;base64,') !== 0 || d.dataUrl.length < 200) { snapDone('Could not save'); return; }
+      try {
+        const bin = atob(d.dataUrl.slice(22));
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const url = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
+        const t = new Date(), two = (n) => String(n).padStart(2, '0');
+        const stamp = t.getFullYear() + two(t.getMonth() + 1) + two(t.getDate()) + '-' + two(t.getHours()) + two(t.getMinutes()) + two(t.getSeconds());
+        const base = (stripBdPrefix(nodeName).replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40)) || 'ButterflyDreaming';
+        const a = document.createElement('a');
+        a.href = url; a.download = base + '_' + stamp + '.png';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        window.__bdLastSnapshot = { name: a.download, bytes: bytes.length, width: d.width, height: d.height };
+        snapDone('Saved ✓');
+      } catch (_) { snapDone('Could not save'); }
+    });
     const paint = () => {
+      if (snapBtn) snapBtn.hidden = !still();
       if (!driftBtn) return;
       driftBtn.hidden = !offered();
       driftBtn.textContent = paused ? 'Drift ▶' : 'Drift ❚❚';   // the author, 2026-12-28: named for what it holds, not "Play", which on a sound module reads as the sound
@@ -17685,6 +17736,7 @@ async function init() {
       const uuid = (e && e.detail && e.detail.uuid) || null;
       if (uuid === lastNode) return;
       lastNode = uuid;
+      nodeName = String((e.detail && e.detail.name) || '');
       liveScript = '';
       if (paused) setPaused(false); else paint();
     });

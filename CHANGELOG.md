@@ -6,6 +6,20 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-28 — Save image; a comment shows the picture it comments on; a mark for a variation (build 2026-12-28g, BLUE)
+
+- **Save image** (the author: "some of these images are very nice and i think user might want to keep").
+  `#snap-btn` sits to the left of Drift and shows while the picture is still (Drift paused, or nothing
+  drifting). BD asks the module (`bd_snapshot`), the module answers with a PNG (`bd_snapshot_result`; the
+  3D module draws and reads in one task, or WebGL gives an empty picture), and the page saves it as
+  `<node name>_<date>-<time>.png`. PNG, not JPEG: JPEG is always lossy. Nothing goes to the server. Both
+  wrappers relay both messages. The picture is the size it is on screen; a larger render is not built.
+- **A comment on a module node is sent to the page with the nearest script above it** (`inheritedScripts`,
+  `refreshInherited`, `serializeEntity` in server.js; `script_from` names the source). The database keeps
+  the comment as words only. Worked out at start, every ten minutes and before every `corpus_updated`.
+- **A variation is marked on the graph**: "↳ ▣ name", a square after the arrow.
+- "Bring in from card" leaves a module's grammar out of the words.
+
 ## 2026-12-28 — an old copy of the trial page left the settings behind (build 2026-12-28e, RED)
 
 - **What happened.** The author responded from Create and published; the node had his words and no

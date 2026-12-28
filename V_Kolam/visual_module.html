@@ -1793,6 +1793,16 @@
             );
             break;
           }
+          // SAVE IMAGE (2026-12-28, the author): BD asks for the picture as it
+          // stands; it goes back as a PNG (lossless: thin bright lines on a
+          // dark ground are what JPEG smears). A transparent background stays
+          // transparent.
+          case 'bd_snapshot': {
+            let dataUrl = '';
+            try { dataUrl = canvas.toDataURL('image/png'); } catch (_) {}
+            postToParent({ type: 'bd_snapshot_result', dataUrl, width: canvas.width, height: canvas.height });
+            break;
+          }
           case 'bd_pause': {
             bdPaused = event.data.paused === true;
             manageDriftInterval();
