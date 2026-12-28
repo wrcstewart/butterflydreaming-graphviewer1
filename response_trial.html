@@ -320,10 +320,12 @@
   // 0 to 10. Kept in `ratings` until the comment is sent or a version is
   // published; both carry every rating on the page (ratingsNow).
   let ratings = [];           // [{ model, where, gold, rating }] for the trial on screen
-  function ratingPicker(b, w) {
+  // `label` (optional): the words above the picker, when it is not a
+  // rewording that would be published.
+  function ratingPicker(b, w, label) {
     const entry = { model: w.model, where: w.where, gold: w.gold === true, rating: null };
     ratings.push(entry);
-    const lab = el('label', '', 'Your rating of this rewording (0 poor, 10 excellent)');
+    const lab = el('label', '', label || 'Your rating of this rewording (0 poor, 10 excellent)');
     const sel = el('select', 'rating');
     const none = el('option', '', 'Not rated'); none.value = ''; sel.appendChild(none);
     for (let i = 0; i <= 10; i++) { const o = el('option', '', String(i)); o.value = String(i); sel.appendChild(o); }
@@ -398,6 +400,10 @@
     } else if (w.model_text) {
       b.appendChild(el('p', 'meta', 'What the model wrote (not used):'));
       b.appendChild(el('div', 'quote', w.model_text));
+      // A rewording that was written and then set aside can be rated too
+      // (the author, 2026-12-28). The record keeps its outcome beside the
+      // rating, so it is never counted as a rewording that was offered.
+      ratingPicker(b, w, 'Your rating of what the model wrote, though it was not used (0 poor, 10 excellent)');
       if (w.found) b.appendChild(el('p', 'meta', 'Found in it: ' + Object.keys(w.found).map((k) => KIND[k] || REASON[k] || k).join(', ') + '.'));
     }
     b.appendChild(el('p', 'meta', 'Wording kept from the response: ' + Math.round((w.copied || 0) * 100) + '% of its three-word runs. ' +

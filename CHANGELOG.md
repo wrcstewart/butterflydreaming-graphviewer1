@@ -6,6 +6,11 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-28 — The trial page: a rewording that was set aside can be rated (no build change)
+
+- **The author:** a rewording marked NOT USED had no rating box, and he wanted to mark it.
+- `response_trial.html`: the rating picker is also shown under "What the model wrote (not used)". The private record keeps the outcome beside the rating. Reload the trial page.
+
 ## 2026-12-28 — A media response says there is a picture to see (no build change)
 
 - **The author:** when a response carries settings as well as words, add after the words "Click View or Create to see the reader's adjustments to the media."
