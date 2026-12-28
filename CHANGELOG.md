@@ -6,6 +6,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-28 — The second reader of a cloud rewording has its own setting (no build change)
+
+- **The author:** doubted that a weaker model should read after stronger ones.
+- New setting `stages.reword_check_name` (`response_settings.js`, example file, `server.js`): the one model that gives every cloud rewording its second reading. Empty means the cloud judge's model, as before. The private configuration now names Sonnet.
+- A comparison on 14 stored accounts, three readings each by Haiku and by Sonnet: both passed 13 every time and both wavered on the same one. No sign yet that either is the steadier.
+
 ## 2026-12-28 — The trial page: a rewording that was set aside can be rated (no build change)
 
 - **The author:** a rewording marked NOT USED had no rating box, and he wanted to mark it.

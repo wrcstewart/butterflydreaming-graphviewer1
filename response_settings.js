@@ -149,6 +149,11 @@ const ALL_OFF = Object.freeze({
     // THE GOLD STANDARD: the service's most capable model, to compare the
     // others against. Asked only when the trial page's box is ticked.
     reword_cloud_gold:  '',      // e.g. claude-fable-5-2
+    // THE SECOND READER of every cloud rewording (the reading that looks
+    // for anything out of place in an account). One model for all of them,
+    // so each rewording is judged by the same reader. Empty: the cloud
+    // judge's model (model2_cloud_name), as before 2026-12-28.
+    reword_check_name:  '',      // e.g. claude-sonnet-5-6
   }),
   // WHAT THE OUTSIDE SERVICE MAY COST (response_stages/spend_limit.js). The
   // server stops calling it when this many US dollars have been spent in a
@@ -375,7 +380,7 @@ function loadResponseSettings(filePath) {
       if (!bad && stages.model2_cloud !== 'off' && CLOUD_NAMES.indexOf(stages.model2_cloud_name) === -1) {
         bad = true; problems.push('stages.model2_cloud_name must be one of: ' + CLOUD_NAMES.join(', '));
       }
-      ['reword_cloud_a', 'reword_cloud_b', 'reword_cloud_gold'].forEach((k) => {
+      ['reword_cloud_a', 'reword_cloud_b', 'reword_cloud_gold', 'reword_check_name'].forEach((k) => {
         if (!bad && stages[k] && CLOUD_NAMES.indexOf(stages[k]) === -1) {
           bad = true; problems.push('stages.' + k + ' must be empty or one of: ' + CLOUD_NAMES.join(', '));
         }

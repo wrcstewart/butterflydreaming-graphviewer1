@@ -83,6 +83,7 @@ module.exports = {
     reword_cloud_a:     '',      // e.g. 'claude-sonnet-5-5'
     reword_cloud_b:     '',      // e.g. 'claude-opus-5-5'
     reword_cloud_gold:  '',      // the gold standard, e.g. 'claude-fable-5-2'
+    reword_check_name:  '',      // the second reader of every cloud rewording, e.g. 'claude-sonnet-5-6'; empty = model2_cloud_name
   },
   // The most the outside service may cost in a calendar month, in US
   // dollars. The server keeps its own running total and stops calling at

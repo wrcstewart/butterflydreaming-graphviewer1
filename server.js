@@ -376,9 +376,9 @@ const responseRewriters = (() => {
   [st.reword_cloud_a, st.reword_cloud_b, st.reword_cloud_gold].filter((m, i, a) => m && a.indexOf(m) === i).forEach((model) => {
     // `gold`: the gold standard, asked only when the trial page's box is ticked.
     list.push({ where: 'cloud', model, gold: model === st.reword_cloud_gold,
-                checkModel: st.model2_cloud_name || model,
+                checkModel: st.reword_check_name || st.model2_cloud_name || model,
                 step: apiKey ? createRewriter({ backend: 'cloud', model, apiKey, keep: true,
-                                                check: { backend: 'cloud', model: st.model2_cloud_name || model, apiKey } }) : null });
+                                                check: { backend: 'cloud', model: st.reword_check_name || st.model2_cloud_name || model, apiKey } }) : null });
   });
   return list;
 })();
