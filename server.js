@@ -148,6 +148,7 @@ function refreshResponseAllow() {
 //   ctx   { curationOk }
 // Returns { outcome, reason, published (the new uuid), extra (for the record) }.
 const responsePublish    = require('./response_publish');
+const mediaSettings      = require('./media_settings');
 const { standInRewrite } = require('./response_stages/stand_in_rewrite');
 const { createReferrals } = require('./response_referrals');
 const { createMailer }    = require('./response_mail');
@@ -1753,7 +1754,7 @@ app.post('/api/referrals/:id/decline', requireCuration, (req, res) => {
 // (A trial is kept only if the curator then sends a comment on it: see
 // /api/response-trial-comment below.)
 //
-// POST /api/response-trial   body { text, node, carry_on, cloud, held }
+// POST /api/response-trial   body { text, node, carry_on, cloud, held, script }
 //   text      what the trial page's own client screening left: stripped,
 //             with labels. At most 2000 characters.
 //   node      the address (uuid) of the BD text the sentence answers. The
@@ -1768,7 +1769,19 @@ app.post('/api/referrals/:id/decline', requireCuration, (req, res) => {
 //             may look at again: [{ at, word }], from held() in
 //             response_checks.js. Checked here (checkedHeld); anything out
 //             of order and none is looked at. Never logged, never kept.
-//   -> { stage1: { refuse, kinds, stripped },   (the server backstop)
+//   script    optional, a MEDIA RESPONSE (2026-12-28): the script the module
+//             was showing when the response was sent (BD's box asks the
+//             module). Checked against the script of the node answered by
+//             media_settings.check(), which REBUILDS it from the module's
+//             table: nothing of what arrives is copied. No model reads it.
+//   -> { media: null (no script came) |
+//               { ok: true, same, script, changed, notes }   same true: a
+//                 COMMENT (the settings are the node's own; no script is
+//                 published); otherwise a VARIATION and `script` is what
+//                 would be published after the words |
+//               { ok: false, reason, says }   the settings are refused, and
+//                 then NOTHING of this response can be published,
+//        stage1: { refuse, kinds, stripped },   (the server backstop)
 //        names: null | { words: [{ word, kept }], text, ms, version, failed },
 //          (server model 1's name reader: `text` is the response with the
 //          kept words put back; every later part reads that)
@@ -1818,6 +1831,15 @@ function headingText(name) {
   const n = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 200);
   return n ? 'This is a heading in the anthology, with no text of its own. Its name is: ' + n + '.' : '';
 }
+// A module node with no words of its own yet (2026-12-28): the checks are told
+// what kind of thing it is, so that a response about how it looks or sounds
+// is not judged to have "nothing to do with the text".
+function moduleText(name) {
+  const n = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  return 'This is a media piece in the anthology: a picture or a sound made by a program from a few settings, with no words of its own.' +
+         (n ? ' Its name is: ' + n + '.' : '') +
+         ' A response to it may speak of how it looks, sounds or moves, of what it brings to mind, or of its settings.';
+}
 async function trialNodeText(uuid) {
   if (!responseNodeInfo.isUuid(uuid)) return '';
   const s = driver.session({ database: 'memgraph' });
@@ -1826,8 +1848,31 @@ async function trialNodeText(uuid) {
                           { url: 'butterflydreaming.org/n/' + String(uuid).toLowerCase() });
     if (!r.records.length) return '';
     const t = r.records[0].get('text');
-    const prose = typeof t === 'string' ? t.split('\n').filter((l) => !/^\s*%%bd_/.test(l)).join('\n').trim().slice(0, 6000) : '';
+    const prose = typeof t === 'string' ? responsePublish.proseOf(t).slice(0, 6000) : '';
+    if (!prose && typeof t === 'string' && /^%%bd_(p_)?module[ \t]/m.test(t)) return moduleText(r.records[0].get('name'));
     return prose || headingText(r.records[0].get('name'));
+  } catch (_) { return ''; } finally { await s.close(); }
+}
+// scriptAbove(uuid): the script a media response to this node is compared
+// with (2026-12-28). The node's own text if it carries a module script;
+// otherwise the nearest above it, following what each response answers (a
+// COMMENT on a module node carries no script of its own: the author's "link
+// to the first media module node going back up the tree that carries a
+// script"). '' if there is none within 12 steps or the node cannot be read.
+// A published node's text is fixed, so this is the same on every reading.
+async function scriptAbove(uuid) {
+  if (!responseNodeInfo.isUuid(uuid)) return '';
+  const s = driver.session({ database: 'memgraph' });
+  try {
+    let url = 'butterflydreaming.org/n/' + String(uuid).toLowerCase();
+    for (let i = 0; i < 12 && url; i++) {
+      const r = await s.run('MATCH (n) WHERE n.url = $url RETURN n.text AS text, n.responds_to AS up LIMIT 1', { url });
+      if (!r.records.length) return '';
+      const t = r.records[0].get('text');
+      if (typeof t === 'string' && /^%%bd_(p_)?module[ \t]/m.test(t)) return t;
+      url = r.records[0].get('up');
+    }
+    return '';
   } catch (_) { return ''; } finally { await s.close(); }
 }
 app.get('/response-trial', (req, res) => {
@@ -1862,7 +1907,7 @@ app.get('/api/response-trial-texts', requireCuration, async (req, res) => {
     r.records.forEach((rec) => {
       const m = /([0-9a-f-]{36})$/i.exec(String(rec.get('url') || ''));
       if (!m) return;
-      const t = String(rec.get('text') || '').split('\n').filter((l) => !/^\s*%%bd_/.test(l)).join(' ').replace(/\s+/g, ' ').trim();
+      const t = responsePublish.proseOf(rec.get('text')).replace(/\s+/g, ' ').trim();
       const labels = rec.get('labels') || [];
       const what = labels.indexOf('Cluster') !== -1 ? 'cluster' : labels.indexOf('SubFamily') !== -1 ? 'sub-family'
                  : labels.indexOf('Family') !== -1 ? 'family' : labels.indexOf('Entry') !== -1 ? 'information page' : 'node';
@@ -1941,7 +1986,16 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
     // this is the server's second pass over text that carries labels.
     const one = responseChecks.check(text, RESPONSE_ALLOW.words, { labels: true });
     const st = RESPONSE_SETTINGS.stages;
-    const out = { stage1: { refuse: one.refuse, kinds: responseChecks.countKinds(one.finds, text), stripped: one.stripped },
+    // A MEDIA RESPONSE: the settings, checked before any model is asked.
+    let media = null;
+    if (typeof req.body.script === 'string' && req.body.script.trim()) {
+      const parentScript = await scriptAbove(req.body.node);
+      const m = parentScript ? mediaSettings.check(req.body.script, parentScript) : { ok: false, reason: 'parent_no_script' };
+      media = m.ok ? { ok: true, same: m.same, script: m.same ? null : m.script, changed: m.changed, notes: m.notes }
+                   : { ok: false, reason: m.reason, says: mediaSettings.REASONS[m.reason] || m.reason };
+    }
+    const out = { media,
+                  stage1: { refuse: one.refuse, kinds: responseChecks.countKinds(one.finds, text), stripped: one.stripped },
                   names: null, safety: null, stage2: null, stage3: null,
                   model2: { read: null, local: { not_run: 'off' }, cloud: { not_run: 'off' } },
                   node_text: nodeText ? nodeText.slice(0, 300) : null,
@@ -2044,11 +2098,14 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
         r = await go();
       }
       // A usable rewording may be published by the curator: see trialPublishable.
-      if (r.outcome === 'reworded' && answered && RESPONSE_SETTINGS.responses.publishing) {
+      // Refused settings: nothing of the response is publishable (its words
+      // may speak of settings that would not be there).
+      if (r.outcome === 'reworded' && answered && RESPONSE_SETTINGS.responses.publishing && !(media && !media.ok)) {
         // `result`: the whole of this trial's answer (every part's result),
         // kept with the record if this version is published.
         head.publish_id = rememberPublishable({ group, node: answered, text: r.text, name: r.name, invitation: r.invitation,
-                                                model: w.model, where: w.where, gold: w.gold === true, mode: r.mode || 'full', read, result: out });
+                                                model: w.model, where: w.where, gold: w.gold === true, mode: r.mode || 'full', read, result: out,
+                                                script: (media && media.ok && !media.same) ? media.script : null });
       }
       return Object.assign(head, { outcome: r.outcome, reason: r.reason, text: r.text, model_text: r.model_text, name: r.name,
                                    invitation: r.invitation, copied: r.copied, found: r.found, ms: r.ms, version: r.version,
@@ -2074,7 +2131,9 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
 //   body  { id, ratings }
 //     id       the `publish_id` the trial gave with that rewording.
 //     ratings  optional: the curator's ratings of the rewordings (cleanRatings).
-//   -> { published: <uuid>, placed, recorded }
+//   -> { published: <uuid>, placed, recorded, variation }
+//      `variation` true: the trial carried changed settings, and the node is
+//      a module node (the words, then the rebuilt script).
 //      `recorded` false: the node is published but the private record of it
 //      could not be written.
 //   -> 410 { error: 'gone' }      the id is unknown, used, or over two hours old
@@ -2104,7 +2163,7 @@ app.post('/api/response-trial-publish', requireCuration, async (req, res) => {
     // records it, and when the sentence is to go (sweepFixedSentences).
     const fixed = (e.invitation && e.invitation !== 'none')
       ? { kind: e.invitation, until: Date.now() + FIXED_DAYS * 24 * 3600 * 1000 } : null;
-    const out = await publishRewrite(e.node, { text: e.text, name: e.name, note: '', fixed }, 'demonstration', null, true);
+    const out = await publishRewrite(e.node, { text: e.text, name: e.name, note: '', fixed, script: e.script || null }, 'demonstration', null, true);
     if (out.outcome !== 'published') { putBack(); return res.status(409).json({ error: out.reason || 'not_published' }); }
     let recorded = false;
     try {
@@ -2116,7 +2175,7 @@ app.post('/api/response-trial-publish', requireCuration, async (req, res) => {
       }) + '\n', { mode: 0o600 });
       recorded = true;
     } catch (_) { console.warn('[responses] a demonstration was published but its private record could not be written'); }
-    res.json({ published: out.published, placed: out.placed, recorded });
+    res.json({ published: out.published, placed: out.placed, recorded, variation: !!e.script });
   } catch (err) {
     putBack();
     console.warn('[responses] a demonstration could not be published (' + (err && err.name || 'error') + ')');

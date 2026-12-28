@@ -95,6 +95,47 @@ function stampedName(name, ms) {
          String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0') + ' UTC';
 }
 
+// THE PROSE OF A NODE'S TEXT, for the checks to read beside a response: every
+// directive line dropped, and the BODY of a score block too ("%%bd_score ["
+// ... "%%bd_]": the axiom and rules of a module node, or a tune, are not
+// prose). The body of any OTHER block stays, as it did before 2026-12-28: a
+// collage's "%%bd_text [" block holds the words a reader sees.
+function proseOf(text) {
+  const out = [];
+  let inBlock = false;
+  for (const line of String(text || '').split('\n')) {
+    if (inBlock) { if (/^%%bd_\][ \t]*$/.test(line)) inBlock = false; continue; }
+    if (/^%%bd_(?:p_)?score[ \t]+\[[ \t]*$/.test(line)) { inBlock = true; continue; }
+    if (/^\s*%%bd_/.test(line)) continue;
+    out.push(line);
+  }
+  return out.join('\n').trim();
+}
+
+// A MEDIA RESPONSE'S SCRIPT (2026-12-28). A reader who changed a module's
+// settings sends them with the words; the node published is then a module
+// node: header, words, a blank line, the script. The script MUST be the one
+// media_settings.check() rebuilt from its table (the caller's duty); here it
+// is only held to the shape that function writes, so nothing else can be
+// appended to a node by this door: a first line "%%bd_module <id>", then
+// directive lines, with free lines only inside a block.
+//   scriptModule(script) -> the module id, or null if the shape is wrong.
+const SCRIPT_MAX = 8000;
+function scriptModule(script) {
+  if (typeof script !== 'string' || !script || script.length > SCRIPT_MAX) return null;
+  const lines = script.split('\n');
+  const m = /^%%bd_module ([A-Za-z0-9_]{1,40})$/.exec(lines[0]);
+  if (!m) return null;
+  let inBlock = false;
+  for (let i = 1; i < lines.length; i++) {
+    const l = lines[i];
+    if (inBlock) { if (l === '%%bd_]') inBlock = false; else if (/^%%bd_/.test(l) || /[<>{}]/.test(l)) return null; continue; }
+    if (/^%%bd_(p_)?[a-z_0-9]+ \[$/.test(l)) { inBlock = true; continue; }
+    if (!/^%%bd_(p_)?[a-z_0-9]+ [#\w.,() %-]{1,60}$/.test(l) || /^%%bd_(p_)?(module|collage|node_|published|note)/.test(l)) return null;
+  }
+  return inBlock ? null : m[1];
+}
+
 function dateOf(ms) {
   const d = new Date(ms);
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' +
@@ -105,7 +146,10 @@ function dateOf(ms) {
 //   o.uuid     the new node's uuid.
 //   o.parent   { url, source, source_text, branch } as the database holds
 //              them for the node being answered.
-//   o.rewrite  { text, name, note, fixed }: what the rewrite stage returned.
+//   o.rewrite  { text, name, note, fixed, script }: what the rewrite stage returned.
+//              `script` (optional): a media response's settings, as rebuilt
+//              by media_settings.check(). Put after the words; the node then
+//              carries `variation` = the module's id. See scriptModule.
 //              `fixed` (optional) says the text ends with one of BD's fixed
 //              sentences, put in place of an invitation, and when it is to
 //              be taken out: { kind: 'meeting'|'contact'|'both', until: ms }.
@@ -125,11 +169,17 @@ function buildNode(o) {
   const url  = PREFIX + o.uuid.toLowerCase();
   const date = dateOf(o.now);
   const note = oneLine(rw.note, 300);
+  let script = '', variation = null;
+  if (rw.script !== undefined && rw.script !== null && rw.script !== '') {
+    variation = scriptModule(String(rw.script).trim());
+    if (!variation) throw new Error('publish: not a script');
+    script = String(rw.script).trim();
+  }
   const props = {
     url:            url,
     name:           name,
     title:          name,
-    text:           headerBlock({ name, url, date, note }) + '\n\n' + rw.text.trim(),
+    text:           headerBlock({ name, url, date, note }) + '\n\n' + rw.text.trim() + (script ? '\n\n' + script + '\n' : ''),
     source:         SOURCE,
     note:           note,
     published:      date,
@@ -146,6 +196,7 @@ function buildNode(o) {
   };
   // Kept with its parent's work, when the parent belongs to one.
   if (typeof p.source_text === 'string' && p.source_text) props.source_text = p.source_text;
+  if (variation) props.variation = variation;
   const fx = rw.fixed;
   if (fx && ['meeting', 'contact', 'both'].indexOf(fx.kind) !== -1 && Number.isFinite(fx.until)) {
     props.fixed_sentence = fx.kind;
@@ -391,7 +442,8 @@ async function unpublish(session, url, o) {
 // THE FIXED SENTENCE IS TEMPORARY (the author, 2026-12-23 and 2026-12-24).
 // stripFixed(text, sentences): a response node's stored text with BD's fixed
 // sentence(s) taken off the end of its prose. Pure.
-//   text       the node's text: its header lines, a blank line, the prose.
+//   text       the node's text: its header lines, a blank line, the prose
+//              (and, for a media response, a blank line and its script).
 //   sentences  the fixed sentences, exactly as they were added.
 // Returns { text, empty, changed }: the new text; whether no prose is left;
 // whether anything was taken off.
@@ -400,7 +452,12 @@ function stripFixed(text, sentences) {
   let n = 0;
   while (n < lines.length && /^%%bd_/.test(lines[n])) n++;
   const header = lines.slice(0, n).join('\n');
-  let prose = lines.slice(n).join('\n').trim();
+  // A media response ends with its script: kept whole, after the prose.
+  let end = lines.length;
+  for (let i = n; i < lines.length; i++) if (/^%%bd_module[ \t]/.test(lines[i])) { end = i; break; }
+  const script = lines.slice(end).join('\n').trim();
+  const tail = script ? '\n\n' + script + '\n' : '';
+  let prose = lines.slice(n, end).join('\n').trim();
   const was = prose;
   let again = true;
   while (again) {
@@ -409,7 +466,7 @@ function stripFixed(text, sentences) {
       if (s && prose.endsWith(s)) { prose = prose.slice(0, prose.length - s.length).trim(); again = true; }
     }
   }
-  return { text: prose ? header + '\n\n' + prose : header, empty: !prose, changed: prose !== was };
+  return { text: (prose ? header + '\n\n' + prose : header) + (prose ? tail : ''), empty: !prose, changed: prose !== was };
 }
 
 // expireFixed(session, o): take the fixed sentence out of every response
@@ -463,5 +520,5 @@ async function setNamesAllowed(session, url, on, o) {
 }
 
 module.exports = { publish, unpublish, setNamesAllowed, buildNode, headerBlock, placement, stampedName, STAMP,
-                   tidyHubs, HUB_MAX, stripFixed, expireFixed,
+                   tidyHubs, HUB_MAX, stripFixed, expireFixed, proseOf, scriptModule,
                    toUrl, SOURCE, HUB_SOURCE, HUB_KIND, HUB_NAME, PREFIX };

@@ -138,6 +138,7 @@
       // No trial page answered (2026-12-26): the words wait in this browser for it.
       trial_open:       'Curator: the response trial page is not open in this browser, or is not following BD. Nothing was sent to the server. Your words are waiting for it and will be tried when it opens:',
       trial_open_link:  'Open the response trial page',
+      trial_settings:   'The settings now showing in the module went with it.',
     },
 
     // WHAT THE CHECKS FOUND (increment 3, 2026-12-20). Shown under the box as

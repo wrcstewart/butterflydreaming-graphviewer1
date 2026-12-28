@@ -713,8 +713,33 @@ function onConfirm() {
     try { ws.emit('msg', m); }
     catch (_) { onResult({ node, code: 'could_not_send' }); }
   };
-  // THE CURATOR ONLY: offer the words to the response trial page first.
-  if (code) offerToTrial(node, els.box.value, toServer); else toServer();
+  // THE CURATOR ONLY: offer the words to the response trial page first, with
+  // the settings on screen if a module is showing (settingsOnScreen).
+  if (code) settingsOnScreen().then((script) => offerToTrial(node, els.box.value, toServer, script));
+  else toServer();
+}
+
+// MEDIA RESPONSES (2026-12-28; the author, 2026-12-27: "every media module
+// must have ability to save settings ie directives as a new node"). When a
+// response is sent from a module node, the box asks the module what it is
+// showing NOW (window.BD_MODULE_ON_SCREEN in viewer.js): what counts is what
+// is on screen, not which mode the reader is in. If the module has a
+// settings table (media_settings.js) its script goes with the words. The
+// box decides nothing: the server rebuilds the script from the table,
+// compares it with the node's own, and calls the response a comment (same
+// settings, no script kept) or a variation (the whole script kept).
+//   settingsOnScreen() -> Promise of the script (a string) or null: no
+//   module on screen, a module with no table yet, a collage, or too long.
+// TODAY THIS IS THE CURATOR'S PATH ONLY (to the trial page). A reader's send
+// still carries `settings: []`.
+function settingsOnScreen() {
+  const MS = window.BDMediaSettings;
+  if (!MS || typeof window.BD_MODULE_ON_SCREEN !== 'function') return Promise.resolve(null);
+  return window.BD_MODULE_ON_SCREEN().then((script) => {
+    if (typeof script !== 'string' || !script || script.length > MS.SCRIPT_MAX) return null;
+    if (MS.several(script) || !MS.knows(MS.moduleOf(script))) return null;
+    return script;
+  }).catch(() => null);
 }
 
 // THE CURATOR'S SEND GOES TO THE TRIAL PAGE (the author, 2026-12-23). He
@@ -724,11 +749,14 @@ function onConfirm() {
 // code is entered, a send is first offered to that page on a
 // BroadcastChannel, which reaches only pages of this site open in this
 // browser: the words as typed go to his own other window and nowhere else.
-//   offerToTrial(node, text, otherwise)
+//   offerToTrial(node, text, otherwise, script)
 //     node       uuid of the node answered.
 //     text       the words as typed (the trial page strips them itself).
 //     otherwise  called only if the words cannot be left for the trial
 //                page either (see below): the send goes to the server.
+//     script     the settings on screen (settingsOnScreen), or null. They go
+//                with the words, on the channel and in the hand-over, and
+//                the status line then says so.
 // NO TRIAL PAGE ANSWERS WITHIN 400 ms (2026-12-26). Until today the send then
 // went to the server "as before", where a test setting referred it, and the
 // author found his response on the referrals page when he expected the trial
@@ -742,7 +770,8 @@ function onConfirm() {
 // { type: 'response_not_taken', id, why }. Either way nothing is sent to the
 // server and the words stay in the box, so he can change them and send again.
 // A reader's page never comes here: it has no curation code.
-function offerToTrial(node, text, otherwise) {
+function offerToTrial(node, text, otherwise, script) {
+  const withSettings = () => { if (script) els.status.appendChild(document.createTextNode(' ' + MSG.LABELS.trial_settings)); };
   let channel = null, done = false;
   const finish = (label) => {
     if (done) return;
@@ -750,7 +779,7 @@ function offerToTrial(node, text, otherwise) {
     clearTimeout(timer);
     try { channel.close(); } catch (_) {}
     if (!label) {
-      try { localStorage.setItem('bd_trial_handover', JSON.stringify({ uuid: node, text, at: Date.now() })); }
+      try { localStorage.setItem('bd_trial_handover', JSON.stringify({ uuid: node, text, at: Date.now(), script: script || null })); }
       catch (_) { otherwise(); return; }
     }
     els.confirm.textContent = MSG.LABELS.notice_confirm;
@@ -761,9 +790,11 @@ function offerToTrial(node, text, otherwise) {
       a.href = '/response-trial'; a.target = '_blank'; a.rel = 'noopener';
       a.textContent = MSG.LABELS.trial_open_link;
       els.status.appendChild(a);
+      withSettings();
       return;
     }
     setStatus(MSG.LABELS[label] || MSG.LABELS.trial_busy, true);
+    if (label === 'trial_taken') withSettings();
   };
   const timer = setTimeout(() => finish(null), 400);
   try {
@@ -776,7 +807,7 @@ function offerToTrial(node, text, otherwise) {
       if (d.type === 'response_taken') finish('trial_taken');
       else if (d.type === 'response_not_taken') finish('trial_' + d.why);
     };
-    channel.postMessage({ type: 'response', id, uuid: node, text });
+    channel.postMessage({ type: 'response', id, uuid: node, text, script: script || null });
   } catch (_) { finish(null); }
 }
 

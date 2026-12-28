@@ -36,6 +36,8 @@
 // reader changes values, not the layout of the controls.
 //
 //   moduleOf(script)           -> the module id, or null.
+//   several(script)            -> true for a collage (more than one module):
+//                                 no table yet, so check() turns it away.
 //   knows(moduleId)            -> true if there is a table for it.
 //   canon(script)              -> { ok, script } the parent's script rebuilt
 //                                 in the table's form, unchecked (trusted).
@@ -46,7 +48,9 @@
 //          script   the rebuilt script (the parent's own, rebuilt, if same).
 //          changed  the settings that differ ('score' for the grammar).
 //          notes    'fell_back:<name>' (a bad value took the parent's),
-//                   'depth_held' (the grammar was too long at that depth).
+//                   'depth_held' (the grammar was too long at that depth),
+//                   'clock_only' (only the module's own drift had moved
+//                   anything: a comment; see THE CLOCK IS NOT THE READER).
 //       -> { ok: false, reason } with reason one of REASONS.
 //
 // NOT HERE YET (2026-12-27): the other modules' tables (Lorenz, Shan Shui,
@@ -59,6 +63,7 @@
 
   const REASONS = {
     no_module:        'the settings do not name a module',
+    parent_no_script: 'the node answered has no settings of its own to compare with',
     unknown_module:   'this module cannot save settings yet',
     wrong_module:     'the settings are for a different module than the node answered',
     too_big:          'the settings are too long',
@@ -78,6 +83,18 @@
   const c = (name, list) => ({ name, kind: 'choice', list });
   const POW2 = (from, to) => { const a = []; for (let e = from; e <= to; e++) a.push(String(Math.pow(2, e))); return a; };
 
+  // THE CLOCK IS NOT THE READER (2026-12-28). A drifting module moves some of
+  // its own settings: with angle_drift above 0 the angle on screen is never
+  // the stored one, so every response sent from a drifting Kolam would be a
+  // "variation" though the reader touched nothing. So each table names its
+  // clock-driven settings and the rate that drives each:
+  //   clock: { <setting>: <its rate setting> }
+  // If the ONLY differences from the parent are clock-driven settings whose
+  // rate is not 0, nothing was changed by hand: the response is a comment
+  // (same: true, note 'clock_only'). If anything else differs it is a
+  // variation and carries every value as it stood on screen, the moved ones
+  // included: that is the picture the reader was looking at.
+
   // The L-system grammar of the two Kolam modules: a %%bd_score block.
   //   turtle   symbols the turtle acts on.   letters  rewriting letters only.
   //   Rule names may be F, f or a rewriting letter.
@@ -94,6 +111,7 @@
         { name: 'background', kind: 'colour', words: ['transparent'] },
       ],
       grammar: KOLAM_GRAMMAR,
+      clock: { angle: 'angle_drift', angle_minutes: 'angle_drift' },
     },
     bd_V_Kolam3D: {
       settings: [
@@ -109,6 +127,9 @@
         { name: 'background', kind: 'colour', words: ['transparent'] },
       ],
       grammar: KOLAM_GRAMMAR,
+      clock: { angle: 'angle_drift', angle_minutes: 'angle_drift', pitch: 'pitch_drift', pitch_minutes: 'pitch_drift',
+               cam_elevation: 'cam_elevation_speed', cam_elevation_minutes: 'cam_elevation_speed',
+               cam_roll: 'cam_roll_speed', cam_distance: 'cam_distance_speed' },
     },
   };
 
@@ -250,8 +271,16 @@
     return p.ok ? { ok: true, script: p.script } : { ok: false, reason: p.reason };
   }
 
+  // A collage (several modules in one script) has no table yet. It must not
+  // be read as its first module, so it is turned away by name.
+  function several(script) {
+    const s = String(script || '');
+    return /^%%bd_(p_)?collage\b/m.test(s) || (s.match(/^%%bd_(p_)?module[ \t]/gm) || []).length > 1;
+  }
+
   function check(script, parentScript) {
     if (typeof script !== 'string' || script.length > SCRIPT_MAX) return { ok: false, reason: 'too_big' };
+    if (several(script) || several(parentScript)) return { ok: false, reason: 'unknown_module' };
     const parent = canonParts(parentScript);
     if (!parent.ok) return { ok: false, reason: parent.reason };
     const r = read(script);
@@ -301,11 +330,17 @@
     }
 
     spec.settings.forEach((s) => { if (values[s.name] !== parent.values[s.name]) changed.push(s.name); });
+    const clock = spec.clock || {};
+    const byClock = (name) => !!clock[name] && Number(values[clock[name]]) !== 0;
+    if (changed.length && changed.every(byClock)) {
+      notes.push('clock_only');
+      return { ok: true, same: true, script: parent.script, changed: [], notes };
+    }
     const out = write(parent.id, values, parent.marks, score);
     return { ok: true, same: changed.length === 0, script: out, changed, notes };
   }
 
-  const api = { knows, moduleOf, canon, check, read, REASONS, MODULES, GRAMMAR, SCRIPT_MAX };
+  const api = { knows, moduleOf, canon, check, read, several, REASONS, MODULES, GRAMMAR, SCRIPT_MAX };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BDMediaSettings = api;
 })(typeof window !== 'undefined' ? window : this);

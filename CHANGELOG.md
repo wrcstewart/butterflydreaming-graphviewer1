@@ -6,6 +6,33 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-28 — media responses, second part: Kolam end to end on the trial page (build 2026-12-28a, BLUE)
+
+- **The box asks the module what is on screen.** `window.BD_MODULE_ON_SCREEN()` (viewer.js) sends
+  `bd_script_request` to the module and returns its script; while it waits, the answer is not written
+  into a card. `settingsOnScreen()` in `response_box.js` passes the script on only for a module with a
+  settings table (not a collage). TODAY THE CURATOR'S PATH ONLY: the script rides with the words to the
+  trial page, on the channel and in `bd_trial_handover`. A reader's send still carries `settings: []`.
+- **The trial page** holds the script with the response ("▣ SETTINGS came with this response", with a
+  button to leave them out) and sends it as `script`. A new box shows what the server made of it.
+- **The server** (`POST /api/response-trial`): `scriptAbove(node)` finds the script to compare with (the
+  node's own, or the nearest above it following `responds_to`); `media_settings.check` rebuilds it;
+  `media` in the answer is a COMMENT (same settings, no script kept), a VARIATION (the rebuilt script)
+  or REFUSED with a reason, and refused settings make the whole response unpublishable.
+- **Publishing a variation** (`response_publish.js`): `rewrite.script` is put after the words, so the
+  node is a module node (header, words, script) with `variation` = the module id. `scriptModule` holds
+  the script to the shape the rebuild writes; `stripFixed` keeps the script when a fixed sentence goes.
+- **The clock is not the reader.** A drifting Kolam's angle is never the stored one, so each table names
+  its clock-driven settings; if only those differ (and their rate is not 0) the response is a comment.
+- **What the checks read beside a response to a module node:** `proseOf` drops a score block's body (the
+  axiom and rules were being read as the node's text), and a module node with no words of its own is
+  described in a sentence (`moduleText`) so a response about how it looks is not judged off the point.
+- 147 tests pass. Driven in a headless browser and against the live server with local models: words-only
+  from Browse, script from Create, drift-only = comment, changed = variation, bad grammar = refused,
+  tampered value = the node's own kept and stray lines gone. NOT YET DONE: an actual variation node has
+  not been published (the author's to press), and a comment on a module node does not yet show the
+  script above it.
+
 ## 2026-12-27 — media responses, first part: the settings tables and the check (not yet used by any page)
 
 - **The author's rule:** every media module must be able to save its settings as a new node, the reader's

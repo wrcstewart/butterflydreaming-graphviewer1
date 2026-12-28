@@ -41,9 +41,9 @@ test('settings: the unchanged script is a comment, whatever its spacing or order
 });
 
 test('settings: a changed value is a variation; the script is rebuilt and the marks are the parent\'s', () => {
-  const r = MS.check(set(SEED, 'angle', '68').replace('%%bd_p_weight', '%%bd_weight') + '\nMeet me at noon.\n%%bd_note hello\n%%bd_evil 1', SEED);
-  assert.strictEqual(r.ok, true); assert.strictEqual(r.same, false); assert.deepStrictEqual(r.changed, ['angle']);
-  assert.match(r.script, /^%%bd_p_angle 68$/m);
+  const r = MS.check(set(SEED, 'lightness', '68').replace('%%bd_p_weight', '%%bd_weight') + '\nMeet me at noon.\n%%bd_note hello\n%%bd_evil 1', SEED);
+  assert.strictEqual(r.ok, true); assert.strictEqual(r.same, false); assert.deepStrictEqual(r.changed, ['lightness']);
+  assert.match(r.script, /^%%bd_p_lightness 68$/m);
   assert.match(r.script, /^%%bd_p_weight 0\.5$/m);
   assert.doesNotMatch(r.script, /noon|note|evil/);
   assert.strictEqual(r.script.split('\n')[0], '%%bd_module bd_V_Kolam');
@@ -95,7 +95,75 @@ test('settings: the module must be the parent\'s, and must be one with a table',
 
 test('settings: a trusted parent keeps values a reader could not send', () => {
   const parent = set(SEED, 'background', 'black').replace('axiom: F+F+F+F+F+F+F+F', 'axiom: QQF');
-  const r = MS.check(set(parent, 'angle', '45'), parent);
-  assert.strictEqual(r.ok, true); assert.deepStrictEqual(r.changed, ['angle']);
+  const r = MS.check(set(parent, 'lightness', '45'), parent);
+  assert.strictEqual(r.ok, true); assert.deepStrictEqual(r.changed, ['lightness']);
   assert.match(r.script, /^%%bd_background black$/m); assert.match(r.script, /axiom: QQF/);
+});
+
+// ── 2026-12-28: a collage is turned away; a variation is published as a module node ──
+const RP = require('../response_publish');
+
+test('settings: a collage is not read as its first module', () => {
+  const collage = '%%bd_collage 1\n' + SEED + '\n%%bd_module text\n%%bd_text [\nhello\n%%bd_]';
+  assert.strictEqual(MS.several(collage), true); assert.strictEqual(MS.several(SEED), false);
+  assert.strictEqual(MS.check(collage, SEED).reason, 'unknown_module');
+  assert.strictEqual(MS.check(SEED, collage).reason, 'unknown_module');
+  assert.strictEqual(MS.check(SEED + '\n%%bd_module bd_V_Kolam3D', SEED).reason, 'unknown_module');
+});
+
+test('publishing: a variation is the header, the words, then the rebuilt script', () => {
+  const v = MS.check(set(SEED, 'symmetry', '6'), SEED);
+  const base = { uuid: '11111111-2222-4333-8444-555555555555', now: Date.UTC(2026, 11, 28, 12),
+                 parent: { url: RP.PREFIX + '80429777-bfe6-4375-a676-24c08567d6f1', source: 'seed' } };
+  const node = RP.buildNode(Object.assign({ rewrite: { text: 'The reader prefers six arms.', name: 'An edited response', script: v.script } }, base));
+  assert.strictEqual(node.variation, 'bd_V_Kolam');
+  assert.match(node.text, /^%%bd_node_name An edited response\n%%bd_node_url .*\n%%bd_published 2026-12-28\n\nThe reader prefers six arms\.\n\n%%bd_module bd_V_Kolam\n/);
+  assert.ok(node.text.endsWith('%%bd_]\n'));
+  assert.strictEqual(RP.proseOf(node.text), 'The reader prefers six arms.');
+  // The node is itself a parent a reader can vary again, and compares as unchanged with itself.
+  const again = MS.check(node.text, node.text);
+  assert.strictEqual(again.ok, true); assert.strictEqual(again.same, true);
+  assert.deepStrictEqual(MS.check(set(node.text, 'symmetry', '8'), node.text).changed, ['symmetry']);
+  // A comment: no script, no mark.
+  const plain = RP.buildNode(Object.assign({ rewrite: { text: 'Words.', name: 'An edited response' } }, base));
+  assert.strictEqual(plain.variation, undefined); assert.ok(plain.text.endsWith('Words.'));
+});
+
+test('publishing: only a script of the rebuilt shape can be appended to a node', () => {
+  const v = MS.check(set(SEED, 'symmetry', '6'), SEED).script;
+  assert.strictEqual(RP.scriptModule(v), 'bd_V_Kolam');
+  const bad = [v + '\nSome words after', 'Words first\n' + v, v + '\n%%bd_node_name Mine', v + '\n%%bd_module bd_V_Kolam3D',
+               v.replace('axiom: ', 'axiom: <<link>>'), v.replace('%%bd_]', ''), v + '\n%%bd_note https://example.com/x', ''];
+  bad.forEach((s) => assert.strictEqual(RP.scriptModule(s), null, JSON.stringify(s.slice(-40))));
+  const base = { uuid: '11111111-2222-4333-8444-555555555555', now: 1,
+                 parent: { url: RP.PREFIX + '80429777-bfe6-4375-a676-24c08567d6f1', source: 'seed' } };
+  assert.throws(() => RP.buildNode(Object.assign({ rewrite: { text: 'W.', name: 'N', script: v + '\nwords' } }, base)), /not a script/);
+});
+
+test('publishing: the fixed sentence comes off the words and the script stays', () => {
+  const v = MS.check(set(SEED, 'symmetry', '6'), SEED).script;
+  const text = '%%bd_node_name N\n%%bd_published 2026-12-28\n\nWords here. FIXED\n\n' + v + '\n';
+  const out = RP.stripFixed(text, ['FIXED']);
+  assert.strictEqual(out.changed, true); assert.strictEqual(out.empty, false);
+  assert.strictEqual(out.text, '%%bd_node_name N\n%%bd_published 2026-12-28\n\nWords here.\n\n' + v + '\n');
+  assert.strictEqual(RP.stripFixed('%%bd_node_name N\n\nFIXED\n\n' + v, ['FIXED']).empty, true);
+  // A text response is as before.
+  assert.strictEqual(RP.stripFixed('%%bd_node_name N\n\nWords. FIXED', ['FIXED']).text, '%%bd_node_name N\n\nWords.');
+});
+
+test('settings: what the module\'s own drift moved is not a change by the reader', () => {
+  // Kolam_001 drifts (angle_drift 4): the angle on screen is never the stored one.
+  const drifted = set(set(SEED, 'angle', '97'), 'angle_minutes', '3');
+  const r = MS.check(drifted, SEED);
+  assert.strictEqual(r.same, true); assert.deepStrictEqual(r.notes, ['clock_only']);
+  assert.strictEqual(r.script, MS.canon(SEED).script);
+  // With something else changed too it is a variation, carrying the angle as it stood.
+  const v = MS.check(set(drifted, 'symmetry', '6'), SEED);
+  assert.strictEqual(v.same, false); assert.deepStrictEqual(v.changed.sort(), ['angle', 'angle_minutes', 'symmetry']);
+  assert.match(v.script, /^%%bd_p_angle 97$/m);
+  // Drift at 0: an angle that differs was set by hand.
+  const still = set(SEED, 'angle_drift', '0');
+  assert.deepStrictEqual(MS.check(set(still, 'angle', '97'), still).changed, ['angle']);
+  // Stopping the drift is itself a change.
+  assert.strictEqual(MS.check(set(drifted, 'angle_drift', '0'), SEED).same, false);
 });

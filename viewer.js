@@ -2582,7 +2582,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-27a' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-28a' };
 
 let bdViewTitleText = '';
 
@@ -14662,9 +14662,37 @@ async function init() {
     // §42.7 — inbound bd_script_response from the iframe writes into the
     // currently focused card body (2026-08-05 v6 — any kind, not just local).
     // setCardText handles the textarea-vs-contentEditable-div type split.
+    //
+    // MEDIA RESPONSES (2026-12-28) — window.BD_MODULE_ON_SCREEN() asks the
+    // module what it is showing NOW, for the response box (response_box.js):
+    // a reader who has changed a module's settings sends them with the
+    // response. Returns a Promise of the module's script (a string), or null
+    // when no module is on screen or it does not answer within 600 ms.
+    // While such a question is waiting, the answer goes to IT and is NOT
+    // written into a card: asking what is on screen must not change a card.
+    // (avLastState is not used: it is module-blind and some modules announce
+    // only on a stepper press.)
+    const scriptAskers = [];
+    window.BD_MODULE_ON_SCREEN = () => new Promise((resolve) => {
+      try {
+        if (!document.body.classList.contains('player-active') || !iframeEl2 || !iframeEl2.contentWindow) { resolve(null); return; }
+        const ask = { resolve };
+        scriptAskers.push(ask);
+        setTimeout(() => {
+          const i = scriptAskers.indexOf(ask);
+          if (i !== -1) { scriptAskers.splice(i, 1); resolve(null); }
+        }, 600);
+        iframeEl2.contentWindow.postMessage({ type: 'bd_script_request' }, '*');
+      } catch (_) { resolve(null); }
+    });
     window.addEventListener('message', (e) => {
       const d = e && e.data;
       if (!d || d.type !== 'bd_script_response') return;
+      if (scriptAskers.length) {
+        const script = typeof d.script === 'string' ? d.script : null;
+        scriptAskers.splice(0).forEach((a) => a.resolve(script));
+        return;
+      }
       const body = getFocusedCardBody();
       if (!body || typeof d.script !== 'string') {
         console.warn('[Copy Up] response had nowhere to land (body=' +

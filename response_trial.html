@@ -86,6 +86,7 @@
 
   <label for="text">An invented response</label>
   <textarea id="text" maxlength="5000" spellcheck="false"></textarea>
+  <p class="meta" id="settings" hidden><span id="settingsline"></span> <button id="settingsdrop" type="button">Leave the settings out</button></p>
 
   <label class="tick"><input id="cloud" type="checkbox" checked><span>Ask the cloud models as well. What is left of the sentence after server model 1 is sent to the outside AI service. Judging costs a fraction of a cent; rewording on two cloud models costs about a cent or two.</span></label>
   <label class="tick"><input id="gold" type="checkbox" checked><span>Ask the gold standard as well: the cloud's most capable model rewords the sentence too, for comparison. It costs a few cents a sentence. (Only when the box above is ticked.)</span></label>
@@ -123,6 +124,24 @@
   const sendEl = document.getElementById('send');
   const saidEl = document.getElementById('said');
   let last = null;            // { text, result }: the trial now on screen, or null
+  // MEDIA RESPONSES (2026-12-28). The settings that came with a response
+  // from BD's box: the script the module was showing when Send was pressed.
+  // They go to the server with every trial of that response, until another
+  // text is chosen by hand, another response arrives, or they are left out.
+  // The server alone decides what they are (a comment or a variation).
+  let heldScript = null;
+  const settingsEl = document.getElementById('settings');
+  function holdScript(s) {
+    heldScript = (typeof s === 'string' && s.trim() && s.length <= 6000) ? s : null;
+    settingsEl.hidden = !heldScript;
+    if (heldScript) {
+      const m = /^%%bd_(?:p_)?module[ \t]+(\S+)/m.exec(heldScript);
+      document.getElementById('settingsline').textContent = '▣ SETTINGS came with this response, from the module' +
+        (m ? ' ' + m[1] : '') + ' as it was showing (' + heldScript.length + ' characters). They are tried with the words.';
+    }
+  }
+  document.getElementById('settingsdrop').addEventListener('click', () => holdScript(null));
+  nodeEl.addEventListener('change', () => holdScript(null));     // a text chosen by hand
   try { codeEl.value = sessionStorage.getItem('bd_ref_code') || ''; } catch (_) {}
 
   // What each code means, in plain words.
@@ -332,7 +351,7 @@
         j = await res.json();
       } catch (_) {}
       if (res && res.ok && j && typeof j.published === 'string') {
-        line.textContent = '✔ PUBLISHED under the text it answers. BD shows it without a reload.' +
+        line.textContent = '✔ PUBLISHED under the text it answers' + (j.variation ? ', WITH ITS SETTINGS (a module node of its own)' : '') + '. BD shows it without a reload.' +
           (j.recorded ? '' : ' ✖ But the private record of it could NOT be written: tell Claude.');
         btn.textContent = 'Published';
         return;
@@ -404,6 +423,34 @@
       (typeof j.dollars === 'number' ? 'This call cost $' + j.dollars.toFixed(4) + '. ' : '') + j.version));
   }
 
+  // showMedia(r): what the server made of the settings that came with the
+  // response (r.media; see /api/response-trial in server.js).
+  const MEDIA_NOTE = { depth_held: 'the grammar would be too long at the depth asked for, so the depth was held lower, as the module itself does' };
+  function showMedia(r) {
+    const m = r.media;
+    if (!m) return;
+    const title = 'The settings (no model reads these: the server rebuilds them from the module\'s table)';
+    if (!m.ok) {
+      const b = box(title, true, 'the settings are refused: ' + (m.says || m.reason));
+      b.appendChild(el('p', 'meta', 'Nothing of this response can be published. Change the settings in the module and send again, or leave the settings out (above) and try the words alone.'));
+      return;
+    }
+    if (m.same) {
+      const drift = (m.notes || []).indexOf('clock_only') !== -1;
+      const b = box(title, false, 'a COMMENT: the settings are the same as the node\'s own' + (drift ? ' (only the module\'s own drift had moved anything)' : ''));
+      b.appendChild(el('p', 'meta', 'No script is kept. If published, the response is words only, as on any text.'));
+      return;
+    }
+    const b = box(title, false, 'a VARIATION: changed ' + m.changed.map((c) => c === 'score' ? 'the grammar' : c.replace(/_/g, ' ')).join(', '));
+    (m.notes || []).forEach((n) => {
+      const k = /^fell_back:(.+)$/.exec(n);
+      b.appendChild(el('p', 'found', k ? 'The value sent for "' + k[1].replace(/_/g, ' ') + '" was not acceptable, so the node\'s own was kept.'
+                                       : 'Note: ' + (MEDIA_NOTE[n] || n) + '.'));
+    });
+    b.appendChild(el('p', 'meta', 'If published, the new node is a module node of its own: the words first, then this script, rebuilt from the table.'));
+    b.appendChild(el('div', 'quote', m.script));
+  }
+
   function show(r, mine) {
     ratings = [];
     let b = showOne(mine);
@@ -414,6 +461,7 @@
         (r.stage1.refuse ? (REASON[r.stage1.refuse] || r.stage1.refuse) : more.map((k) => KIND[k] || k).join(', ')) + '.'));
     }
 
+    showMedia(r);
     showNames(r);
     showSafety(r);
 
@@ -567,6 +615,7 @@
     if (nodeEl.value !== uuid) { if (findEl.value) findEl.value = ''; fillTexts(); nodeEl.value = uuid; }
     showChosen();
     textEl.value = d.text.slice(0, 5000);
+    holdScript(d.script);
     try { channel.postMessage({ type: 'response_taken', id: d.id }); } catch (_) { return; }
     followedEl.textContent = '✔ A response sent from BD\'s box was brought here and is being tried.';
     run();
@@ -628,6 +677,7 @@
     nodeEl.value = uuid;
     showChosen();
     textEl.value = d.text.slice(0, 5000);
+    holdScript(d.script);
     followedEl.textContent = '✔ A response sent from BD\'s box was waiting, was brought here and is being tried.';
     run();
   }
@@ -659,7 +709,7 @@
       const res = await fetch('/api/response-trial', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-BD-Curation-Code': codeEl.value },
-        body: JSON.stringify({ text: mine.stripped, held: mine.held, node: nodeEl.value, carry_on: carryEl.checked, cloud: cloudEl.checked, gold: goldEl.checked }),
+        body: JSON.stringify({ text: mine.stripped, held: mine.held, node: nodeEl.value, carry_on: carryEl.checked, cloud: cloudEl.checked, gold: goldEl.checked, script: heldScript || undefined }),
       });
       if (res.status === 403) { statusEl.textContent = '✖ The curation code was not accepted.'; outEl.textContent = ''; return; }
       if (!res.ok) { statusEl.textContent = '✖ The trial could not be run (' + res.status + ').'; outEl.textContent = ''; return; }
