@@ -17,7 +17,7 @@
      "css build (none — pre-marker)" while painting the NEW canary colour,
      which is a combination that cannot happen and so could only mean the
      property was not being read. The check caught its own installation.  */
-  --bd-css-build: "2026-12-28c";
+  --bd-css-build: "2026-12-28d";
   /* 2026-08-27 — BD's system gold, desaturated from #FFD700 (100 sat) to
      50. Designer feedback singled out the top-row buttons and the helper
      card header as the loudest thing on screen.
@@ -2236,7 +2236,7 @@ body.edit-active #sr-wrap-btn    { display: inline-block; }
   z-index: 10;
   background: rgba(0, 0, 0, 0.75);
   color: #fff;
-  border: 2px solid #27ae60;             /* CANARY — green (was red) */
+  border: 2px solid #2980b9;             /* CANARY — blue (was green) */
   border-radius: 0;
   font-family: sans-serif;
   font-size: 11px;
@@ -2262,14 +2262,22 @@ body.edit-active #sr-wrap-btn    { display: inline-block; }
   border: 2px solid #9aa0aa;
   border-radius: 0;
   font-family: sans-serif;
-  font-size: 11px;
+  /* 2026-12-28 (the author: it answered only to the centre of the pointer and
+     "seems like it doesnt work"). It was 64 x 23 at the very bottom edge.
+     Now a larger button, AND a hit area beyond its border (::before below):
+     a press near it is a press on it. */
+  font-size: 14px;
   font-weight: 400;
   line-height: 1.4;
-  padding: 2px 10px;
-  min-width: 64px;
+  padding: 6px 16px;
+  min-width: 96px;
   cursor: pointer;
   white-space: nowrap;
+  touch-action: manipulation;
 }
+/* The hit area: 12px beyond the border above and at the sides, and down to
+   the screen's edge. A press on a pseudo-element is a press on its button. */
+#drift-btn::before { content: ''; position: absolute; top: -12px; left: -14px; right: -14px; bottom: -8px; }
 #drift-btn[hidden] { display: none; }
 #drift-btn[aria-pressed="true"] { background: #ffffff; color: #000000; border-color: #ffffff; font-weight: 700; }
 @media (max-width: 767px) {
@@ -3624,7 +3632,7 @@ body.view-active > #copy-link-fallback { z-index: 70; }
      button carries the same colour, to be checked without leaving View. It
      rotates WITH the #copy-link-btn border, same commit, same hex. 1px, not
      2px: the view bar is measured to the pixel (see the note below). */
-  border: 1px solid #27ae60;             /* CANARY — green (was red) */
+  border: 1px solid #2980b9;             /* CANARY — blue (was green) */
   color: #d8d8d0;
   /* TWO LINES AND SMALLER TYPE, so the full name costs LESS width than the
      one-word version did: "Copy" at 10px is ~24px of glyphs against ~32px at
