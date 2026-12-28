@@ -436,6 +436,7 @@ function tellServerSoon() {
 //   <<name>>words<</>>         a highlight or a link to a node: the words kept
 function plainWords(text) {
   return String(text || '')
+    .replace(/^%%bd_(?:p_)?score[ \t]+\[[ \t]*\n[\s\S]*?^%%bd_\][ \t]*$/gm, '')   // a module's grammar or tune is not words (2026-12-28)
     .split('\n').filter((l) => !/^\s*%%bd_/.test(l)).join('\n')
     .replace(/\{\?([^{}]*)\}/g, '$1')
     .replace(/<<[a-z]+(?::[0-9a-fA-F-]{36})?>>([\s\S]*?)<<\/>>/g, '$1')

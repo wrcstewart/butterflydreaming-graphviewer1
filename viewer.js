@@ -2582,7 +2582,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-28e' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-28f' };
 
 let bdViewTitleText = '';
 
@@ -4454,7 +4454,10 @@ function getTextNodeLabel(props) {
   // response_publish.js stampedName). The label puts that on its own line.
   if (props.source === 'response') {
     const stamped = /^(.*), (\d{1,2} [A-Z][a-z]{2} \d{4}, \d\d:\d\d UTC)$/.exec(props.name || '');
-    return '\u21B3 ' + (stamped ? stamped[1] + '\n' + stamped[2] : (props.name || 'Response'));
+    // 2026-12-28 — a VARIATION (a response that carries its own settings: a
+    // module node of its own) has a second mark, "↳ ▣ name": a shape, not a
+    // colour. A comment has the arrow alone.
+    return '\u21B3 ' + (props.variation ? '\u25A3 ' : '') + (stamped ? stamped[1] + '\n' + stamped[2] : (props.name || 'Response'));
   }
   if (props.name) return stripBdPrefix(props.name);
   if (props.source_text) return shortText(stripBdPrefix(props.source_text), 4);

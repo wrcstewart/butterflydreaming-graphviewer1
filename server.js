@@ -195,9 +195,66 @@ function announceCorpus(urls, isRemoval) {
     corpusRemovals.push({ urls: list, at });
     while (corpusRemovals.length && at - corpusRemovals[0].at > 24 * 3600 * 1000) corpusRemovals.shift();
   }
-  try { io.emit('msg', { type: 'corpus_updated', urls: list, at }); }
-  catch (err) { console.warn('[responses] corpus_updated could not be sent: ' + (err && err.message)); }
+  // The pages fetch the changed nodes as soon as they are told, so the
+  // scripts shown on comments are worked out again FIRST (refreshInherited).
+  refreshInherited().finally(() => {
+    try { io.emit('msg', { type: 'corpus_updated', urls: list, at }); }
+    catch (err) { console.warn('[responses] corpus_updated could not be sent: ' + (err && err.message)); }
+  });
 }
+
+// A COMMENT ON A MODULE NODE IS SHOWN WITH THE SCRIPT ABOVE IT (2026-12-28).
+// The author, 2026-12-27: a response with no script of its own gets "a link
+// to the first media module node of that type going back up the tree that
+// carries a script". A comment's text in the DATABASE stays words only (a
+// published node's text is fixed). When a node is SENT to a page
+// (serializeEntity) the nearest script above it is put after its words, and
+// `script_from` (not in the database) names the node it came from. So the
+// page sees a module node and needs no rule of its own: in Create the picture
+// commented on is on screen, and a response to the comment can vary it.
+//   inheritedScripts: response address -> { script, from }
+// Worked out again at start, every ten minutes, and before every
+// corpus_updated (a publish, an unpublish, bd_tool's poke).
+const inheritedScripts = new Map();
+const SCRIPT_START = /^%%bd_(?:p_)?(?:collage|module)\b/m;
+// The script part of a node's text: from its first module (or collage) line
+// to the end. '' if it has none.
+function scriptPart(text) {
+  const t = typeof text === 'string' ? text : '';
+  const m = SCRIPT_START.exec(t);
+  return m ? t.slice(m.index).trim() : '';
+}
+async function refreshInherited() {
+  const s = driver.session({ database: 'memgraph' });
+  try {
+    const r = await s.run('MATCH (n:TextNode) WHERE n.source = $src RETURN n.url AS url, n.text AS text, n.responds_to AS up',
+                          { src: responsePublish.SOURCE });
+    const nodes = new Map();
+    r.records.forEach((rec) => nodes.set(rec.get('url'), { script: scriptPart(rec.get('text')), up: rec.get('up') }));
+    const outside = Array.from(new Set(Array.from(nodes.values()).map((n) => n.up).filter((u) => u && !nodes.has(u))));
+    if (outside.length) {
+      const p = await s.run('MATCH (n) WHERE n.url IN $urls RETURN n.url AS url, n.text AS text', { urls: outside });
+      p.records.forEach((rec) => nodes.set(rec.get('url'), { script: scriptPart(rec.get('text')), up: null }));
+    }
+    const next = new Map();
+    for (const [url, n] of nodes) {
+      if (n.script || !n.up) continue;                  // has its own, or is not a response
+      let at = n.up, found = null;
+      for (let i = 0; i < 12 && at && !found; i++) {
+        const a = nodes.get(at);
+        if (!a) break;
+        if (a.script) found = { script: a.script, from: at }; else at = a.up;
+      }
+      if (found) next.set(url, found);
+    }
+    inheritedScripts.clear();
+    next.forEach((v, k) => inheritedScripts.set(k, v));
+  } catch (err) {
+    console.warn('[responses] the scripts shown on comments could not be worked out (' + (err && err.name || 'error') + ')');
+  } finally { await s.close(); }
+}
+setTimeout(() => { refreshInherited(); }, 3000).unref();
+setInterval(() => { refreshInherited(); }, 10 * 60 * 1000).unref();
 // What has changed since `since` (ms): every response or hub written since
 // then, the node each answers, and anything removed since then.
 async function corpusSince(since) {
@@ -2640,9 +2697,17 @@ function serializeProps(props) {
 function serializeEntity(entity) {
   if (!entity || typeof entity !== 'object') return entity;
   if (Array.isArray(entity.labels)) {
+    const properties = serializeProps(entity.properties);
+    // A comment on a module node goes out with the script above it: see
+    // inheritedScripts. The database is not touched.
+    const inh = properties.source === responsePublish.SOURCE && typeof properties.url === 'string' && inheritedScripts.get(properties.url);
+    if (inh && typeof properties.text === 'string' && !SCRIPT_START.test(properties.text)) {
+      properties.text = properties.text.replace(/\s+$/, '') + '\n\n' + inh.script + '\n';
+      properties.script_from = inh.from;
+    }
     return {
       labels: entity.labels,
-      properties: serializeProps(entity.properties),
+      properties,
       elementId: entity.elementId ?? entity.identity.toString(),
     };
   }
