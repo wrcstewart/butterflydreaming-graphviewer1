@@ -139,6 +139,7 @@
       trial_open:       'Curator: the response trial page is not open in this browser, or is not following BD. Nothing was sent to the server. Your words are waiting for it and will be tried when it opens:',
       trial_open_link:  'Open the response trial page',
       trial_settings:   'The settings now showing in the module went with it.',
+      trial_old:        'Curator: the response trial page took your words but NOT the settings, because it is an old copy of the page. Reload the response trial page, then press Send here again.',
     },
 
     // WHAT THE CHECKS FOUND (increment 3, 2026-12-20). Shown under the box as

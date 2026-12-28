@@ -804,7 +804,9 @@ function offerToTrial(node, text, otherwise, script) {
     channel.onmessage = (e) => {
       const d = e.data;
       if (!d || d.id !== id) return;
-      if (d.type === 'response_taken') finish('trial_taken');
+      // The settings went, but the trial page does not say it has them: it
+      // is a copy from before it learned to take them.
+      if (d.type === 'response_taken') finish(script && d.script !== true ? 'trial_old' : 'trial_taken');
       else if (d.type === 'response_not_taken') finish('trial_' + d.why);
     };
     channel.postMessage({ type: 'response', id, uuid: node, text, script: script || null });

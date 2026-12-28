@@ -6,6 +6,17 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-28 — an old copy of the trial page left the settings behind (build 2026-12-28e, RED)
+
+- **What happened.** The author responded from Create and published; the node had his words and no
+  script. The private record shows no settings reached the server. BD's box sends them (driven again,
+  with the picture paused); a trial page loaded before it learned to take settings takes the words and
+  silently drops the rest.
+- **So it cannot be silent again:** the trial page answers `response_taken` with `script: true` when it
+  holds the settings; if the box sent settings and the answer does not say so, the status reads that the
+  trial page is an old copy, reload it and send again (`trial_old`). The Publish prompt now ends with
+  "WITH ITS SETTINGS" or "WORDS ONLY" and why.
+
 ## 2026-12-28 — Pause / Play for a drifting module; Respond pauses it (build 2026-12-28b, RED)
 
 - **The author's design.** "The angle variants are true variations because they can produce very different

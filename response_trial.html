@@ -338,7 +338,11 @@
     const line = el('p', 'found', '');
     line.setAttribute('role', 'status');
     btn.addEventListener('click', async () => {
-      if (!window.confirm('Publish this version on BD, for every reader, as “' + w.name + '”, with the time added?')) return;
+      const m = last && last.result && last.result.media;
+      const what = !m ? 'WORDS ONLY: no settings came with this response.'
+                 : m.ok && !m.same ? 'WITH ITS SETTINGS: a module node of its own.'
+                 : 'WORDS ONLY: the settings are the same as the node\'s own.';
+      if (!window.confirm('Publish this version on BD, for every reader, as “' + w.name + '”, with the time added?\n\n' + what)) return;
       const all = Array.from(document.querySelectorAll('button.publish'));
       all.forEach((x) => { x.disabled = true; });
       line.textContent = 'Publishing…';
@@ -615,7 +619,10 @@
     showChosen();
     textEl.value = d.text.slice(0, 5000);
     holdScript(d.script);
-    try { channel.postMessage({ type: 'response_taken', id: d.id }); } catch (_) { return; }
+    // `script` true: this page has the settings that came with it. BD's box
+    // checks: a copy of this page from before 2026-12-28 takes the words and
+    // silently leaves the settings behind (it happened to the author).
+    try { channel.postMessage({ type: 'response_taken', id: d.id, script: !!heldScript }); } catch (_) { return; }
     followedEl.textContent = '✔ A response sent from BD\'s box was brought here and is being tried.';
     run();
   }
