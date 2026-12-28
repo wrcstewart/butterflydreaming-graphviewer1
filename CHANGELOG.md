@@ -13,7 +13,13 @@ The full commit history in `git log` is authoritative; this file is the friendli
   drifting). BD asks the module (`bd_snapshot`), the module answers with a PNG (`bd_snapshot_result`; the
   3D module draws and reads in one task, or WebGL gives an empty picture), and the page saves it as
   `<node name>_<date>-<time>.png`. PNG, not JPEG: JPEG is always lossy. Nothing goes to the server. Both
-  wrappers relay both messages. The picture is the size it is on screen; a larger render is not built.
+  wrappers relay both messages.
+- **4K, the only size (the author, build 2026-12-28h RED).** The module answers with a Blob, 4096 pixels
+  square (2048 if the browser cannot hold that). The 2D Kolam DRAWS THE PICTURE AGAIN through a scaled
+  context (`exportPicture`; the last render's string and settings are kept in `lastDraw`), so lines stay
+  sharp and keep their weight in proportion; the screen's thin border is left out. The 3D Kolam renders
+  at 4096 and puts the screen size back; its lines stay one pixel wide, so they are finer at 4K (his
+  word: "we will see how it looks"). Kolam_001 at 4K is an 18 MB file; Kolam3D_001 under 1 MB.
 - **A comment on a module node is sent to the page with the nearest script above it** (`inheritedScripts`,
   `refreshInherited`, `serializeEntity` in server.js; `script_from` names the source). The database keeps
   the comment as words only. Worked out at start, every ten minutes and before every `corpus_updated`.

@@ -2582,7 +2582,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-28g' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-28h' };
 
 let bdViewTitleText = '';
 
@@ -17658,10 +17658,13 @@ async function init() {
     // and i think user might want to keep"). #snap-btn shows while the
     // picture is STILL: Drift paused, or a module with a settings table that
     // is not drifting at all. It asks the module ({ type: 'bd_snapshot' });
-    // the module answers { type: 'bd_snapshot_result', dataUrl } with a PNG
-    // (he suggested "uncompressed jpeg": JPEG is always lossy, PNG is the
-    // lossless one), which is saved as <node name>_<date>-<time>.png. Nothing
-    // goes to the server. Both wrappers relay both messages.
+    // the module answers { type: 'bd_snapshot_result', blob, width, height }
+    // with a PNG (he suggested "uncompressed jpeg": JPEG is always lossy, PNG
+    // is the lossless one) 4096 pixels square, drawn again at that size by
+    // the module (his choice: "just stick to 4k as the only option"; 2048
+    // where a phone cannot hold 4096). It is saved as
+    // <node name>_<date>-<time>.png. Nothing goes to the server. Both
+    // wrappers relay both messages.
     const snapBtn = document.getElementById('snap-btn');
     let nodeName = '', snapWaiting = null;
     const still = () => {
@@ -17681,18 +17684,17 @@ async function init() {
       const f = frame();
       if (snapWaiting || !f || !f.contentWindow) return;
       snapBtn.disabled = true;
-      snapWaiting = setTimeout(() => snapDone('Could not save'), 4000);
+      snapBtn.textContent = 'Saving…';
+      snapWaiting = setTimeout(() => snapDone('Could not save'), 30000);   // a 4K picture of a deep grammar takes seconds
       try { f.contentWindow.postMessage({ type: 'bd_snapshot' }, '*'); } catch (_) { snapDone('Could not save'); }
     });
     window.addEventListener('message', (e) => {
       const d = e && e.data, f = frame();
       if (!d || d.type !== 'bd_snapshot_result' || !snapWaiting || !f || e.source !== f.contentWindow) return;
-      if (typeof d.dataUrl !== 'string' || d.dataUrl.indexOf('data:image/png;base64,') !== 0 || d.dataUrl.length < 200) { snapDone('Could not save'); return; }
+      if (!(d.blob instanceof Blob) || d.blob.type !== 'image/png' || d.blob.size < 500) { snapDone('Could not save'); return; }
       try {
-        const bin = atob(d.dataUrl.slice(22));
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        const url = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
+        const bytes = { length: d.blob.size };
+        const url = URL.createObjectURL(d.blob);
         const t = new Date(), two = (n) => String(n).padStart(2, '0');
         const stamp = t.getFullYear() + two(t.getMonth() + 1) + two(t.getDate()) + '-' + two(t.getHours()) + two(t.getMinutes()) + two(t.getSeconds());
         const base = (stripBdPrefix(nodeName).replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40)) || 'ButterflyDreaming';

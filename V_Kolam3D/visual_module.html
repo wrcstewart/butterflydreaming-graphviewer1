@@ -527,8 +527,8 @@
          reads as one colour at a glance.
          K3D_BUILD in the script carries the same rotation as a string and is
          logged at startup; bump BOTH on every change. */
-      border: 1px solid #2980b9;
-      color: #2980b9;
+      border: 1px solid #c0392b;
+      color: #c0392b;
       font-family: 'Courier New', Courier, monospace;
       font-size: 1.25rem;                      /* 2026-08-17 — glyph scales with the bigger button */
       padding: 0;
@@ -1402,7 +1402,7 @@
     const canvasWrapper  = document.querySelector('.canvas-wrapper');
     // The canary's authoritative half, bumped on every change to this file
     // together with the .step-btn colour above: red, then green, then blue.
-    const K3D_BUILD = '2026-12-28g';
+    const K3D_BUILD = '2026-12-28h';
     const controlPanel   = document.querySelector('.control-panel');
     const moduleLayout   = document.querySelector('.module-layout');
 
@@ -3569,16 +3569,33 @@
             window.parent.postMessage({ type: 'bd_script_response', script: storedText }, '*');
             break;
           }
-          // SAVE IMAGE (2026-12-28, the author): BD asks for the picture as it
-          // stands; it goes back as a PNG (lossless: thin bright lines on a
-          // dark ground are what JPEG smears). A transparent background stays
-          // transparent.
+          // SAVE IMAGE (2026-12-28, the author): BD asks for the picture; it
+          // goes back as a PNG, 4096 pixels square ("just stick to 4k as the
+          // only option"), rendered at that size and then put back to the
+          // screen's. Drawn and read in ONE task: a WebGL canvas is cleared
+          // once the frame has been shown, and read later it is empty.
+          // THE LINES STAY ONE PIXEL WIDE (see the note at LineBasicMaterial),
+          // so at 4K they are finer against the picture than on screen: the
+          // author knows, "we will see how it looks".
+          //   -> { type: 'bd_snapshot_result', blob, width, height }, blob null on failure.
           case 'bd_snapshot': {
-            let dataUrl = '';
-            // Drawn and read in ONE task: a WebGL canvas is cleared once the
-            // frame has been shown, and read later it gives an empty picture.
-            try { draw(); dataUrl = renderer.domElement.toDataURL('image/png'); } catch (_) {}
-            postToParent({ type: 'bd_snapshot_result', dataUrl, width: renderer ? renderer.domElement.width : 0, height: renderer ? renderer.domElement.height : 0 });
+            const answer = (blob, side) => postToParent({ type: 'bd_snapshot_result', blob, width: side, height: side });
+            const restore = () => { try { renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); updateCanvasSize(); placeCamera(); draw(); } catch (_) {} };
+            const attempt = (sides) => {
+              if (!sides.length || !renderer) { answer(null, 0); return; }
+              const side = sides[0];
+              try {
+                renderer.setPixelRatio(1);
+                renderer.setSize(side, side, false);     // false: the box on the page keeps its size
+                draw();
+                const made = renderer.domElement.width === side;
+                renderer.domElement.toBlob((b) => {
+                  if (made && b && b.size > 500) answer(b, side); else attempt(sides.slice(1));
+                }, 'image/png');
+              } catch (_) { attempt(sides.slice(1)); return; }
+              finally { restore(); }
+            };
+            attempt([4096, 2048]);
             break;
           }
           case 'bd_pause': {
@@ -3677,7 +3694,7 @@
     });
 
     console.log('[module3d] V_Kolam3D build ' + K3D_BUILD +
-                ' — the stepper +/- buttons are BLUE #2980b9, in step with BD and DroneFrac.');
+                ' — the stepper +/- buttons are RED #c0392b, in step with BD and DroneFrac.');
     try { document.body.dataset.k3dBuild = K3D_BUILD; } catch (_) {}
 
     postToParent({ type: 'BD_READY' });

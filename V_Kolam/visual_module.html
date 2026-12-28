@@ -1459,6 +1459,43 @@
       ctx.restore();
     }
 
+    // ── SAVE IMAGE AT 4K (2026-12-28, the author: "just stick to 4k as the
+    // only option") ───────────────────────────────────────────────────────
+    // The picture is DRAWN AGAIN, not enlarged: the same path, through a
+    // context scaled up, so the lines stay sharp and their weight keeps its
+    // proportion to the picture. The same two steps as the screen (one
+    // sector on its own canvas, then stamped round the centre), so the
+    // framing, the clipping at the square's edge and the blending are the
+    // screen's. The thin border round the screen picture is left out.
+    //   exportPicture(side) -> a canvas `side` pixels square, or null.
+    let lastDraw = null;     // { result, params, side } from the last good render
+    function exportPicture(side) {
+      if (!lastDraw || !(lastDraw.side > 0)) return null;
+      const p = lastDraw.params;
+      const k = side / lastDraw.side;
+      const sector = document.createElement('canvas');
+      sector.width = side; sector.height = side;
+      const sctx = sector.getContext('2d');
+      sctx.scale(k, k);
+      renderTurtlePath(lastDraw.result, p, sctx);
+      const out = document.createElement('canvas');
+      out.width = side; out.height = side;
+      const o = out.getContext('2d');
+      if (!BD_TRANSPARENT_BG.test(String(p.background).trim())) {
+        o.fillStyle = p.background;
+        o.fillRect(0, 0, side, side);
+      }
+      const c = side / 2, turn = (2 * Math.PI) / p.symmetry;
+      o.translate(c, c);
+      for (let i = 0; i < p.symmetry; i++) { o.rotate(turn); o.drawImage(sector, -c, -c); }
+      return out;
+    }
+    // A canvas as a PNG, handed to `done` as a Blob (null if it could not be
+    // made: too large for this browser, or out of memory).
+    function canvasToPng(cv, done) {
+      try { cv.toBlob((b) => done(b && b.size > 500 ? b : null), 'image/png'); } catch (_) { done(null); }
+    }
+
     // ── Closure Checker ───────────────────────────────────────────────────────
     // Check if the path closes (end position ≈ start position).
     function checkClosure(startX, startY, endX, endY, step) {
@@ -1623,6 +1660,8 @@
 
         // Apply symmetry
         applySymmetry(offscreen, params.symmetry);
+        // Kept for Save image, which draws this same picture again, larger.
+        lastDraw = { result: lsystemResult, params: params, side: canvas.width };
 
         setStatus(depthHeld);   // 2026-08-17 — no "Ready" clutter; 2026-12-27 — but a held depth is said
 
@@ -1793,14 +1832,22 @@
             );
             break;
           }
-          // SAVE IMAGE (2026-12-28, the author): BD asks for the picture as it
-          // stands; it goes back as a PNG (lossless: thin bright lines on a
-          // dark ground are what JPEG smears). A transparent background stays
-          // transparent.
+          // SAVE IMAGE (2026-12-28, the author): BD asks for the picture; it
+          // goes back as a PNG (lossless: thin bright lines on a dark ground
+          // are what JPEG smears), 4096 pixels square, drawn again at that
+          // size (exportPicture). A phone that cannot hold that is given
+          // 2048. A transparent background stays transparent.
+          //   -> { type: 'bd_snapshot_result', blob, width, height }, blob null on failure.
           case 'bd_snapshot': {
-            let dataUrl = '';
-            try { dataUrl = canvas.toDataURL('image/png'); } catch (_) {}
-            postToParent({ type: 'bd_snapshot_result', dataUrl, width: canvas.width, height: canvas.height });
+            const answer = (blob, side) => postToParent({ type: 'bd_snapshot_result', blob, width: side, height: side });
+            const attempt = (sides) => {
+              if (!sides.length) { answer(null, 0); return; }
+              let cv = null;
+              try { cv = exportPicture(sides[0]); } catch (_) { cv = null; }
+              if (!cv) { attempt(sides.slice(1)); return; }
+              canvasToPng(cv, (b) => { if (b) answer(b, sides[0]); else attempt(sides.slice(1)); });
+            };
+            attempt([4096, 2048]);
             break;
           }
           case 'bd_pause': {
