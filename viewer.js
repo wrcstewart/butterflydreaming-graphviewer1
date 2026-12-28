@@ -2582,7 +2582,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-28b' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-28c' };
 
 let bdViewTitleText = '';
 
@@ -17654,7 +17654,8 @@ async function init() {
     const paint = () => {
       if (!driftBtn) return;
       driftBtn.hidden = !offered();
-      driftBtn.textContent = paused ? '▶ Play' : '❚❚ Pause';
+      driftBtn.textContent = paused ? 'Drift ▶' : 'Drift ❚❚';   // the author, 2026-12-28: named for what it holds, not "Play", which on a sound module reads as the sound
+      driftBtn.title = paused ? 'The picture is held still. Press to let the drift run on.' : 'Hold the picture still: stops the settings that move by themselves (drift, camera speeds).';
       driftBtn.setAttribute('aria-pressed', paused ? 'true' : 'false');
     };
     const setPaused = (p) => {

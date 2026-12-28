@@ -15,7 +15,7 @@ The full commit history in `git log` is authoritative; this file is the friendli
 - **`#drift-btn`** sits on the bottom row where Copy Link sat. **Copy Link moved left**, immediately to the
   right of the reader count (placed by measuring the count, whose width changes). The button shows only
   while a module is on screen in Create and `BDMediaSettings.drifts(script)` is true (a rate in the
-  table's `clock` map is not 0). Paused is said by the label ("▶ Play") and by white-on-black inverted.
+  table's `clock` map is not 0). Paused is said by the label and by white-on-black inverted. LABEL (the author, later the same day, build 2026-12-28c GREEN): "Drift ❚❚" while moving, "Drift ▶" while held.
 - **The modules** (both Kolams) take `{ type: 'bd_pause', paused }`: their clocks stop, every rate stays in
   the script, a stepper still redraws, Play runs on from the held picture. The 3D module writes its
   camera's exact position into the script as it pauses (`camWriteScript`, lifted out of the camera tick).
