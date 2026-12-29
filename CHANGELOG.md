@@ -6,6 +6,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-29 — The curator's send publishes like a reader's; an email for every outcome (build 2026-12-29d, BLUE)
+
+- **The author:** "when i or a user press the last agree to send button in the panel it just does it but sends me an email to let me know what happened".
+- The curator's send now goes down the real path by default. The tick in the notice is turned round: "Send to the response trial page instead".
+- `response_mail.js` `notPublished()`: an email when a response is declined or held, with where and the reason code, no text. Published and referred already had theirs.
+
 ## 2026-12-29 — A disclaimer right at the start (build 2026-12-29c, GREEN)
 
 - **The author:** short and to the point, at the very start; and, as most sites have, a sentence that by continuing the reader agrees BD takes no responsibility for harmful effects.

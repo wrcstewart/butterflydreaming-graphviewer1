@@ -197,11 +197,12 @@ function build() {
   notice.appendChild(el('p', { class: 'rs-notice-timing' }, MSG.SEND_TIMING));
   const noticeMedia = el('p', { class: 'rs-notice-media', hidden: '' });
   notice.appendChild(noticeMedia);
-  // THE CURATOR ONLY (2026-12-29): his send goes to the trial page unless
-  // this is ticked; ticked, it goes the way a reader's does.
+  // THE CURATOR ONLY (2026-12-29): his send goes the way a reader's does
+  // and is published at once, unless this is ticked; ticked, it goes to the
+  // trial page as it did before.
   const asReaderLabel = el('label', { class: 'rs-as-reader', hidden: '' });
   const asReader = el('input', { type: 'checkbox' });
-  asReaderLabel.append(asReader, document.createTextNode(' ' + MSG.LABELS.as_reader));
+  asReaderLabel.append(asReader, document.createTextNode(' ' + MSG.LABELS.to_trial));
   notice.appendChild(asReaderLabel);
   const noticeWait = el('p', { class: 'rs-notice-wait', 'aria-live': 'polite' });
   const noticeRow = el('div', { class: 'rs-row' });
@@ -739,10 +740,11 @@ function onConfirm() {
   };
   // THE CURATOR ONLY: offer the words to the response trial page first, with
   // the settings on screen if a module is showing (settingsOnScreen).
-  // A READER, or the curator with "as a reader" ticked: the settings on
-  // screen go to the server with the words (2026-12-29).
+  // THE SERVER, for a reader and for the curator alike: the settings on
+  // screen go with the words (2026-12-29). The curator's tick sends it to
+  // the trial page.
   settingsOnScreen().then((script) => {
-    if (code && !els.asReader.checked) { offerToTrial(node, els.box.value, toServer, script); return; }
+    if (code && els.asReader.checked) { offerToTrial(node, els.box.value, toServer, script); return; }
     if (script) m.script = script;
     toServer();
   });

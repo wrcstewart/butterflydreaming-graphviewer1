@@ -105,8 +105,10 @@
     },
 
     LABELS: {
-      // The curator only: try the real path from BD's own box.
-      as_reader:      'Send as a reader would: checked, edited and published at once, with no trial page',
+      // The curator only. His send is published like any reader's (the
+      // author, 2026-12-29: "it just does it but sends me an email"); this
+      // tick sends it to the response trial page to study, publishing nothing.
+      to_trial:       'Send to the response trial page instead (nothing is published from here)',
       open_button:    'Respond',
       heading:        'Your response to:',
       placeholder:    'Write your response here',

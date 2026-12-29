@@ -451,6 +451,16 @@ async function chainOnce(item) {
   if (pub.outcome === 'published') tellCuratorPublished(pub.published, item.node, !!script);   // not awaited
   return pub;
 }
+// The email about a response that was declined or is held: where and why.
+async function tellCuratorNot(what, parent, reason) {
+  let under = '(a text with no name)';
+  const s = driver.session({ database: 'memgraph' });
+  try {
+    const r = await s.run('MATCH (n) WHERE n.url = $url RETURN n.name AS name, n.title AS title', { url: responsePublish.toUrl(parent) });
+    if (r.records.length) under = String(r.records[0].get('name') || r.records[0].get('title') || under);
+  } catch (_) { /* the email still goes */ } finally { await s.close(); }
+  return responseMailer.notPublished({ what, under, reason });
+}
 // The email about a published response: its name, what it is under, a link.
 async function tellCuratorPublished(uuid, parent, variation) {
   let name = 'An edited response', under = '(a text with no name)';
@@ -467,6 +477,7 @@ async function tellCuratorPublished(uuid, parent, variation) {
 }
 async function processByChain(item) {
   const r = await chainOnce(item);
+  if (r.outcome === 'declined') tellCuratorNot('declined', item.node, r.reason);   // not awaited
   if (r.outcome !== 'hold') return r;
   // HELD: kept on disk and tried again by retryHeld.
   try {
@@ -480,6 +491,7 @@ async function processByChain(item) {
     return { outcome: 'declined', reason: 'hold_failed', extra: { decided_by: 'chain' } };
   }
   console.log('[responses] a response is held (' + r.reason + '); it will be tried again');
+  tellCuratorNot('held', item.node, r.reason);         // not awaited
   return { outcome: 'held', reason: r.reason, extra: { decided_by: 'chain' } };
 }
 let retryingHeld = false;
@@ -500,6 +512,7 @@ async function retryHeld() {
         r = referToCurator(item, 'held_too_long');
       }
       writeHeld(readHeld().filter((x) => x.id !== h.id));
+      if (r.outcome === 'declined') tellCuratorNot('declined', h.node, r.reason);
       const rec = { date: new Date().toISOString().slice(0, 10), outcome: r.outcome, node_parent: responsePublish.toUrl(h.node),
                     reason: r.reason || null, after_hold: true, tries: (h.tries || 0) + 1,
                     versions: { checks: responseChecks.VERSION } };

@@ -140,7 +140,42 @@ function createMailer(mail, opts) {
     }
   }
 
-  return { enabled: on, notify, published };
+  // notPublished(info): "a response was NOT published" (the author,
+  // 2026-12-29: "sends me an email to let me know what happened"). For a
+  // response the chain declined, or is holding to try again. No text.
+  //   info.what    'declined' or 'held'.
+  //   info.reason  the reason code from the decision record.
+  //   info.under   the name of the node it answered.
+  async function notPublished(info) {
+    if (!on) return false;
+    const i = info || {};
+    const line = (v) => String(v || '').replace(/[\r\n]+/g, ' ').slice(0, 200);
+    const held = i.what === 'held';
+    try {
+      await getTransport().sendMail({
+        from: mail.user, to: mail.to,
+        subject: held ? 'ButterflyDreaming: a response is being held' : 'ButterflyDreaming: a response was not published',
+        text: [
+          held ? 'A response could not be read by every check, so it is held and will be tried again every few minutes.'
+               : 'A response was sent and was not published.',
+          '',
+          sentLine(o.now ? o.now() : new Date()),
+          'Where: under "' + line(i.under) + '"',
+          'Why: ' + line(i.reason),
+          '',
+          held ? 'You will get another email when it is published, declined or referred to you.' : 'Nothing was added to the graph.',
+          '',
+          'This message holds no part of the response.',
+          '',
+        ].join('\n') });
+      return true;
+    } catch (err) {
+      console.warn('[responses] the not-published email could not be sent (' + (err && (err.code || err.name) || 'error') + ')');
+      return false;
+    }
+  }
+
+  return { enabled: on, notify, published, notPublished };
 }
 
 module.exports = { createMailer, bodyFor, sentLine, SUBJECT, SUBJECT_PUBLISHED };
