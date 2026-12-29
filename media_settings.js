@@ -645,8 +645,16 @@
   // through the whole chain, rewording included, and calls again with
   // opts.texts: what the rewording gave, which then stands in the block.
   // Words over the cap, or emptied, are not offered: the node's own stay
-  // (noted 'text_kept'). Only the words count as a change: the pauses
-  // between them ("%%bd_pause") do not, and new words carry none.
+  // (noted 'text_kept'). Reworded words carry no pauses.
+  // PAUSES (the author, 2026-12-29: a reader may put them in; "If words are
+  // changed then it should be up to the reader to reinsert any desired
+  // pauses"; one pause at most 300 seconds). A "%%bd_pause N" line is a
+  // number, so it is checked here and no model reads it. They are taken
+  // ONLY where the words are the node's own, unchanged: the reader's pause
+  // lines, each from 0.1 to PAUSE_MAX seconds, at most PAUSES_MAX of them
+  // and PAUSE_TOTAL seconds in all (one over a limit is left out, noted
+  // 'pause_left_out'). With changed words every pause goes, and a reader
+  // who wants them answers the new node and puts them in.
   //   - the collage's own timing lines: "loop" and "duration" above the first
   //     piece, and those in a block that its module's table does not own;
   //   - new lines of words inside an ABC tune in a collage are left out (they
@@ -659,6 +667,44 @@
   const COLLAGE_MAX_BLOCKS = 12;
   const COLLAGE_TEXT_MAX = 1500;       // a reader's changed words, as sent
   const COLLAGE_TEXT_OUT_MAX = 3000;   // the reworded words, as published
+  const PAUSE_MAX = 300;          // seconds in one pause (viewer.js PAUSE_MAX_MS)
+  const PAUSES_MAX = 40;          // pauses in one block of words
+  const PAUSE_TOTAL = 1800;       // seconds of pause in one block
+  // textLines(block): what is inside the bracket, in order:
+  //   [{ words: line }] and [{ pause: seconds }] (seconds null if the line
+  //   is not an acceptable pause). Blank lines and other directives are left out.
+  function textLines(block) {
+    const out = [];
+    let inside = false;
+    for (const line of String(block || '').split('\n')) {
+      if (!inside) { if (/^%%bd_text[ \t]+\[[ \t]*$/.test(line)) inside = true; continue; }
+      if (line.trim() === '%%bd_]') break;
+      const p = /^\s*%%bd_pause\b[ \t]*(.*?)\s*$/.exec(line);
+      if (p) {
+        const v = /^(\d{1,3})(\.\d{1,2})?$/.test(p[1]) ? Number(p[1]) : NaN;
+        out.push({ pause: (v >= 0.1 && v <= PAUSE_MAX) ? v : null });
+      } else if (!/^\s*%%bd_/.test(line) && line.trim()) out.push({ words: line.trim() });
+    }
+    return out;
+  }
+  // withPauses(parentBlock, readerBlock) -> { block, changed, left_out }:
+  // the node's own words with the reader's pauses. `changed` false: the
+  // pauses are the node's own too, and `block` is the node's, untouched.
+  function withPauses(parentBlock, readerBlock) {
+    let n = 0, total = 0, leftOut = false;
+    const mine = [];
+    textLines(readerBlock).forEach((x) => {
+      if (x.words !== undefined) { mine.push(x.words); return; }
+      if (x.pause === null || n >= PAUSES_MAX || total + x.pause > PAUSE_TOTAL) { leftOut = true; return; }
+      n += 1; total += x.pause;
+      mine.push('%%bd_pause ' + String(Math.round(x.pause * 100) / 100));
+    });
+    const own = textLines(parentBlock).filter((x) => x.words !== undefined || x.pause !== null)
+                  .map((x) => (x.words !== undefined ? x.words : '%%bd_pause ' + String(Math.round(x.pause * 100) / 100)));
+    if (mine.join('\n') === own.join('\n')) return { block: parentBlock, changed: false, left_out: leftOut };
+    const put = withBody(parentBlock, mine.join('\n'));
+    return put ? { block: put, changed: true, left_out: leftOut } : { block: parentBlock, changed: false, left_out: leftOut };
+  }
   // textBody(block): the words of a "%%bd_text [ ... %%bd_]" block, a line
   // each, directive lines (pauses) left out.
   function textBody(block) {
@@ -714,7 +760,14 @@
       const pb = P.blocks[i], rb = R.blocks[i];
       if (pb.id === 'text') {
         const mine = textBody(rb.script);
-        if (mine === textBody(pb.script)) { out.push(pb.script); continue; }
+        if (mine === textBody(pb.script)) {
+          // The node's own words: the reader's pauses may stand among them.
+          const wp = withPauses(pb.script, rb.script);
+          if (wp.left_out) note('pause_left_out');
+          if (wp.changed) changed.push('pauses');
+          out.push(wp.block);
+          continue;
+        }
         if (!mine || mine.length > COLLAGE_TEXT_MAX) { note('text_kept'); out.push(pb.script); continue; }
         const k = texts.length;
         texts.push({ text: mine });

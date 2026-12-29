@@ -6,6 +6,14 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-29 — A reader may set the pauses in a collage's words; one pause up to 300 seconds (build 2026-12-29k, RED)
+
+- **The author:** "If words are changed then it should be up to the reader to reinsert any desired pauses"; "Make max single pause time 300 seconds ... to allow for proper meditation."
+- `viewer.js`: one `%%bd_pause` may now last 300 seconds (was 60).
+- `media_settings.js` `withPauses`: where a collage's words are the node's own, unchanged, the reader's pause lines are taken: each 0.1 to 300 seconds, at most 40, at most 30 minutes in all. One over a limit is left out. No model reads them: a pause is a number. Where the words are changed and reworded, every pause goes.
+- `response_publish.js`: a published pause may have a fraction.
+- Checked on the live server: the Settling Meditation with one pause made 120 seconds and one 999 gave a variation with the first kept and the second left out, the words untouched. 164 tests pass.
+
 ## 2026-12-29 — A collage's changed words are reworded like any response (build 2026-12-29j, BLUE)
 
 - **The author:** "why is the text node part of a collage being enforced not to vary"; "Treat the collage text exactly as the ordinary text ie reword it. If it has not actually changed then do not reword it"; "Make the cap 1500 char". This replaces his 27 December decision that a collage's words stay the node's own.

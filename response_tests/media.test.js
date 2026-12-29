@@ -429,7 +429,6 @@ test('collage: changed words are handed back, and stand only as the rewording ga
   // Unchanged words are not offered; nor is a change to the pauses alone; nor words over the cap, nor none.
   assert.deepStrictEqual(MS.check(COLLAGE, COLLAGE).texts, []);
   assert.deepStrictEqual(MS.check(COLLAGE.replace('%%bd_pause 4', '%%bd_pause 9'), COLLAGE).texts, []);
-  assert.strictEqual(MS.check(COLLAGE.replace('%%bd_pause 4', '%%bd_pause 9'), COLLAGE).same, true);
   const long = MS.check(COLLAGE.replace('Settle where you are.', 'y'.repeat(1501)), COLLAGE);
   assert.deepStrictEqual(long.texts, []); assert.deepStrictEqual(long.notes, ['text_kept']); assert.strictEqual(long.same, true);
   assert.strictEqual(MS.check(COLLAGE.replace('Settle where you are.', 'y'.repeat(1400)), COLLAGE).texts.length, 1);
@@ -443,4 +442,27 @@ test('deciding: a collage\'s changed words must have come through the chain', ()
   assert.deepStrictEqual(decide(w('refer', 'safety_distress')), { action: 'refer', reason: 'collage_text_safety_distress' });
   assert.deepStrictEqual(decide(w('failed', 'reword_failed')), { action: 'hold', reason: 'collage_text_failed' });
   assert.deepStrictEqual(decide(w('not_run')), { action: 'hold', reason: 'collage_text_not_screened' });
+});
+
+test('collage: a reader may set the pauses among the node\'s own words, and only there', () => {
+  const p = MS.check(COLLAGE.replace('%%bd_pause 4', '%%bd_pause 300').replace("It's only a screen.", "It's only a screen.\n%%bd_pause 2.5"), COLLAGE);
+  assert.strictEqual(p.same, false); assert.deepStrictEqual(p.changed, ['pauses']); assert.deepStrictEqual(p.texts, []);
+  assert.match(p.script, /Settle where you are\.\n%%bd_pause 300\nIt's only a screen\.\n%%bd_pause 2\.5\n%%bd_\]/);
+  assert.strictEqual(RP.scriptCollage(p.script), 'collage'); assert.strictEqual(MS.check(p.script, p.script).same, true);
+  // The same pauses, written differently or with blank lines: nothing has changed.
+  assert.strictEqual(MS.check(COLLAGE.replace('%%bd_pause 4', '\n  %%bd_pause 4.0  \n'), COLLAGE).same, true);
+  // A pause that is not acceptable is left out; the rest stands.
+  for (const bad of ['301', '0', '-3', 'lots', '1e2', '4 %%bd_module x', '12.345']) {
+    const r = MS.check(COLLAGE.replace('%%bd_pause 4', '%%bd_pause ' + bad), COLLAGE);
+    assert.deepStrictEqual(r.notes, ['pause_left_out'], bad); assert.ok(!/bd_pause/.test(r.script), bad);
+    assert.strictEqual(RP.scriptCollage(r.script), 'collage');
+  }
+  // At most 40 pauses, and 30 minutes in all.
+  const many = MS.check(COLLAGE.replace('%%bd_pause 4', Array(45).fill('%%bd_pause 1').join('\n')), COLLAGE);
+  assert.strictEqual((many.script.match(/^%%bd_pause /gm) || []).length, 40); assert.deepStrictEqual(many.notes, ['pause_left_out']);
+  const longs = MS.check(COLLAGE.replace('%%bd_pause 4', Array(8).fill('%%bd_pause 300').join('\n')), COLLAGE);
+  assert.strictEqual((longs.script.match(/^%%bd_pause /gm) || []).length, 6);
+  // With changed words the pauses go: the reworded words stand alone.
+  const both = MS.check(COLLAGE.replace('Settle where you are.', 'Sit down.').replace('%%bd_pause 4', '%%bd_pause 20'), COLLAGE, { texts: ['The reader says to sit.'] });
+  assert.deepStrictEqual(both.changed, ['text']); assert.ok(!/bd_pause/.test(both.script));
 });

@@ -2096,7 +2096,9 @@ const SPEAK_VOICE = (() => {
 // strip, in a private-use character no corpus text contains, and split out
 // afterwards.
 const PAUSE_MARK   = '\uE000';
-const PAUSE_MAX_MS = 60000;   // a typo'd "%%bd_pause 600" must not freeze a reading
+// 300 s since 2026-12-29 (was 60): the author, "to allow for proper meditation".
+// The same figure is PAUSE_MAX in media_settings.js (a reader's pause).
+const PAUSE_MAX_MS = 300000;  // a typo'd "%%bd_pause 6000" must not freeze a reading
 
 // Splits marked text into segments, each carrying the silence that FOLLOWS it.
 //
@@ -2597,7 +2599,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-29j' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-29k' };
 
 let bdViewTitleText = '';
 

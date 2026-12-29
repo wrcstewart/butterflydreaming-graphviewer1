@@ -161,7 +161,7 @@ function scriptCollage(script) {
     if (inBlock) {
       if (l === '%%bd_]') inBlock = null;
       else if (/[<>{}]/.test(l)) return null;
-      else if (/^%%bd_/.test(l) && !(inBlock === 'text' && /^%%bd_pause \d{1,3}$/.test(l))) return null;
+      else if (/^%%bd_/.test(l) && !(inBlock === 'text' && /^%%bd_pause \d{1,3}(\.\d{1,2})?$/.test(l))) return null;
       continue;
     }
     if (l === '') continue;

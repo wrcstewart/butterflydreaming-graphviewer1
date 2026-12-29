@@ -439,6 +439,7 @@
   // response (r.media; see /api/response-trial in server.js).
   const MEDIA_NOTE = { words_left_out: 'a line of words inside the tune (a title, composer, lyric or comment line) was left out: the screening took something from it, or it was too long',
                        text_kept: 'the changed words in the collage were not used (emptied, over 1500 characters, or not usable after rewording): the node\'s own words stand',
+                       pause_left_out: 'a pause was left out: not a number from 0.1 to 300 seconds, or more than 40 pauses, or more than 30 minutes of pause in all',
                        text_reworded: 'the reader changed the words in the collage: they went through the whole chain and stand reworded, as a response would',
                        words_kept: 'new words inside the tune came through the screening and are kept in their places',
                        depth_held: 'the grammar would be too long at the depth asked for, so the depth was held lower, as the module itself does' };
