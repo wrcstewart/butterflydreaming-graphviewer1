@@ -2590,7 +2590,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-29f' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-29g' };
 
 let bdViewTitleText = '';
 
@@ -17691,6 +17691,7 @@ async function init() {
       const MS = window.BDMediaSettings;
       if (!document.body.classList.contains('player-active') || !MS || !liveScript) return false;
       if (MS.several(liveScript) || !MS.knows(MS.moduleOf(liveScript))) return false;
+      if (MS.pictures && !MS.pictures(liveScript)) return false;      // a music module has no picture to save
       return paused || !MS.drifts(liveScript);
     };
     const snapDone = (label) => {

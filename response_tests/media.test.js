@@ -87,8 +87,8 @@ test('settings: a grammar too long at the depth asked has its depth held, as the
 test('settings: the module must be the parent\'s, and must be one with a table', () => {
   assert.strictEqual(MS.check(SEED.replace('bd_V_Kolam', 'bd_V_Kolam3D'), SEED).reason, 'wrong_module');
   assert.strictEqual(MS.check(SEED.replace('%%bd_module bd_V_Kolam\n', ''), SEED).reason, 'no_module');
-  const abc = '%%bd_module bd_M_ABC\n%%bd_p_loop true';
-  assert.strictEqual(MS.check(abc, abc).reason, 'unknown_module');
+  const other = '%%bd_module bd_M_Something\n%%bd_p_loop true';
+  assert.strictEqual(MS.check(other, other).reason, 'unknown_module');
   assert.strictEqual(MS.check('x'.repeat(7000), SEED).reason, 'too_big');
   assert.strictEqual(MS.knows('bd_V_Kolam3D'), true); assert.strictEqual(MS.knows('constructor'), false);
 });
@@ -251,4 +251,67 @@ test('the published email says what and where, and shows a response only when it
   assert.match(sent.text, /Why: judge_spam/); assert.match(sent.text, /Buy things\./);
   await m.notPublished({ what: 'held', under: 'U', reason: 'safety_failed', text: null });
   assert.match(sent.text, /not shown/); assert.match(sent.subject, /being held/);
+});
+
+// ── The music modules (2026-12-29): Fractal music, Drone, ABC ──
+const FRACTAL = '%%bd_module bd_M_Fractal\n%%bd_axiom X\n%%bd_rule X: FYFX+F+YFXFY-F-XFYFX\n%%bd_rule Y: FXFY-F-XFYFX+F+YFXFY\n%%bd_p_iterations 5\n%%bd_p_start_at 0.0\n%%bd_angle 90\n%%bd_p_scale min_pentatonic\n%%bd_root C,\n%%bd_p_step_seconds 0.2\n%%bd_p_reverb_wet 0.35\n%%bd_p_loop false\n%%bd_offset2 30';
+const DRONE = '%%bd_module bd_M_DroneFrac\n%%bd_p_sample synth_pad_a2\n%%bd_axiom X\n%%bd_rule X: FYFX+F+YFXFY-F-XFYFX\n%%bd_rule Y: FXFY-F-XFYFX+F+YFXFY\n%%bd_angle 90\n%%bd_p_iterations 6\n%%bd_p_offsetCH2 100\n%%bd_p_ch2_cents 1700\n%%bd_p_loop true\n%%bd_p_volume 0.00';
+const ABC = '%%bd_module bd_M_ABC\n%%bd_p_reverb_wet 0.35\n%%bd_p_chorus_wet 0.3\n%%bd_p_loop true\n%%bd_p_loop_gap 6\n%%bd_score [\nX:1\nT:Dream Fragment\nM:4/4\nL:1/8\nQ:1/4=60\nK:Amin\n|A2 B2 [CEA]4 d2|e4 [EAc]4|\n|A2 c2 e2 c2|A4 E4|\n%%bd_]';
+test('music: each seed is unchanged by its own table, and a rebuilt script can be published', () => {
+  for (const s of [FRACTAL, DRONE, ABC]) {
+    const r = MS.check(s, s);
+    assert.strictEqual(r.ok, true); assert.strictEqual(r.same, true);
+    assert.strictEqual(r.script.split('\n').length, s.split('\n').length);
+    assert.strictEqual(RP.scriptModule(r.script), MS.moduleOf(s));
+    assert.strictEqual(MS.drifts(s), false); assert.strictEqual(MS.pictures(s), false);
+  }
+  assert.strictEqual(MS.pictures(SEED), true);
+});
+test('music: Fractal and Drone take numbers, choices and any grammar from F + - X Y Z A B', () => {
+  assert.deepStrictEqual(MS.check(set(FRACTAL, 'reverb_wet', '0.6'), FRACTAL).changed, ['reverb_wet']);
+  const g = MS.check(FRACTAL.replace('rule X: FYFX+F+YFXFY-F-XFYFX', 'rule X: F+X-F'), FRACTAL);
+  assert.deepStrictEqual(g.changed, ['score']); assert.match(g.script, /^%%bd_rule X: F\+X-F$/m); assert.match(g.script, /^%%bd_axiom X$/m);
+  assert.strictEqual(RP.scriptModule(g.script), 'bd_M_Fractal');
+  assert.strictEqual(MS.check(FRACTAL.replace('rule X: FYFX+F+YFXFY-F-XFYFX', 'rule X: HELLO'), FRACTAL).reason, 'grammar_symbol');
+  assert.strictEqual(MS.check(FRACTAL.replace('rule X: FYFX+F+YFXFY-F-XFYFX', 'rule X: F[+F]'), FRACTAL).reason, 'grammar_symbol');   // no brackets in music
+  assert.strictEqual(MS.check(FRACTAL.replace('rule Y: ', 'rule Q: '), FRACTAL).reason, 'grammar_symbol');
+  assert.deepStrictEqual(MS.check(FRACTAL.replace('root C,', "root D#''"), FRACTAL).changed, ['root']);
+  for (const [name, bad] of [['root', 'http'], ['iterations', '99'], ['scale', 'whole_tone'], ['angle', '0']]) {
+    const r = MS.check(set(FRACTAL, name, bad), FRACTAL);
+    assert.strictEqual(r.same, true, name); assert.deepStrictEqual(r.notes, ['fell_back:' + name]);
+  }
+  const d = MS.check(set(set(DRONE, 'offsetCH2', '150'), 'volume', '-6'), DRONE);
+  assert.deepStrictEqual(d.changed, ['offsetCH2', 'volume']); assert.strictEqual(RP.scriptModule(d.script), 'bd_M_DroneFrac');
+});
+test('music: a Drone sample is a name on BD\'s own list and nothing else', () => {
+  const list = MS.MODULES.bd_M_DroneFrac.settings.find((s) => s.name === 'sample').list;
+  assert.ok(Array.isArray(list) && list.length >= 10 && list.indexOf('synth_pad_a2') !== -1);
+  const other = list.find((x) => x !== 'synth_pad_a2');
+  assert.deepStrictEqual(MS.check(set(DRONE, 'sample', other), DRONE).changed, ['sample']);
+  for (const bad of ['not_on_the_list', 'https://example.com/a.mp3', '../../config', 'A B']) {
+    const r = MS.check(set(DRONE, 'sample', bad), DRONE);
+    assert.strictEqual(r.same, true, bad); assert.match(r.script, /^%%bd_p_sample synth_pad_a2$/m);
+  }
+});
+test('music: an ABC tune passes only if every piece is recognised; new words are left out', () => {
+  const tune = (from, to) => ABC.replace(from, to);
+  const more = MS.check(tune('|A2 c2 e2 c2|A4 E4|', '|A2 c2 e2 c2|A4 E4|\n|"Am"G2 ^F2 (3efg z2|[CEG]8|]'), ABC);
+  assert.deepStrictEqual(more.changed, ['score']); assert.match(more.script, /\|"Am"G2 \^F2 \(3efg z2\|\[CEG\]8\|\]/);
+  assert.strictEqual(RP.scriptModule(more.script), 'bd_M_ABC');
+  assert.match(more.script, /^T:Dream Fragment$/m);                    // the node's own title stays
+  const title = MS.check(tune('T:Dream Fragment', 'T:Meet me at nine'), ABC);
+  assert.deepStrictEqual(title.notes, ['words_left_out']); assert.ok(!/Meet me/.test(title.script));
+  assert.match(title.script, /^X:1\nT:Dream Fragment$/m); assert.strictEqual(title.same, true);      // the node's own title stays
+  const lyric = MS.check(tune('K:Amin', 'K:Amin\nw: call me on this number\n% a note to a friend\n%%MIDI program 1\nN: see x.y/z'), ABC);
+  assert.ok(!/call me|friend|MIDI|x\.y/.test(lyric.script)); assert.strictEqual(lyric.same, true);
+  for (const [from, to, why] of [
+    ['|A2 c2 e2 c2|A4 E4|', '|A2 c2 hello there|', 'abc_symbol'], ['|A2 c2 e2 c2|A4 E4|', '|A2 "see my site" c2|', 'abc_symbol'],
+    ['|A2 c2 e2 c2|A4 E4|', '|A2>c2|', 'abc_symbol'], ['Q:1/4=60', 'Q:1/4=900', 'abc_header'], ['M:4/4', 'M:lots', 'abc_header'],
+    ['K:Amin', 'K:Hmin', 'abc_header'], ['K:Amin\n', '', 'abc_no_key']]) {
+    assert.strictEqual(MS.check(tune(from, to), ABC).reason, why, to);
+  }
+  assert.strictEqual(MS.check(tune('|A2 c2 e2 c2|A4 E4|', '|A2 c2 e2 c2|A4 E4|\n' + '|A8 B8 c8 d8|\n'.repeat(400)), ABC).reason, 'abc_too_big');
+  assert.strictEqual(MS.check(tune('Q:1/4=60', 'Q:1/4=20').replace('|A2 c2 e2 c2|A4 E4|', '|A8 B8 c8 d8|\n'.repeat(60)), ABC).reason, 'abc_too_long');
+  // Effects alone: a variation with the tune untouched.
+  assert.deepStrictEqual(MS.check(set(ABC, 'chorus_wet', '0.8'), ABC).changed, ['chorus_wet']);
 });

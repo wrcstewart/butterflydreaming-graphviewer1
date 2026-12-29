@@ -678,7 +678,9 @@ function showNotice() {
   els.noticeMedia.hidden = true;
   settingsOnScreen().then((script) => {
     const onModule = document.body.classList.contains('module-node');
-    els.noticeMedia.textContent = script ? MSG.MEDIA.kept : (onModule ? MSG.MEDIA.words_only : '');
+    let collage = false;
+    try { collage = !!window.BDMediaSettings && window.BDMediaSettings.several(String(window.BD_TOP_CARD_TEXT() || '')); } catch (_) {}
+    els.noticeMedia.textContent = script ? MSG.MEDIA.kept : collage ? MSG.MEDIA.collage : (onModule ? MSG.MEDIA.words_only : '');
     els.noticeMedia.hidden = !els.noticeMedia.textContent;
   });
   const paint = () => {
@@ -766,6 +768,11 @@ function onConfirm() {
 function settingsOnScreen() {
   const MS = window.BDMediaSettings;
   if (!MS || typeof window.BD_MODULE_ON_SCREEN !== 'function') return Promise.resolve(null);
+  // A COLLAGE NODE: words only for now (collages have no table). The module
+  // on screen there is one piece of the collage, not the node's own script.
+  try {
+    if (typeof window.BD_TOP_CARD_TEXT === 'function' && MS.several(String(window.BD_TOP_CARD_TEXT() || ''))) return Promise.resolve(null);
+  } catch (_) { /* go on and ask the module */ }
   return window.BD_MODULE_ON_SCREEN().then((script) => {
     if (typeof script !== 'string' || !script || script.length > MS.SCRIPT_MAX) return null;
     if (MS.several(script) || !MS.knows(MS.moduleOf(script))) return null;

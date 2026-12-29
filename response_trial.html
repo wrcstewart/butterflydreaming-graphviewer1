@@ -436,7 +436,8 @@
 
   // showMedia(r): what the server made of the settings that came with the
   // response (r.media; see /api/response-trial in server.js).
-  const MEDIA_NOTE = { depth_held: 'the grammar would be too long at the depth asked for, so the depth was held lower, as the module itself does' };
+  const MEDIA_NOTE = { words_left_out: 'new words inside the tune (a title, composer, lyric or comment line) were left out: only the node\'s own are kept',
+                       depth_held: 'the grammar would be too long at the depth asked for, so the depth was held lower, as the module itself does' };
   function showMedia(r) {
     const m = r.media;
     if (!m) return;

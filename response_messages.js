@@ -99,9 +99,10 @@
     // with the words (they are in Create). `words_only`: on a picture node
     // in Browse. `was_kept`: after sending.
     MEDIA: {
-      kept:       'The picture as you have set it now will be saved with your words.',
-      words_only: 'Only your words will be sent. To save your own version of the picture, choose Create, adjust it, and respond from there.',
-      was_kept:   'Your picture settings went with it.',
+      kept:       'The picture or sound as you have set it now will be saved with your words.',
+      words_only: 'Only your words will be sent. To save your own version of the picture or sound, choose Create, adjust it, and respond from there.',
+      was_kept:   'Your settings went with it.',
+      collage:    'Only your words will be sent. A collage cannot save its settings yet.',
     },
 
     LABELS: {
@@ -201,7 +202,7 @@
       too_short:        'A response needs at least 20 characters.',
       too_long:         'A response can be up to 5,000 characters. This one is longer.',
       not_open:         'Sending is not open yet. Your draft is saved on this device.',
-      setting_not_permitted: 'The settings showing in the picture could not be accepted. Change them, or respond from Browse to send your words alone. Your draft is saved on this device.',
+      setting_not_permitted: 'The settings you have made could not be accepted. Change them, or respond from Browse to send your words alone. Your draft is saved on this device.',
       could_not_send:   'This could not be sent. Your draft is saved on this device. Please try again later.',
       // Increment 3.
       received:           'Thank you. We have received your response.',

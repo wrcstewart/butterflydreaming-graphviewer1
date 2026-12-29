@@ -54,9 +54,15 @@
 //                   'depth_held' (the grammar was too long at that depth).
 //       -> { ok: false, reason } with reason one of REASONS.
 //
-// NOT HERE YET: the tables for Fractal music, Drone and ABC, and collages.
-// knows() says which are in (the Kolams 2026-12-27; Lorenz and Shan Shui
-// 2026-12-28).
+// THE MUSIC MODULES (2026-12-29). Fractal music and Drone carry their grammar
+// as "%%bd_axiom" and "%%bd_rule X: ..." LINES, not a score block; the same
+// symbol rules apply (F + - and the rewriting letters), and no depth is held
+// here because both modules already stop a grammar that grows too long.
+// Drone's `sample` takes only a name from BD's own list
+// (M_DroneFrac/sources/manifest.json, read on the server). ABC carries a
+// TUNE in its score block: see checkAbc.
+//
+// NOT HERE YET: collages. knows() says which modules are in.
 (function (root) {
   'use strict';
 
@@ -76,6 +82,11 @@
     grammar_size:     'the grammar is longer than is allowed',
     grammar_brackets: 'the square brackets in the grammar do not pair up',
     grammar_too_long: 'the grammar grows too long to draw even at its shallowest',
+    abc_too_big:      'the tune is longer than is allowed',
+    abc_header:       'a header line of the tune is not one we can accept',
+    abc_symbol:       'the tune has something in it that is not music we recognise',
+    abc_no_key:       'the tune has no key line (K:)',
+    abc_too_long:     'the tune would play for more than ten minutes',
   };
   const SCRIPT_MAX = 6000;                 // characters of script the page may send
   const GRAMMAR = { axiomMax: 64, rulesMax: 6, ruleMax: 48 };
@@ -83,6 +94,20 @@
   // n(name, min, max, dp): a number. c(name, list): a choice.
   const n = (name, min, max, dp) => ({ name, kind: 'number', min, max, dp: dp || 0 });
   const c = (name, list) => ({ name, kind: 'choice', list });
+  const b = (name) => ({ name, kind: 'choice', list: ['true', 'false'] });
+  // The effects every music module shares.
+  const EFFECTS = () => [n('reverb_wet', 0, 1, 2), n('reverb_decay', 0.1, 20, 1), n('vibrato_frequency', 0.5, 20, 1),
+                         n('vibrato_depth', 0, 1, 2), n('chorus_wet', 0, 1, 2), n('chorus_depth', 0, 1, 2)];
+  // BD's own list of Drone samples: the server reads it; a page has no list
+  // and takes any plain name (the server decides).
+  const SAMPLES = (() => {
+    if (!(typeof module !== 'undefined' && module.exports)) return null;
+    try {
+      const m = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'M_DroneFrac', 'sources', 'manifest.json'), 'utf8'));
+      const l = (m.samples || []).map((x) => String(x.id)).filter((x) => /^[a-z0-9_]{1,40}$/.test(x));
+      return l.length ? l : null;
+    } catch (_) { return null; }
+  })();
   const POW2 = (from, to) => { const a = []; for (let e = from; e <= to; e++) a.push(String(Math.pow(2, e))); return a; };
 
   // WHAT THE MODULE'S OWN CLOCK MOVES (2026-12-28). A drifting module moves
@@ -102,7 +127,38 @@
   //   Rule names may be F, f or a rewriting letter.
   const KOLAM_GRAMMAR = { turtle: 'Ff+-[]|', letters: 'XYZAB', names: 'FfXYZAB', depth: 'depth', minDepth: 1 };
 
+  // The grammar of Fractal music and Drone: lines, not a block. No depth
+  // setting is held: the modules stop a long grammar themselves.
+  const LINE_GRAMMAR = { lines: true, turtle: 'F+-', letters: 'XYZAB', names: 'FXYZAB' };
+
   const MODULES = {
+    bd_M_Fractal: {
+      sound: true,
+      settings: [
+        n('iterations', 5, 20), n('start_at', 0, 200, 1), n('angle', 1, 359),
+        c('scale', ['minor', 'major', 'min_pentatonic', 'blues']),
+        { name: 'root', kind: 'pattern', re: /^(?:[A-G][#b]?(?:,{1,3}|'{1,3})?|\d|1[01])$/ },
+        n('step_seconds', 0.1, 2, 1), n('vertical_time', 0, 2, 1),
+      ].concat(EFFECTS(), [b('loop'), n('loop_gap', 0, 30), n('offset2', 0, 200), n('offset3', 0, 200)]),
+      grammar: LINE_GRAMMAR,
+    },
+    bd_M_DroneFrac: {
+      sound: true,
+      settings: [
+        { name: 'sample', kind: 'listed', list: SAMPLES },
+        n('angle', 1, 359), n('iterations', 3, 8), n('start_at', 0, 200, 1), n('step_seconds', 0.05, 4, 2),
+        n('detune_span', 0, 24), c('scale', ['minor', 'major', 'min_pentatonic', 'maj_pentatonic', 'blues']),
+        n('grain_size', 0.02, 1, 2), n('grain_from_run', 0, 1, 2), n('offsetCH2', 0, 200),
+        n('ch2_level', -60, 6), n('ch2_cents', 0, 2400), n('overlap', 0, 0.5, 2),
+        n('playback_rate', 0.1, 2, 2), n('duration', 5, 300),
+      ].concat(EFFECTS(), [b('loop'), n('volume', -40, 6, 1), n('bass', -12, 12, 1), n('treble', -12, 12, 1), n('balance', -1, 1, 2)]),
+      grammar: LINE_GRAMMAR,
+    },
+    bd_M_ABC: {
+      sound: true,
+      settings: EFFECTS().concat([b('loop'), n('loop_gap', 0, 30)]),
+      abc: true,
+    },
     bd_V_Kolam: {
       settings: [
         n('symmetry', 1, 16), n('depth', 1, 5), n('step', 10, 9900, 2), n('angle', 0, 359),
@@ -179,7 +235,7 @@
   // Only directive lines are read. A block ("name [" ... "%%bd_]") is kept
   // whole under its name. The last line of a name wins, as in the modules.
   function read(script) {
-    const out = { module: null, values: Object.create(null), score: null };
+    const out = { module: null, values: Object.create(null), score: null, axiom: null, rules: [] };
     const lines = String(script || '').replace(/\r\n?/g, '\n').split('\n');
     for (let i = 0; i < lines.length; i++) {
       const m = /^%%bd_(p_)?([A-Za-z_0-9]+)[ \t]+(.*)$/.exec(lines[i]);
@@ -193,6 +249,8 @@
         continue;
       }
       if (name === 'module') { if (!out.module) out.module = val.split(/\s+/)[0]; continue; }
+      if (name === 'axiom') { out.axiom = val; continue; }
+      if (name === 'rule') { out.rules.push(val); continue; }
       out.values[name] = { raw: val, marked };
     }
     return out;
@@ -221,6 +279,14 @@
       if (setting.list.indexOf(s) !== -1) return s;
       return strict ? null : (s && /^[\w.#-]{1,40}$/.test(s) ? s : null);
     }
+    if (setting.kind === 'pattern') {
+      if (setting.re.test(s)) return s;
+      return strict ? null : (/^[\w#,']{1,12}$/.test(s) ? s : null);
+    }
+    if (setting.kind === 'listed') {
+      if (!/^[a-z0-9_]{1,40}$/.test(s)) return null;
+      return (!strict || !setting.list || setting.list.indexOf(s) !== -1) ? s : null;
+    }
     if (setting.kind === 'colour') {
       const low = s.toLowerCase();
       if (/^#[0-9a-f]{6}$/.test(low)) return low;
@@ -244,6 +310,22 @@
       if (k === -1) { g.rules.push([t, null]); continue; }      // not a rule: caught by checkGrammar
       g.rules.push([t.slice(0, k).trim(), t.slice(k + 1).trim()]);
     }
+    return g;
+  }
+  // The grammar of a module that writes it as lines (LINE_GRAMMAR):
+  // "%%bd_axiom X" and "%%bd_rule X: ...". null if the script has neither.
+  function readLines(r) {
+    if (r.axiom === null && !r.rules.length) return null;
+    const g = { axiom: r.axiom, rules: [] };
+    r.rules.forEach((val) => {
+      const k = val.indexOf(':');
+      if (k === -1) g.rules.push([val, null]); else g.rules.push([val.slice(0, k).trim(), val.slice(k + 1).trim()]);
+    });
+    // The last rule for a letter wins, as in the modules.
+    const last = new Map();
+    g.rules.forEach((x) => { if (x[1] !== null) last.set(x[0], x[1]); });
+    const bad = g.rules.filter((x) => x[1] === null);
+    g.rules = bad.concat(Array.from(last.entries()));
     return g;
   }
   function scoreText(g) {
@@ -277,14 +359,111 @@
   function rulesObject(g) { const o = {}; g.rules.forEach((r) => { if (r[1] !== null) o[r[0]] = r[1]; }); return o; }
 
   // Write a script from the table. values: { name: value }, marks: { name: bool }.
-  function write(id, values, marks, score) {
+  // `score`: the body of the score block (a Kolam grammar as text, or an
+  // ABC tune), or null. `gram`: a grammar written as lines, or null.
+  function write(id, values, marks, score, gram) {
     const lines = ['%%bd_module ' + id];
     MODULES[id].settings.forEach((s) => {
       if (values[s.name] === undefined || values[s.name] === null) return;
       lines.push('%%bd_' + (marks[s.name] ? 'p_' : '') + s.name + ' ' + values[s.name]);
     });
+    if (gram) {
+      lines.push('%%bd_axiom ' + gram.axiom);
+      gram.rules.forEach((x) => lines.push('%%bd_rule ' + x[0] + ': ' + x[1]));
+    }
     if (score !== null && score !== undefined) lines.push('%%bd_score [', score, '%%bd_]');
     return lines.join('\n');
+  }
+
+  // ── THE ABC ADD-ON (the author, 2026-12-27: "for abc only valid
+  // expressions"). A tune passes only if every piece of it is recognised.
+  //   Header lines kept: X: (a number), M: (metre), L: (note length),
+  //     Q: (tempo, 20 to 300), K: (key).
+  //   Words inside the tune (T: title, C: composer, w: W: lyrics, % comment
+  //     lines): kept ONLY where the node answered has the very same line.
+  //     A new or changed one is left out and noted ('words_left_out'): the
+  //     screening that would let a reader's own words stay is not built.
+  //   Dropped: "%%" lines, every other header letter.
+  //   Body: notes, rests, accidentals, octave marks, lengths, bar lines and
+  //     repeats, chords in square brackets, ties, slurs, tuplets, and chord
+  //     names in quotes. No "<" or ">" (BD's own script form forbids them).
+  //   One tune, at most ABC_MAX characters, at most ten minutes of playing.
+  const ABC_MAX = 4000;
+  const ABC_BODY = /^(?:"[A-G][#b]?(?:m|maj|min|dim|aug|sus)?\d{0,2}(?:\/[A-G][#b]?)?"|\[\|?|\|\]|\|\||\|:|:\||::|\|[12]?|\[[12]|\]|\(\d|[()]|-|[=^_]{1,2}(?=[A-Ga-g])|[A-Ga-g][,']{0,4}|[zx]|\d{1,2}(?:\/\d{0,2})?|\/{1,3}\d{0,2}|[ \t])/;
+  const tidyTune = (t) => String(t || '').replace(/\r\n?/g, '\n').split('\n').map((l) => l.replace(/\s+$/, '')).filter((l) => l.trim()).join('\n');
+  // abcSeconds(lines): a rough playing time, repeats counted twice.
+  function abcSeconds(lines) {
+    let unit = 1 / 8, bpm = 120, beat = 1 / 4, total = 0;
+    for (const line of lines) {
+      let m;
+      if ((m = /^L:\s*(\d+)\/(\d+)/.exec(line))) { unit = Number(m[1]) / Number(m[2]); continue; }
+      if ((m = /^Q:\s*(?:(\d+)\/(\d+)\s*=\s*)?(\d+)/.exec(line))) { if (m[1]) beat = Number(m[1]) / Number(m[2]); bpm = Number(m[3]); continue; }
+      if (/^[A-Za-z]:/.test(line) || line.charAt(0) === '%') continue;
+      let inChord = false, body = line.replace(/"[^"]*"/g, '');
+      const re = /(\[(?![|12]))|(\])|(?:[=^_]{0,2}[A-Ga-g][,']*|[zx])(\d*)(\/*)(\d*)/g;
+      while ((m = re.exec(body))) {
+        if (m[1]) { inChord = true; total += 1; continue; }        // a chord counts once, as one unit
+        if (m[2]) { inChord = false; continue; }
+        if (inChord) continue;
+        let len = m[3] ? Number(m[3]) : 1;
+        if (m[4]) len = len / (m[5] ? Number(m[5]) : Math.pow(2, m[4].length));
+        total += len;
+      }
+    }
+    const whole = total * unit;                                     // in whole notes
+    return 2 * whole / beat * 60 / Math.max(1, bpm);
+  }
+  // checkAbc(tune, parentTune) -> { ok: true, tune, notes } or { ok: false, reason }.
+  function checkAbc(tune, parentTune) {
+    const mine = tidyTune(tune), was = tidyTune(parentTune);
+    if (mine === was) return { ok: true, tune: was, notes: [] };
+    if (mine.length > ABC_MAX) return { ok: false, reason: 'abc_too_big' };
+    const parentLines = new Set(was.split('\n'));
+    const out = [], notes = [];
+    let key = false, tunes = 0;
+    for (const raw of mine.split('\n')) {
+      const line = raw.trim();
+      if (line.indexOf('%%') === 0) continue;
+      if (line.charAt(0) === '%' || /^[TCwW]:/.test(line)) {
+        if (parentLines.has(line)) out.push(line);
+        else if (notes.indexOf('words_left_out') === -1) notes.push('words_left_out');
+        continue;
+      }
+      const h = /^([A-Za-z]):\s*(.*)$/.exec(line);
+      if (h && !/^[A-Ga-g]:\|/.test(line)) {
+        const v = h[2].trim();
+        if (h[1] === 'X') { tunes += 1; if (tunes > 1) break; if (!/^\d{1,4}$/.test(v)) return { ok: false, reason: 'abc_header' }; out.push('X:' + v); continue; }
+        if (h[1] === 'M') { if (!/^(?:C\||C|\d{1,2}\/\d{1,2})$/.test(v)) return { ok: false, reason: 'abc_header' }; out.push('M:' + v); continue; }
+        if (h[1] === 'L') { if (!/^1\/(?:1|2|4|8|16|32)$/.test(v)) return { ok: false, reason: 'abc_header' }; out.push('L:' + v); continue; }
+        if (h[1] === 'Q') {
+          const q = /^(?:(1\/(?:1|2|4|8|16)|3\/8)\s*=\s*)?(\d{2,3})$/.exec(v);
+          if (!q || Number(q[2]) < 20 || Number(q[2]) > 300) return { ok: false, reason: 'abc_header' };
+          out.push('Q:' + (q[1] ? q[1] + '=' : '') + q[2]); continue;
+        }
+        if (h[1] === 'K') {
+          if (!/^[A-G][#b]?\s?(?:m|min|maj|major|minor|mix|dor|phr|lyd|loc|mixolydian|dorian|phrygian|lydian|locrian)?$/i.test(v)) return { ok: false, reason: 'abc_header' };
+          key = true; out.push('K:' + v); continue;
+        }
+        continue;                                                   // any other header letter: dropped
+      }
+      // A line of music: every piece must be recognised.
+      let rest = line;
+      while (rest.length) {
+        const m = ABC_BODY.exec(rest);
+        if (!m || !m[0].length) return { ok: false, reason: 'abc_symbol' };
+        rest = rest.slice(m[0].length);
+      }
+      out.push(line);
+    }
+    // A title the reader changed is left out; the node's own title then
+    // stays, so the player still has one to show.
+    if (!out.some((l) => /^T:/.test(l))) {
+      const own = was.split('\n').find((l) => /^T:/.test(l));
+      if (own) { const at = out.findIndex((l) => /^X:/.test(l)); out.splice(at + 1, 0, own); }
+    }
+    if (!key) return { ok: false, reason: 'abc_no_key' };
+    if (abcSeconds(out) > 600) return { ok: false, reason: 'abc_too_long' };
+    return { ok: true, tune: out.join('\n'), notes };
   }
 
   // The parent's script in the table's form: { ok, id, values, marks, grammar, script }.
@@ -301,10 +480,15 @@
       if (v === null) return;
       values[s.name] = v; marks[s.name] = got.marked;
     });
-    const grammar = (spec.grammar && r.score !== null) ? readScore(r.score) : null;
-    const score = grammar && grammar.axiom ? scoreText(grammar) : null;
-    return { ok: true, id: r.module, values, marks, grammar: score === null ? null : grammar,
-             script: write(r.module, values, marks, score) };
+    if (spec.abc) {
+      const tune = r.score !== null ? tidyTune(r.score) : null;
+      return { ok: true, id: r.module, values, marks, grammar: null, tune, script: write(r.module, values, marks, tune) };
+    }
+    const lines = !!(spec.grammar && spec.grammar.lines);
+    const grammar = !spec.grammar ? null : lines ? readLines(r) : (r.score !== null ? readScore(r.score) : null);
+    const has = !!(grammar && grammar.axiom);
+    return { ok: true, id: r.module, values, marks, grammar: has ? grammar : null,
+             script: write(r.module, values, marks, has && !lines ? scoreText(grammar) : null, has && lines ? grammar : null) };
   }
   function canon(script) {
     const p = canonParts(script);
@@ -358,9 +542,18 @@
       values[s.name] = v;
     });
 
-    let score = null;
+    let score = null, gram = null;
+    if (spec.abc) {
+      if (r.score !== null) {
+        const a = checkAbc(r.score, parent.tune || '');
+        if (!a.ok) return { ok: false, reason: a.reason };
+        score = a.tune; a.notes.forEach((x) => notes.push(x));
+      } else score = parent.tune;
+      if ((score || '') !== (parent.tune || '')) changed.push('score');
+    }
     if (spec.grammar) {
-      const g = r.score !== null ? readScore(r.score) : null;
+      const lines = !!spec.grammar.lines;
+      const g = lines ? readLines(r) : (r.score !== null ? readScore(r.score) : null);
       const parentScore = parent.grammar ? scoreText(parent.grammar) : null;
       let use = parent.grammar;
       if (g && g.axiom !== null && scoreText({ axiom: g.axiom || '', rules: g.rules.map((x) => [x[0], x[1] === null ? '' : x[1]]) }) !== parentScore) {
@@ -370,7 +563,8 @@
       } else if (g && g.axiom === null && g.rules.length) {
         return { ok: false, reason: 'no_grammar' };
       }
-      if (use) {
+      if (use && lines) gram = use;
+      if (use && !lines) {
         score = scoreText(use);
         // The depth the module would really draw: held, as the module holds it.
         const dName = spec.grammar.depth;
@@ -379,15 +573,22 @@
         if (fit.depth < spec.grammar.minDepth) return { ok: false, reason: 'grammar_too_long' };
         if (fit.capped) { values[dName] = String(fit.depth); notes.push('depth_held'); }
       }
-      if (score !== parentScore) changed.push('score');
+      if ((use ? scoreText(use) : null) !== parentScore) changed.push('score');
     }
 
     spec.settings.forEach((s) => { if (values[s.name] !== parent.values[s.name]) changed.push(s.name); });
-    const out = write(parent.id, values, parent.marks, score);
+    const out = write(parent.id, values, parent.marks, score, gram);
     return { ok: true, same: changed.length === 0, script: out, changed, notes };
   }
 
-  const api = { knows, moduleOf, canon, check, read, several, drifts, REASONS, MODULES, GRAMMAR, SCRIPT_MAX };
+  // pictures(script): true for a module that draws (Save image applies).
+  function pictures(script) {
+    if (several(script)) return false;
+    const id = moduleOf(script);
+    return !!id && knows(id) && !MODULES[id].sound;
+  }
+
+  const api = { knows, moduleOf, canon, check, read, several, drifts, pictures, checkAbc, REASONS, MODULES, GRAMMAR, SCRIPT_MAX };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BDMediaSettings = api;
 })(typeof window !== 'undefined' ? window : this);

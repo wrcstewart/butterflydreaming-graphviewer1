@@ -138,7 +138,10 @@ function scriptModule(script) {
     const l = lines[i];
     if (inBlock) { if (l === '%%bd_]') inBlock = false; else if (/^%%bd_/.test(l) || /[<>{}]/.test(l)) return null; continue; }
     if (/^%%bd_(p_)?[a-z_0-9]+ \[$/.test(l)) { inBlock = true; continue; }
-    if (!/^%%bd_(p_)?[a-z_0-9]+ [#\w.,() %-]{1,60}$/.test(l) || /^%%bd_(p_)?(module|collage|node_|published|note)/.test(l)) return null;
+    // 2026-12-29: capitals in a name (Drone's offsetCH2), and ":" "+" "'" in a
+    // value (a "%%bd_rule X: F+F" line, a root note with octave marks). Still
+    // no "/" and no "<" ">", so no address and no markup can be a value.
+    if (!/^%%bd_(p_)?[A-Za-z_0-9]+ [#\w.,() %:+'-]{1,60}$/.test(l) || /^%%bd_(p_)?(module|collage|node_|published|note)/.test(l)) return null;
   }
   return inBlock ? null : m[1];
 }

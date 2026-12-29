@@ -3207,12 +3207,18 @@ io.on('connection', async (socket) => {
               return;
             }
             const parentScript = await scriptAbove(msg.node);
-            const m = parentScript ? mediaSettings.check(msg.script, parentScript) : { ok: false };
-            if (!m.ok) {
-              socket.emit('msg', { type: 'response_result', node: String(msg.node).toLowerCase(), code: 'setting_not_permitted' });
-              return;
+            // A COLLAGE has no table yet: a response to one is its words
+            // alone, whatever the page sent with them.
+            if (parentScript && mediaSettings.several(parentScript)) {
+              msg.script = undefined;
+            } else {
+              const m = parentScript ? mediaSettings.check(msg.script, parentScript) : { ok: false };
+              if (!m.ok) {
+                socket.emit('msg', { type: 'response_result', node: String(msg.node).toLowerCase(), code: 'setting_not_permitted' });
+                return;
+              }
+              script = m.same ? null : m.script;
             }
-            script = m.same ? null : m.script;
           }
           const res = responseIntake.send(socket.data.responses, msg, {
             curationOk: curationOk,

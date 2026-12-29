@@ -6,6 +6,16 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-29 — Fractal music, Drone and ABC can save their settings (build 2026-12-29g, BLUE)
+
+- **The author:** carry out the remaining media work so Respond works on all the media.
+- `media_settings.js`: tables for `bd_M_Fractal`, `bd_M_DroneFrac` and `bd_M_ABC`. Fractal music and Drone write their grammar as `%%bd_axiom` and `%%bd_rule` lines; any grammar from F + - X Y Z A B is taken. A Drone sample is a name on BD's own list and nothing else. An ABC tune passes only if every piece of it is recognised music (`checkAbc`): header lines X M L Q K, notes, rests, bars, chords, ties, slurs, tuplets, chord names; one tune, at most 4,000 characters and ten minutes.
+- Words inside a tune (title, composer, lyrics, comment lines) are kept only where the node answered has the same line; a reader's new ones are left out. Screening them so they can stay is not built.
+- `response_publish.js`: a published script may carry a rule line and a root note.
+- A response on a collage node goes as words only; the notice says so. Collages cannot save settings yet.
+- Save image is not offered on a music module. The notice's wording covers sound as well as pictures.
+- Checked: each seed is unchanged by its own table; in a browser each module answers with its live script in Create; trials on the live server gave a variation for each. 155 tests pass.
+
 ## 2026-12-29 — The opening card has its own heading (build 2026-12-29f, GREEN)
 
 - **The author:** the opening card and the Root text both had the heading "ButterflyDreaming".
