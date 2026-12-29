@@ -2582,7 +2582,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-29a' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-29b' };
 
 let bdViewTitleText = '';
 
@@ -16519,6 +16519,15 @@ async function init() {
           const show = fromBrowse && !!moduleId;
           hint.textContent = show ? 'To control: Back, then Create' : '';
           hint.hidden = !show;
+        }
+        // THE PHOTOSENSITIVITY WARNING (2026-12-29, the author's words): over
+        // any generated graphic, a collage that holds one included. Not over
+        // text or a music module alone.
+        const warn = document.getElementById('bd-view-warn');
+        if (warn) {
+          const graphic = collage ? /^%%bd_(?:p_)?module[ \t]+bd_V_/m.test(String(text || ''))
+                                  : (!!moduleId && getModuleKind(moduleId) === 'visual');
+          warn.hidden = !graphic;
         }
         if (bar) bar.hidden = false;
         body.classList.add('view-active');

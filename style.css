@@ -17,7 +17,7 @@
      "css build (none — pre-marker)" while painting the NEW canary colour,
      which is a combination that cannot happen and so could only mean the
      property was not being read. The check caught its own installation.  */
-  --bd-css-build: "2026-12-29a";
+  --bd-css-build: "2026-12-29b";
   /* 2026-08-27 — BD's system gold, desaturated from #FFD700 (100 sat) to
      50. Designer feedback singled out the top-row buttons and the helper
      card header as the loudest thing on screen.
@@ -2240,7 +2240,7 @@ body.edit-active #sr-wrap-btn    { display: inline-block; }
   z-index: 10;
   background: rgba(0, 0, 0, 0.75);
   color: #fff;
-  border: 2px solid #2980b9;             /* CANARY — blue (was green) */
+  border: 2px solid #c0392b;             /* CANARY — red (was blue) */
   border-radius: 0;
   font-family: sans-serif;
   font-size: 11px;
@@ -3520,7 +3520,7 @@ body.collage-bar #collage-playbar {
 body.view-active {
   background: #07070c;
 }
-body.view-active > *:not(#bd-view-bar):not(#bd-view-text):not(#visual-iframe):not(#collage-playbar):not(#collage-sound-reserve):not(#session-expired):not(#loading-overlay):not(#copy-link-fallback):not(#copy-scope-notice) {
+body.view-active > *:not(#bd-view-bar):not(#bd-view-warn):not(#bd-view-text):not(#visual-iframe):not(#collage-playbar):not(#collage-sound-reserve):not(#session-expired):not(#loading-overlay):not(#copy-link-fallback):not(#copy-scope-notice) {
   display: none !important;
 }
 
@@ -3554,6 +3554,25 @@ body.view-active > *:not(#bd-view-bar):not(#bd-view-text):not(#visual-iframe):no
   box-sizing: border-box;
 }
 body.view-active #bd-view-bar:not([hidden]) { display: flex; }
+
+/* THE PHOTOSENSITIVITY WARNING (2026-12-29). A strip just under the View bar,
+   over the top edge of the graphic: black on white, bold, so it is carried
+   by luminance and a warning sign, never by hue. Never truncated: it wraps.
+   pointer-events none, so it cannot take a tap meant for the graphic. */
+#bd-view-warn { display: none; }
+body.view-active #bd-view-warn:not([hidden]) {
+  display: block;
+  position: fixed;
+  top: 44px; left: 0; right: 0;
+  z-index: 60;
+  padding: 3px 12px;
+  background: #ffffff;
+  color: #000000;
+  font: bold 12px/1.3 system-ui, sans-serif;
+  text-align: center;
+  pointer-events: none;
+  box-sizing: border-box;
+}
 
 /* THE COPY-SCOPE NOTICE (2026-10-23) — "this link is the saved node, not your
    changes". Shown only when the card's script has actually diverged from the
@@ -3660,7 +3679,7 @@ body.view-active > #copy-link-fallback { z-index: 70; }
      button carries the same colour, to be checked without leaving View. It
      rotates WITH the #copy-link-btn border, same commit, same hex. 1px, not
      2px: the view bar is measured to the pixel (see the note below). */
-  border: 1px solid #2980b9;             /* CANARY — blue (was green) */
+  border: 1px solid #c0392b;             /* CANARY — red (was blue) */
   color: #d8d8d0;
   /* TWO LINES AND SMALLER TYPE, so the full name costs LESS width than the
      one-word version did: "Copy" at 10px is ~24px of glyphs against ~32px at

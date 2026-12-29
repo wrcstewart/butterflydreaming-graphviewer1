@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ButterflyDreaming — Graph Viewer</title>
-  <link rel="stylesheet" href="/style.css?v=2026-12-29a">
+  <link rel="stylesheet" href="/style.css?v=2026-12-29b">
 </head>
 <body>
   <!-- Small-viewport landscape overlay. Displayed via CSS media query on
@@ -447,6 +447,12 @@
          deliberately empty over a collage, where Back still applies. -->
     <span id="bd-view-hint" hidden></span>
   </div>
+  <!-- 2026-12-29 — THE PHOTOSENSITIVITY WARNING (the author: in View a
+       generated graphic fills a significant area of the screen and may
+       flicker at a regular rate on the higher iterations). Its own strip
+       under the bar, never truncated, shown by bdViewEnter over any
+       generated graphic and hidden over text. The words are his. -->
+  <div id="bd-view-warn" hidden>&#9888; May not be safe for photosensitive epileptics</div>
   <!-- Text nodes present here rather than through an iframe: there is no text
        module, and the collage will render text itself for the same reason.
        The reference line is dim grey on purpose — it is for keeping track of
@@ -481,11 +487,11 @@
   <!-- 2026-12-19 — the response system's wordings, then (after viewer.js) the
        response box. The box is a separate file that listens for the events
        viewer.js raises; viewer.js works unchanged without it. -->
-  <script src="/response_messages.js?v=2026-12-29a"></script>
-  <script type="module" src="/viewer.js?v=2026-12-29a"></script>
-  <script src="/response_checks.js?v=2026-12-29a"></script>
-  <script src="/lib/lsystem_estimate.js?v=2026-12-29a"></script>
-  <script src="/media_settings.js?v=2026-12-29a"></script>
-  <script type="module" src="/response_box.js?v=2026-12-29a"></script>
+  <script src="/response_messages.js?v=2026-12-29b"></script>
+  <script type="module" src="/viewer.js?v=2026-12-29b"></script>
+  <script src="/response_checks.js?v=2026-12-29b"></script>
+  <script src="/lib/lsystem_estimate.js?v=2026-12-29b"></script>
+  <script src="/media_settings.js?v=2026-12-29b"></script>
+  <script type="module" src="/response_box.js?v=2026-12-29b"></script>
 </body>
 </html>

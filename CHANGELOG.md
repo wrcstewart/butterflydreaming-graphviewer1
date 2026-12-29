@@ -6,6 +6,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-29 — View warns over a generated graphic (build 2026-12-29b, RED)
+
+- **The author:** in View a graphic fills much of the screen and may flicker at a regular rate; put on it "May not be safe for photosensitive epileptics".
+- `#bd-view-warn`: a white strip with black bold words and a warning sign, under the View bar, over any visual module and any collage that holds one; not over text or music alone. It wraps and is never cut short. Seen at desktop and phone widths.
+- Not covered: the separate Device viewers.
+
 ## 2026-12-29 — The reader's path: the chain decides, publishes and tells the curator (build 2026-12-29a, BLUE)
 
 - **The author:** no final screen for now; publish at once and email him what was added and where, with a link, so he can remove it by hand; hold what cannot be read; a queue; say in the send panel how long it takes; carry the picture settings.
