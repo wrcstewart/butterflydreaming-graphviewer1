@@ -80,6 +80,7 @@ module.exports = {
     reword:             'off',
     reword_local_name:  '',
     reword_local_think: true,
+    reword_local_fallback: false,   // true: the local model rewords only when no cloud model gave a usable rewording
     reword_cloud_a:     '',      // e.g. 'claude-sonnet-5-5'
     reword_cloud_b:     '',      // e.g. 'claude-opus-5-5'
     reword_cloud_gold:  '',      // the gold standard, e.g. 'claude-fable-5-2'

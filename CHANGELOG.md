@@ -6,6 +6,13 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-29 — The chosen models are the system; the local model is the fallback (no build change)
+
+- **The author:** Opus 5.6 rewords, with the local model as the reversion; implement the suggested set.
+- New setting `stages.reword_local_fallback` (`response_settings.js`, example file, `server.js`): when true the cloud model rewords first and the local model rewords only if that gave nothing usable (not asked, no key, the month's limit reached, or a failed answer). The trial page shows the fallback as "Not run" otherwise. Reload the trial page.
+- The private configuration now runs one judge (local), one cloud rewording model with its second reader, and the local fallback.
+- Checked against the live server: with the cloud allowed, the cloud model reworded and the local one was not run; with the cloud not asked, the local one reworded. 148 tests pass.
+
 ## 2026-12-28 — The second reader of a cloud rewording has its own setting (no build change)
 
 - **The author:** doubted that a weaker model should read after stronger ones.

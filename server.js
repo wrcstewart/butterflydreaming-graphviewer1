@@ -2130,7 +2130,7 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
     const passedOn = judged.find((j) => j.outcome === 'pass');
     const group = crypto.randomUUID();
     const answered = responseNodeInfo.isUuid(req.body.node) ? String(req.body.node).toLowerCase() : null;
-    out.reword = await Promise.all(responseRewriters.map(async (w) => {
+    const rewordOne = async (w) => {
       const head = { where: w.where, model: w.model, gold: w.gold === true };
       const no = (reason) => Object.assign({ not_run: reason }, head);
       if (why) return no(why);
@@ -2168,7 +2168,18 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
                                    invitation: r.invitation, copied: r.copied, found: r.found, ms: r.ms, version: r.version,
                                    dollars: r.dollars, mode: r.mode || 'full', why_full: r.why_full || null,
                                    kept_text: r.kept_text || '', check: r.check || null, check_full: r.check_full || null });
-    }));
+    };
+    // THE LOCAL MODEL AS FALLBACK (stages.reword_local_fallback, the author
+    // 2026-12-29): the cloud models go first, and the local one rewords only
+    // if none of them gave a usable rewording. Otherwise all run together.
+    if (st.reword_local_fallback === true && responseRewriters.some((w) => w.where === 'cloud')) {
+      const first = await Promise.all(responseRewriters.map((w) => (w.where === 'cloud' ? rewordOne(w) : null)));
+      const usable = first.some((r) => r && r.outcome === 'reworded');
+      out.reword = await Promise.all(responseRewriters.map((w, i) => (first[i] ? first[i]
+        : usable ? { not_run: 'not_needed', where: w.where, model: w.model, gold: false } : rewordOne(w))));
+    } else {
+      out.reword = await Promise.all(responseRewriters.map(rewordOne));
+    }
     if (st.model2_cloud === 'trial' || responseRewriters.some((w) => w.where === 'cloud')) {
       const t = responseSpend.total();
       out.spend = t ? { dollars: t.dollars, calls: t.calls, limit: responseSpend.limit } : { dollars: null, calls: null, limit: responseSpend.limit };

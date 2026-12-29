@@ -144,6 +144,10 @@ const ALL_OFF = Object.freeze({
     reword:             'off',
     reword_local_name:  '',      // an Ollama name
     reword_local_think: true,
+    // true: the local model is the FALLBACK. It rewords only when no cloud
+    // model gave a usable rewording (not asked, no key, the month's limit
+    // reached, or its answer failed). false: it always runs beside them.
+    reword_local_fallback: false,
     reword_cloud_a:     '',      // e.g. claude-sonnet-5-5
     reword_cloud_b:     '',      // e.g. claude-opus-5-5
     // THE GOLD STANDARD: the service's most capable model, to compare the
@@ -169,7 +173,7 @@ const STAGE_MODES = ['off', 'trial'];
 const STAGE_SWITCHES = { entity_model: null, local_model: 'local_name', safety_check: 'safety_name',
                          name_judge: 'name_judge_name',
                          model2_local: 'model2_local_name', model2_cloud: 'model2_cloud_name', reword: null };
-const STAGE_BOOLEANS = ['safety_think', 'model2_local_think', 'name_judge_think', 'reword_local_think'];
+const STAGE_BOOLEANS = ['safety_think', 'model2_local_think', 'name_judge_think', 'reword_local_think', 'reword_local_fallback'];
 const SPEND_RANGE = [0, 1000];
 // The outside service's models the server knows the price of. One it cannot
 // price it cannot count the cost of, so it is refused.
