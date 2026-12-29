@@ -6,6 +6,11 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-29 — The disclaimer comes off the arrival card and is softened (build 2026-12-29e, RED)
+
+- **The author:** too stark on the arrival screen, and it is repeated on the Root node; say first that everything is screened for safety.
+- The opening card and the link-arrival card are as they were before today. The Root text's first paragraph now reads "Every text and media item here is screened for safety, but some texts are dark, and in general you may be affected in ways nobody can foresee." Database backed up first.
+
 ## 2026-12-29 — The curator's send publishes like a reader's; an email for every outcome (build 2026-12-29d, BLUE)
 
 - **The author:** "when i or a user press the last agree to send button in the panel it just does it but sends me an email to let me know what happened".

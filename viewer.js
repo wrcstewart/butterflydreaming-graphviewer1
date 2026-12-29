@@ -250,18 +250,12 @@ let bootPriming = false;   // true only while primeRootReading runs
 // So the opening screen is a greeting and a prompt, and nothing else. The
 // welcome proper arrives on the tap, written and optionally spoken, and never
 // mentions tapping Root because by then it has happened.
-// 2026-12-29 — THE DISCLAIMER, RIGHT AT THE START (the author's words, less
-// "something along those lines": "by continuing to explore the site you
-// understand and agree that ButterflyDreaming takes no responsibility for any
-// harmful effects"). On the opening card AND on the card a visitor arriving
-// by a link gets, so nobody begins without it. The fuller paragraph (texts
-// may be dark, you read at your own risk) opens the Root node's text. Not
-// yet read by a solicitor.
-const START_DISCLAIMER =
-  'By continuing to explore the site you understand and agree that ' +
-  'ButterflyDreaming takes no responsibility for any harmful effects.';
+// 2026-12-29 — THE DISCLAIMER IS NOT ON THIS CARD. It was, for a few hours;
+// the author then judged it too stark for the arrival screen: "It is after
+// all repeated when the user clicks the root node." It opens the Root node's
+// text, in the database.
 const ROOT_BOOT_MESSAGE =
-  'Welcome to ButterflyDreaming. ' + START_DISCLAIMER + ' Click the node below for orientation.';
+  'Welcome to ButterflyDreaming. Click the node below for orientation.';
 
 // 2026-09-12 — the same card, for a visitor who did NOT start at the opening
 // screen. Boot runs before the deep-link arrival handler, so this card is built
@@ -282,7 +276,7 @@ const ROOT_BOOT_MESSAGE =
 // "click or tap the node below" — is correct again, and they begin exactly as
 // a visitor arriving on the landing page does. So nothing else needs changing.
 const ROOT_ARRIVAL_MESSAGE =
-  'Press the Back button to step back to Root, where ButterflyDreaming begins. ' + START_DISCLAIMER;
+  'Press the Back button to step back to Root, where ButterflyDreaming begins.';
 
 // Read at load, because the boot card is built before the arrival handler runs:
 // by the time that handler knows this is an arrival, the card already exists.
@@ -2592,7 +2586,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-29d' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-29e' };
 
 let bdViewTitleText = '';
 
