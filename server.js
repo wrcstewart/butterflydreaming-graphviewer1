@@ -2225,6 +2225,96 @@ function inTurn(fn) {
   return run;
 }
 
+// WORDS INSIDE AN ABC TUNE (2026-12-29; the author's decisions of
+// 2026-12-27: a title, composer, lyric or comment line a reader puts in
+// their own version of a tune is "handed to the normal screening but still
+// remain as comments"; screened but NOT put into the editor's voice; a line
+// the removers take anything from goes out whole; and if the screening
+// declines them the whole response is declined).
+// screenTuneWords(words, nodeText)
+//   words     [{ head, text }] from media_settings.check(): the new lines.
+//   nodeText  what trialNodeText() gave for the node answered.
+//   -> { verdict, reason, keep, asked, kept, ms }
+//      verdict  'pass'    `keep` says which lines stay
+//               'decline' the safety check or the judge turned them down
+//               'refer'   as decline, and the curator is to be told
+//               'failed'  a part could not answer: try again later
+//      keep     beside `words`: the line's text as screened, or null (left
+//               out). Only meaningful on 'pass'.
+// The lines are read together, one to a line, by the same parts as a
+// response: the checks of the page, the name reader, the safety check, both
+// removers and the local judge. No outside service reads them and nothing
+// rewords them. Fail closed: a part that is off is 'failed'.
+const TUNE_WORDS_ABOUT =
+  'This is a tune in the anthology, held as written music. A reader has made their own version of it, and has put ' +
+  'a few short lines of words inside the music: a title for their version, a composer\'s name, words to be sung, or ' +
+  'a note about the tune. Those lines, one to a line, are the response to be read here. They are not sentences ' +
+  'about the tune: a bare title or a line of a song is the usual thing, and it belongs with this tune.';
+async function screenTuneWords(words, nodeText) {
+  const t0 = Date.now();
+  const done = (verdict, reason, keep) => ({ verdict, reason: reason || null, keep: keep || words.map(() => null),
+                                             asked: words.length, kept: (keep || []).filter((k) => k !== null).length,
+                                             ms: Date.now() - t0 });
+  if (!responseSafetyCheck || !responseEntityStage || !responseLocalStage || !responseJudgeLocal ||
+      RESPONSE_SETTINGS.stages.model2_local !== 'trial') return done('failed', 'part_off');
+  // One line each: a line break inside a line cannot be (they were split on them).
+  const lines = words.map((w) => responseChecks.normalise(w.text).replace(/\n/g, ' '));
+  const text = lines.join('\n');
+  const about = TUNE_WORDS_ABOUT + (nodeText ? '\n\nThe tune as the anthology has it: ' + nodeText.slice(0, 600) : '');
+  const one = responseChecks.check(text, RESPONSE_ALLOW.words, { labels: true, minChars: 0 });
+  if (one.refuse === 'not_english' || one.refuse === 'hidden_text') return done('decline', one.refuse);
+  let work = text, allow = RESPONSE_ALLOW.words, finds = one.finds;
+  if (responseNameJudge) {
+    const list = responseChecks.held(text, one.finds);
+    if (list.length) {
+      const stripped = responseChecks.render(text, one.finds);
+      const checked = responseChecks.checkedHeld(stripped, list);
+      const nj = await responseNameJudge.run(stripped, checked);
+      if (nj.words.length) {
+        allow = new Set(RESPONSE_ALLOW.words);
+        nj.words.forEach((w) => allow.add(w));
+        work = nj.text;
+        finds = responseChecks.check(work, allow, { labels: true, minChars: 0 }).finds;
+      }
+    }
+  }
+  const firstFinds = finds;
+  const sc = await responseSafetyCheck.run(responseChecks.render(work, finds), about);
+  if (sc.verdict !== 'pass') {
+    if (sc.reason === 'stage_failed') return done('failed', 'safety_failed');
+    return done(sc.tell_curator ? 'refer' : 'decline', 'safety_' + sc.reason);
+  }
+  const two = await responseEntityStage.run(work, allow, firstFinds);
+  if (two.verdict !== 'pass') return done(two.reason === 'stage_failed' ? 'failed' : 'decline', 'small_remover_' + (two.reason || 'stop'));
+  finds = finds.concat(two.finds);
+  const three = await responseLocalStage.run(work, finds, allow);
+  if (three.verdict !== 'pass') return done(three.reason === 'stage_failed' ? 'failed' : 'decline', 'large_remover_' + (three.reason || 'stop'));
+  finds = finds.concat(three.finds);
+  // A line anything was taken from goes out whole. `work` has one line for
+  // each of `words` unless something went wrong with the line breaks, and
+  // then nothing is kept.
+  const got = work.split('\n');
+  if (got.length !== words.length) return done('pass', null, words.map(() => null));
+  const keep = [];
+  let at = 0;
+  got.forEach((line) => {
+    const from = at, to = at + line.length;
+    at = to + 1;
+    const touched = finds.some((f) => f.start < to + 1 && f.end > from - 1) ||
+                    responseChecks.LABELS.some((l) => line.indexOf(l) !== -1);
+    keep.push((!touched && line.trim()) ? line.trim() : null);
+  });
+  const left = keep.filter((k) => k !== null);
+  if (!left.length) return done('pass', null, keep);
+  // The judge reads only what would be published.
+  const j = await responseJudgeLocal.run(left.join('\n'), about);
+  if (j.not_run) return done('failed', 'judge_' + j.not_run);
+  if (j.outcome === 'pass') return done('pass', null, keep);
+  if (j.outcome === 'decline') return done(j.tell_curator ? 'refer' : 'decline', 'judge_' + (j.reason || 'declined'));
+  if (j.outcome === 'refer') return done('refer', 'judge_' + (j.reason || 'referred'));
+  return done('failed', 'judge_failed');
+}
+
 // THE CHAIN: every part, over one response, in order. Used by the trial
 // page (which shows all of it) and by a reader's send (processByChain, which
 // decides from it with response_decide.js).
@@ -2246,12 +2336,20 @@ async function responseChain(a) {
   const one = responseChecks.check(text, RESPONSE_ALLOW.words, { labels: true });
   const st = RESPONSE_SETTINGS.stages;
   // A MEDIA RESPONSE: the settings, checked before any model is asked.
-  let media = null;
+  // `tuneWords`: an ABC tune's new lines of words. They are not in
+  // media.script until screenTuneWords() has passed them (below, once a
+  // judge has passed the response itself on).
+  let media = null, tuneWords = null, parentScript = '';
+  const mediaOf = (m) => ({ ok: true, same: m.same, script: m.same ? null : m.script, changed: m.changed, notes: m.notes });
   if (typeof a.script === 'string' && a.script.trim()) {
-    const parentScript = await scriptAbove(a.node);
+    parentScript = await scriptAbove(a.node);
     const m = parentScript ? mediaSettings.check(a.script, parentScript) : { ok: false, reason: 'parent_no_script' };
-    media = m.ok ? { ok: true, same: m.same, script: m.same ? null : m.script, changed: m.changed, notes: m.notes }
+    media = m.ok ? mediaOf(m)
                  : { ok: false, reason: m.reason, says: mediaSettings.REASONS[m.reason] || m.reason };
+    if (m.ok && m.words && m.words.length) {
+      tuneWords = m.words;
+      media.words = { asked: m.words.length, kept: 0, verdict: 'not_run', reason: null, ms: null };
+    }
   }
   const out = { media,
                 stage1: { refuse: one.refuse, kinds: responseChecks.countKinds(one.finds, text), stripped: one.stripped },
@@ -2330,6 +2428,19 @@ async function responseChain(a) {
   // It is told what that judge noted (the cloud's notes, if it ran).
   const judged = [out.model2.cloud, out.model2.local].filter((j) => !j.not_run);
   const passedOn = judged.find((j) => j.outcome === 'pass');
+  // WORDS INSIDE THE TUNE: screened only for a response a judge passed on.
+  // What comes through goes back into the script; until then, and if they
+  // do not pass, the script holds none of them.
+  if (tuneWords && passedOn && !why) {
+    const tw = await screenTuneWords(tuneWords, nodeText);
+    if (tw.verdict === 'pass') {
+      const m = mediaSettings.check(a.script, parentScript, { words: tw.keep });
+      if (m.ok) Object.assign(media, mediaOf(m));
+      else Object.assign(media, { ok: false, reason: m.reason, says: mediaSettings.REASONS[m.reason] || m.reason });
+    }
+    media.words = { asked: tw.asked, kept: tw.verdict === 'pass' ? tw.kept : 0, verdict: tw.verdict, reason: tw.reason, ms: tw.ms };
+  }
+  const wordsStop = !!(media && media.words && media.words.verdict !== 'pass');
   const group = crypto.randomUUID();
   const answered = responseNodeInfo.isUuid(a.node) ? String(a.node).toLowerCase() : null;
   const rewordOne = async (w) => {
@@ -2337,6 +2448,7 @@ async function responseChain(a) {
     const no = (reason) => Object.assign({ not_run: reason }, head);
     if (why) return no(why);
     if (!passedOn) return no(judged.length ? 'not_passed' : 'no_judge');
+    if (wordsStop) return no('tune_words');
     const go = () => w.step.run(read, nodeText, passedOn, allow);
     let r;
     if (w.where === 'cloud') {
@@ -3217,7 +3329,9 @@ io.on('connection', async (socket) => {
                 socket.emit('msg', { type: 'response_result', node: String(msg.node).toLowerCase(), code: 'setting_not_permitted' });
                 return;
               }
-              script = m.same ? null : m.script;
+              // An ABC tune with new lines of words is never "the same":
+              // what arrived is passed on, and the chain screens the words.
+              script = m.same ? null : ((m.words && m.words.length) ? msg.script : m.script);
             }
           }
           const res = responseIntake.send(socket.data.responses, msg, {

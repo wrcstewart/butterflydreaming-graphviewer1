@@ -380,15 +380,26 @@
   //   Header lines kept: X: (a number), M: (metre), L: (note length),
   //     Q: (tempo, 20 to 300), K: (key).
   //   Words inside the tune (T: title, C: composer, w: W: lyrics, % comment
-  //     lines): kept ONLY where the node answered has the very same line.
-  //     A new or changed one is left out and noted ('words_left_out'): the
-  //     screening that would let a reader's own words stay is not built.
+  //     lines). A line the node answered already has is kept. A NEW or
+  //     changed one is the reader's own words, and no table can pass words:
+  //     checkAbc() hands such lines back in `words` and leaves them out of
+  //     the tune. The server screens them (the author, 2026-12-27: "handed
+  //     to the normal screening but still remain as comments") and calls
+  //     again with `keep`: the lines that came through, which then go back
+  //     in their places. A line too long, or one of too many, or one with
+  //     a character a script may not hold, is left out and noted
+  //     ('words_left_out').
   //   Dropped: "%%" lines, every other header letter.
   //   Body: notes, rests, accidentals, octave marks, lengths, bar lines and
   //     repeats, chords in square brackets, ties, slurs, tuplets, and chord
   //     names in quotes. No "<" or ">" (BD's own script form forbids them).
   //   One tune, at most ABC_MAX characters, at most ten minutes of playing.
   const ABC_MAX = 4000;
+  const ABC_WORD_MAX = 120;      // characters in one line of words
+  const ABC_WORDS_MAX = 24;      // new lines of words in one tune
+  // wordsOk(text): may this be a line of words in a published script?
+  const wordsOk = (t) => typeof t === 'string' && t.length > 0 && t.length <= ABC_WORD_MAX &&
+                         !/[<>{}\n\r]/.test(t) && t.indexOf('%%') === -1 && t === t.trim();
   const ABC_BODY = /^(?:"[A-G][#b]?(?:m|maj|min|dim|aug|sus)?\d{0,2}(?:\/[A-G][#b]?)?"|\[\|?|\|\]|\|\||\|:|:\||::|\|[12]?|\[[12]|\]|\(\d|[()]|-|[=^_]{1,2}(?=[A-Ga-g])|[A-Ga-g][,']{0,4}|[zx]|\d{1,2}(?:\/\d{0,2})?|\/{1,3}\d{0,2}|[ \t])/;
   const tidyTune = (t) => String(t || '').replace(/\r\n?/g, '\n').split('\n').map((l) => l.replace(/\s+$/, '')).filter((l) => l.trim()).join('\n');
   // abcSeconds(lines): a rough playing time, repeats counted twice.
@@ -413,20 +424,37 @@
     const whole = total * unit;                                     // in whole notes
     return 2 * whole / beat * 60 / Math.max(1, bpm);
   }
-  // checkAbc(tune, parentTune) -> { ok: true, tune, notes } or { ok: false, reason }.
-  function checkAbc(tune, parentTune) {
+  // checkAbc(tune, parentTune, keep)
+  //   -> { ok: true, tune, notes, words } or { ok: false, reason }.
+  //   words  the reader's NEW lines of words, in order: [{ head, text }],
+  //          head one of 'T:' 'C:' 'w:' 'W:' '%'. They are NOT in `tune`
+  //          unless `keep` put them there.
+  //   keep   (optional) an array beside `words`: keep[i] is the text to put
+  //          in place of words[i] (what the screening passed), or null to
+  //          leave that line out. Without it every new line is left out.
+  function checkAbc(tune, parentTune, keep) {
     const mine = tidyTune(tune), was = tidyTune(parentTune);
-    if (mine === was) return { ok: true, tune: was, notes: [] };
+    if (mine === was) return { ok: true, tune: was, notes: [], words: [] };
     if (mine.length > ABC_MAX) return { ok: false, reason: 'abc_too_big' };
     const parentLines = new Set(was.split('\n'));
-    const out = [], notes = [];
+    const out = [], notes = [], words = [];
+    const note = (n) => { if (notes.indexOf(n) === -1) notes.push(n); };
     let key = false, tunes = 0;
     for (const raw of mine.split('\n')) {
       const line = raw.trim();
       if (line.indexOf('%%') === 0) continue;
       if (line.charAt(0) === '%' || /^[TCwW]:/.test(line)) {
-        if (parentLines.has(line)) out.push(line);
-        else if (notes.indexOf('words_left_out') === -1) notes.push('words_left_out');
+        if (parentLines.has(line)) { out.push(line); continue; }
+        const head = line.charAt(0) === '%' ? '%' : line.slice(0, 2);
+        const text = line.slice(head.length).trim();
+        if (!text) continue;
+        if (!wordsOk(text) || words.length >= ABC_WORDS_MAX) { note('words_left_out'); continue; }
+        const i = words.length;
+        words.push({ head, text });
+        if (Array.isArray(keep)) {
+          if (wordsOk(keep[i])) { out.push(head === '%' ? '% ' + keep[i] : head + keep[i]); note('words_kept'); }
+          else note('words_left_out');
+        }
         continue;
       }
       const h = /^([A-Za-z]):\s*(.*)$/.exec(line);
@@ -463,7 +491,7 @@
     }
     if (!key) return { ok: false, reason: 'abc_no_key' };
     if (abcSeconds(out) > 600) return { ok: false, reason: 'abc_too_long' };
-    return { ok: true, tune: out.join('\n'), notes };
+    return { ok: true, tune: out.join('\n'), notes, words };
   }
 
   // The parent's script in the table's form: { ok, id, values, marks, grammar, script }.
@@ -515,7 +543,14 @@
     });
   }
 
-  function check(script, parentScript) {
+  // check(script, parentScript, opts)
+  //   opts.words  (optional) for an ABC tune: the `keep` of checkAbc.
+  // The answer carries `words` (an ABC tune's new lines of words, [] for
+  // every other module). While there are some and no opts.words came, the
+  // script holds none of them and `same` is false: the caller has them
+  // screened and calls again.
+  function check(script, parentScript, opts) {
+    const keep = (opts && Array.isArray(opts.words)) ? opts.words : null;
     if (typeof script !== 'string' || script.length > SCRIPT_MAX) return { ok: false, reason: 'too_big' };
     if (several(script) || several(parentScript)) return { ok: false, reason: 'unknown_module' };
     const parent = canonParts(parentScript);
@@ -542,12 +577,12 @@
       values[s.name] = v;
     });
 
-    let score = null, gram = null;
+    let score = null, gram = null, words = [];
     if (spec.abc) {
       if (r.score !== null) {
-        const a = checkAbc(r.score, parent.tune || '');
+        const a = checkAbc(r.score, parent.tune || '', keep || undefined);
         if (!a.ok) return { ok: false, reason: a.reason };
-        score = a.tune; a.notes.forEach((x) => notes.push(x));
+        score = a.tune; a.notes.forEach((x) => notes.push(x)); words = a.words;
       } else score = parent.tune;
       if ((score || '') !== (parent.tune || '')) changed.push('score');
     }
@@ -578,7 +613,7 @@
 
     spec.settings.forEach((s) => { if (values[s.name] !== parent.values[s.name]) changed.push(s.name); });
     const out = write(parent.id, values, parent.marks, score, gram);
-    return { ok: true, same: changed.length === 0, script: out, changed, notes };
+    return { ok: true, same: changed.length === 0 && !(words.length && !keep), script: out, changed, notes, words };
   }
 
   // pictures(script): true for a module that draws (Save image applies).

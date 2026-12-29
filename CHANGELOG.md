@@ -6,6 +6,15 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-29 — Words inside an ABC tune are screened and kept (build 2026-12-29h, RED)
+
+- **The author** (27 December): comments inside a tune are "handed to the normal screening but still remain as comments"; titles, composers and lyrics the same; not put into the editor's voice. Today: "the .abc first then the collages".
+- `media_settings.js`: `checkAbc` hands back a reader's new lines of words (title, composer, lyric, comment) instead of dropping them, and takes them back from the screening (`check(script, parent, { words })`). At most 24 new lines, 120 characters each, none with a character a script may not hold.
+- `server.js` `screenTuneWords`: the lines are read together by the checks of the page, the name reader, the safety check, both removers and the local judge. No outside service reads them and nothing rewords them. A line anything was taken from goes out whole. If the safety check or the judge declines them, the whole response is declined. Run only once a judge has passed the response itself.
+- `response_decide.js`: tune words declined, referred or not screened never lead to publishing; a part that could not answer holds the response.
+- The trial page shows how many lines were kept and left out.
+- Checked on the live server with the local models: four innocent lines all kept (6.5 s); of four lines, the one with a name and address and the one with a phone number were left out and the other two kept; two abusive lines declined the response. 157 tests pass.
+
 ## 2026-12-29 — Fractal music, Drone and ABC can save their settings (build 2026-12-29g, BLUE)
 
 - **The author:** carry out the remaining media work so Respond works on all the media.

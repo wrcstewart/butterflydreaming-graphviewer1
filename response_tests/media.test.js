@@ -293,17 +293,21 @@ test('music: a Drone sample is a name on BD\'s own list and nothing else', () =>
     assert.strictEqual(r.same, true, bad); assert.match(r.script, /^%%bd_p_sample synth_pad_a2$/m);
   }
 });
-test('music: an ABC tune passes only if every piece is recognised; new words are left out', () => {
+test('music: an ABC tune passes only if every piece is recognised; new words are handed back', () => {
   const tune = (from, to) => ABC.replace(from, to);
   const more = MS.check(tune('|A2 c2 e2 c2|A4 E4|', '|A2 c2 e2 c2|A4 E4|\n|"Am"G2 ^F2 (3efg z2|[CEG]8|]'), ABC);
   assert.deepStrictEqual(more.changed, ['score']); assert.match(more.script, /\|"Am"G2 \^F2 \(3efg z2\|\[CEG\]8\|\]/);
   assert.strictEqual(RP.scriptModule(more.script), 'bd_M_ABC');
   assert.match(more.script, /^T:Dream Fragment$/m);                    // the node's own title stays
+  // New words are handed back, not put in the script, and the tune is then never "the same".
   const title = MS.check(tune('T:Dream Fragment', 'T:Meet me at nine'), ABC);
-  assert.deepStrictEqual(title.notes, ['words_left_out']); assert.ok(!/Meet me/.test(title.script));
-  assert.match(title.script, /^X:1\nT:Dream Fragment$/m); assert.strictEqual(title.same, true);      // the node's own title stays
+  assert.deepStrictEqual(title.words, [{ head: 'T:', text: 'Meet me at nine' }]); assert.ok(!/Meet me/.test(title.script));
+  assert.match(title.script, /^X:1\nT:Dream Fragment$/m); assert.strictEqual(title.same, false);     // the node's own title stays
   const lyric = MS.check(tune('K:Amin', 'K:Amin\nw: call me on this number\n% a note to a friend\n%%MIDI program 1\nN: see x.y/z'), ABC);
-  assert.ok(!/call me|friend|MIDI|x\.y/.test(lyric.script)); assert.strictEqual(lyric.same, true);
+  assert.ok(!/call me|friend|MIDI|x\.y/.test(lyric.script)); assert.strictEqual(lyric.words.length, 2);
+  // With nothing kept by the screening, the tune is the node's own again.
+  const none = MS.check(tune('T:Dream Fragment', 'T:Meet me at nine'), ABC, { words: [null] });
+  assert.strictEqual(none.same, true); assert.deepStrictEqual(none.notes, ['words_left_out']);
   for (const [from, to, why] of [
     ['|A2 c2 e2 c2|A4 E4|', '|A2 c2 hello there|', 'abc_symbol'], ['|A2 c2 e2 c2|A4 E4|', '|A2 "see my site" c2|', 'abc_symbol'],
     ['|A2 c2 e2 c2|A4 E4|', '|A2>c2|', 'abc_symbol'], ['Q:1/4=60', 'Q:1/4=900', 'abc_header'], ['M:4/4', 'M:lots', 'abc_header'],
@@ -314,4 +318,43 @@ test('music: an ABC tune passes only if every piece is recognised; new words are
   assert.strictEqual(MS.check(tune('Q:1/4=60', 'Q:1/4=20').replace('|A2 c2 e2 c2|A4 E4|', '|A8 B8 c8 d8|\n'.repeat(60)), ABC).reason, 'abc_too_long');
   // Effects alone: a variation with the tune untouched.
   assert.deepStrictEqual(MS.check(set(ABC, 'chorus_wet', '0.8'), ABC).changed, ['chorus_wet']);
+});
+
+test('music: words inside an ABC tune go back in their places only as the screening passed them', () => {
+  const tune = (from, to) => ABC.replace(from, to);
+  const mine = tune('T:Dream Fragment', 'T:Evening Reel\nC: A Reader').replace('K:Amin', 'K:Amin\n% played slowly\nw: la la la');
+  const first = MS.check(mine, ABC);
+  assert.deepStrictEqual(first.words.map((w) => w.head), ['T:', 'C:', '%', 'w:']);
+  assert.ok(!/Evening|Reader|slowly|la la/.test(first.script));
+  const kept = MS.check(mine, ABC, { words: ['Evening Reel', null, 'played slowly', 'la la la'] });
+  assert.strictEqual(kept.same, false); assert.deepStrictEqual(kept.changed, ['score']);
+  assert.match(kept.script, /^T:Evening Reel$/m); assert.match(kept.script, /^% played slowly$/m); assert.match(kept.script, /^w:la la la$/m);
+  assert.ok(!/Reader|Dream Fragment/.test(kept.script));                // the reader's title took the node's place
+  assert.ok(kept.notes.indexOf('words_kept') !== -1 && kept.notes.indexOf('words_left_out') !== -1);
+  assert.strictEqual(RP.scriptModule(kept.script), 'bd_M_ABC');
+  // A published tune answered again: its own lines are the node's now, and are simply kept.
+  assert.strictEqual(MS.check(kept.script, kept.script).same, true);
+  // What the screening hands back is held to the same shape as what was offered.
+  for (const bad of ['<b>x</b>', 'a {b}', 'two\nlines', '%%bd_] x', 'x'.repeat(121), ' padded ', '']) {
+    const r = MS.check(mine, ABC, { words: [bad, null, null, null] });
+    assert.ok(r.script.indexOf(bad || 'T:\n') === -1 || bad === '', bad); assert.match(r.script, /^T:Dream Fragment$/m);
+    const s = RP.scriptModule(r.script); assert.strictEqual(s, 'bd_M_ABC');
+  }
+  // A line that could not be a line of a script is never offered.
+  const odd = MS.check(tune('T:Dream Fragment', 'T:<i>Reel</i>\nC:' + 'y'.repeat(130)), ABC);
+  assert.deepStrictEqual(odd.words, []); assert.deepStrictEqual(odd.notes, ['words_left_out']);
+  // At most 24 new lines are offered.
+  const many = MS.check(ABC.replace('K:Amin', 'K:Amin\n' + Array.from({ length: 30 }, (_, i) => '% note ' + i).join('\n')), ABC);
+  assert.strictEqual(many.words.length, 24);
+});
+test('deciding: words inside a tune must have been screened and passed', () => {
+  const w = (verdict, reason) => { const o = GOOD(); o.media = { ok: true, same: false, script: 'x', words: { asked: 2, kept: 1, verdict, reason: reason || null } }; return o; };
+  assert.strictEqual(decide(w('pass')).action, 'publish');
+  assert.deepStrictEqual(decide(w('decline', 'judge_spam')), { action: 'decline', reason: 'tune_words_judge_spam' });
+  assert.deepStrictEqual(decide(w('refer', 'safety_sexual_child')), { action: 'refer', reason: 'tune_words_safety_sexual_child' });
+  assert.deepStrictEqual(decide(w('failed', 'safety_failed')), { action: 'hold', reason: 'tune_words_failed' });
+  assert.deepStrictEqual(decide(w('not_run')), { action: 'hold', reason: 'tune_words_not_screened' });
+  // Not screened because the response itself was declined: that part's answer stands.
+  const stopped = w('not_run'); stopped.model2.local = { outcome: 'decline', reason: 'spam' };
+  assert.deepStrictEqual(decide(stopped), { action: 'decline', reason: 'judge_spam' });
 });
