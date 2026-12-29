@@ -6,6 +6,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-29 — A disclaimer right at the start (build 2026-12-29c, GREEN)
+
+- **The author:** short and to the point, at the very start; and, as most sites have, a sentence that by continuing the reader agrees BD takes no responsibility for harmful effects.
+- The opening card and the card a visitor arriving by a link gets now carry that sentence (`START_DISCLAIMER` in `viewer.js`).
+- The Root node's text opens with a short paragraph: offered as it is, some texts are dark, read at your own choice and risk, the same sentence, and what to do if troubled. Database backed up first. Not yet read by a solicitor.
+
 ## 2026-12-29 — View warns over a generated graphic (build 2026-12-29b, RED)
 
 - **The author:** in View a graphic fills much of the screen and may flicker at a regular rate; put on it "May not be safe for photosensitive epileptics".
