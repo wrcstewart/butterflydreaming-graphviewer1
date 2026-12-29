@@ -435,7 +435,7 @@ async function textForEmail(out, prose) {
 function referToCurator(item, reason, seen) {
   try {
     responseReferrals.add({ node: item.node, text: item.prose, reason,
-                            rewrite: { text: item.prose, name: 'An edited response', note: 'Referred: ' + reason } });
+                            rewrite: { text: item.prose, name: responsePublish.nameFor(item.prose, 'An edited response'), note: 'Referred: ' + reason } });
   } catch (err) {
     console.warn('[responses] a referral could not be stored (' + (err && err.name || 'error') + ')');
     return { outcome: 'declined', reason: 'refer_failed', extra: { decided_by: 'refer' } };
@@ -472,7 +472,7 @@ async function chainOnce(item) {
   const fixed = (w.invitation && w.invitation !== 'none')
     ? { kind: w.invitation, until: Date.now() + FIXED_DAYS * 24 * 3600 * 1000 } : null;
   const script = (out.media && out.media.ok && !out.media.same) ? out.media.script : null;
-  const pub = await publishRewrite(item.node, { text: w.text, name: w.name, note: '', fixed, script }, 'chain',
+  const pub = await publishRewrite(item.node, { text: w.text, name: responsePublish.nameFor(item.prose, w.name), note: '', fixed, script }, 'chain',
     Object.assign(extra, { ran_on: { rewrite: w.where, model: w.model, mode: w.mode }, variation: !!script,
                            dollars: typeof w.dollars === 'number' ? w.dollars : null }), true);
   if (pub.outcome === 'published') tellCuratorPublished(pub.published, item.node, !!script, w.text, seen);   // not awaited
@@ -2525,7 +2525,7 @@ async function responseChain(a) {
     if (a.trial === true && r.outcome === 'reworded' && answered && RESPONSE_SETTINGS.responses.publishing && !(media && !media.ok)) {
       // `result`: the whole of this trial's answer (every part's result),
       // kept with the record if this version is published.
-      head.publish_id = rememberPublishable({ group, node: answered, text: r.text, name: r.name, invitation: r.invitation,
+      head.publish_id = rememberPublishable({ group, node: answered, text: r.text, name: responsePublish.nameFor(a.typed, r.name), invitation: r.invitation,
                                               model: w.model, where: w.where, gold: w.gold === true, mode: r.mode || 'full', read, result: out,
                                               script: (media && media.ok && !media.same) ? media.script : null });
     }

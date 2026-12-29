@@ -1941,3 +1941,11 @@ test('small remover: a lower-case word taken for a name gets a second opinion; w
   const rr = await reader({}).run('x', many);
   assert.strictEqual(rr.failed, true); assert.ok(rr.ordinary.every((x) => x === false));
 });
+
+// A response whose first word is "test" is named "Test" (2026-12-29).
+test('a response opening with the word test is named Test', () => {
+  const N = 'An edited response';
+  for (const t of ['Test of the box', 'test', '  TEST: one two', 'tEsT.\nmore', 'Test-run']) assert.strictEqual(PUB.nameFor(t, N), 'Test', t);
+  for (const t of ['Testing the box', 'A test', 'Tests', 'test2', '', null, 'Contest']) assert.strictEqual(PUB.nameFor(t, N), N, String(t));
+  assert.strictEqual(PUB.stampedName(PUB.nameFor('Test this', N), Date.UTC(2026, 11, 29, 16, 42)), 'Test, 29 Dec 2026, 16:42 UTC');
+});

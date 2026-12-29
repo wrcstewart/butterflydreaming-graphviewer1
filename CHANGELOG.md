@@ -6,6 +6,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-29 — A test response is named "Test" (server only; build unchanged, 2026-12-29l, GREEN)
+
+- **The author:** a response whose first word is "Test" (any capitals) is to be named "Test" with the time and date, so he can see which responses to delete.
+- `response_publish.js nameFor(sent, name)`: when the first word of what was sent is "test", the node is named "Test" in place of "An edited response"; the time is added as before ("Test, 29 Dec 2026, 16:42 UTC"). "Testing" and "Tests" do not count. Used where the chain publishes, where a referral is stored, and where the trial page keeps a rewording for publishing.
+- No page file changed, so the canary did not move. 165 tests pass.
+
 ## 2026-12-29 — Sv saves a text node (build 2026-12-29l, GREEN)
 
 - **The author:** "BD is telling me that even with curation code present i cannot edit a text node - its better if i can".

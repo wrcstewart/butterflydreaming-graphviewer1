@@ -95,6 +95,17 @@ function stampedName(name, ms) {
          String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0') + ' UTC';
 }
 
+// A TEST RESPONSE IS NAMED "Test" (the author, 2026-12-29). When the first
+// word of what was sent is "test", in any capitals, the node is named "Test"
+// in place of the usual name, so with the time added it reads "Test, 29 Dec
+// 2026, 16:42 UTC" and he can see which responses were only tests.
+//   nameFor(sent, name)   sent = the response as it reached the server;
+//                         name = the name it would otherwise have.
+const TEST_NAME = 'Test';
+function nameFor(sent, name) {
+  return /^\s*test(?![A-Za-z0-9_])/i.test(String(sent || '')) ? TEST_NAME : name;
+}
+
 // THE PROSE OF A NODE'S TEXT, for the checks to read beside a response: every
 // directive line dropped, and the BODY of a score block too ("%%bd_score ["
 // ... "%%bd_]": the axiom and rules of a module node, or a tune, are not
@@ -559,6 +570,6 @@ async function setNamesAllowed(session, url, on, o) {
   });
 }
 
-module.exports = { publish, unpublish, setNamesAllowed, buildNode, headerBlock, placement, stampedName, STAMP,
+module.exports = { publish, unpublish, setNamesAllowed, buildNode, headerBlock, placement, stampedName, nameFor, STAMP,
                    tidyHubs, HUB_MAX, stripFixed, expireFixed, proseOf, scriptModule, scriptCollage, MEDIA_NOTE,
                    toUrl, SOURCE, HUB_SOURCE, HUB_KIND, HUB_NAME, PREFIX };
