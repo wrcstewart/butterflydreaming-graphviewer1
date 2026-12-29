@@ -102,7 +102,6 @@
       kept:       'The picture or sound as you have set it now will be saved with your words.',
       words_only: 'Only your words will be sent. To save your own version of the picture or sound, choose Create, adjust it, and respond from there.',
       was_kept:   'Your settings went with it.',
-      collage:    'Only your words will be sent. A collage cannot save its settings yet.',
     },
 
     LABELS: {

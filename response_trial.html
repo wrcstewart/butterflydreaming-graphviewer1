@@ -438,6 +438,7 @@
   // showMedia(r): what the server made of the settings that came with the
   // response (r.media; see /api/response-trial in server.js).
   const MEDIA_NOTE = { words_left_out: 'a line of words inside the tune (a title, composer, lyric or comment line) was left out: the screening took something from it, or it was too long',
+                       text_kept: 'the words in the collage were changed; a collage keeps the node\'s own words, so they were put back',
                        words_kept: 'new words inside the tune came through the screening and are kept in their places',
                        depth_held: 'the grammar would be too long at the depth asked for, so the depth was held lower, as the module itself does' };
   // The words a reader put inside an ABC tune: m.words = { asked, kept, verdict, reason, ms }.

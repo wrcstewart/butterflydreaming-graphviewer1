@@ -3319,9 +3319,11 @@ io.on('connection', async (socket) => {
               return;
             }
             const parentScript = await scriptAbove(msg.node);
-            // A COLLAGE has no table yet: a response to one is its words
-            // alone, whatever the page sent with them.
-            if (parentScript && mediaSettings.several(parentScript)) {
+            // A COLLAGE (2026-12-29): checked piece by piece by
+            // media_settings.checkCollage(). A page that sent one module's
+            // script for a collage node (an old copy of the page) sends its
+            // words alone.
+            if (parentScript && mediaSettings.several(parentScript) && !mediaSettings.several(msg.script)) {
               msg.script = undefined;
             } else {
               const m = parentScript ? mediaSettings.check(msg.script, parentScript) : { ok: false };

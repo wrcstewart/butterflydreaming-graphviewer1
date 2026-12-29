@@ -6,6 +6,17 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-29 — A collage can save its settings (build 2026-12-29i, GREEN)
+
+- **The author:** "the .abc first then the collages".
+- `media_settings.js` `checkCollage`: a response from a collage node in Create carries the whole collage. Each module's block is held to that module's own table, exactly as on a module node. The pieces and their order, every block of words (his decision of 27 December) and the collage's own timing lines stay the node's own; a collage with different pieces is refused. The script is rebuilt: the node's frame, each block written from its table.
+- `response_publish.js` `scriptCollage`: the shape a published collage script must have. `stripFixed` finds a collage as it finds a module script.
+- `viewer.js` `BD_COLLAGE_ON_SCREEN`: the collage as set, read from the top card, only while it is playing. `response_box.js` sends it; the notice says the picture or sound will be saved. In Browse a collage sends words only, as a module node does.
+- New words inside an ABC tune that sits in a collage are left out (they are screened only on an ABC node of its own).
+- Kolam 3D: a script from before 19 October that says `step_pitch` is rebuilt with the `stretch` the module reads from it, so the figure is the same.
+- **Fault mended in `viewer.js` (`mergeExploredValues`):** a grammar's `%%bd_rule` lines share one directive name, so after any stepper press on Fractal music or Drone the card's rules all became the last one. A rule line is now matched by its letter too.
+- Checked: all four collage nodes come through unchanged; in a browser a Drone stepper press in a collage reaches the card with both rules intact and the check names the one change; a trial on the live server gave a publishable variation with the changed words put back; a spam-like send from the collage as a reader was declined by the chain. 161 tests pass.
+
 ## 2026-12-29 — Words inside an ABC tune are screened and kept (build 2026-12-29h, RED)
 
 - **The author** (27 December): comments inside a tune are "handed to the normal screening but still remain as comments"; titles, composers and lyrics the same; not put into the editor's voice. Today: "the .abc first then the collages".

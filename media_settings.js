@@ -82,6 +82,7 @@
     grammar_size:     'the grammar is longer than is allowed',
     grammar_brackets: 'the square brackets in the grammar do not pair up',
     grammar_too_long: 'the grammar grows too long to draw even at its shallowest',
+ collage_shape:    'the collage does not have the same pieces, in the same order, as the node answered (pieces cannot be added or taken away yet)',
     abc_too_big:      'the tune is longer than is allowed',
     abc_header:       'a header line of the tune is not one we can accept',
     abc_symbol:       'the tune has something in it that is not music we recognise',
@@ -252,6 +253,16 @@
       if (name === 'axiom') { out.axiom = val; continue; }
       if (name === 'rule') { out.rules.push(val); continue; }
       out.values[name] = { raw: val, marked };
+    }
+    // Kolam 3D before 2026-10-19 wrote "step_pitch", a length; the module
+    // now reads "stretch", and turns an old script into it by step_pitch /
+    // step. The same is done here, so an old script (a collage seed has
+    // one) is rebuilt to the figure it draws and not to the default.
+    if (out.module === 'bd_V_Kolam3D' && !out.values.stretch && out.values.step_pitch && out.values.step) {
+      const st = Number(out.values.step.raw), sp = Number(out.values.step_pitch.raw);
+      if (Number.isFinite(st) && st > 0 && Number.isFinite(sp)) {
+        out.values.stretch = { raw: String(Math.round(sp / st * 100) / 100), marked: out.values.step_pitch.marked };
+      }
     }
     return out;
   }
@@ -523,8 +534,8 @@
     return p.ok ? { ok: true, script: p.script } : { ok: false, reason: p.reason };
   }
 
-  // A collage (several modules in one script) has no table yet. It must not
-  // be read as its first module, so it is turned away by name.
+  // A collage (several modules in one script) must not be read as its first
+  // module: several() tells one, and check() hands it to checkCollage().
   function several(script) {
     const s = String(script || '');
     return /^%%bd_(p_)?collage\b/m.test(s) || (s.match(/^%%bd_(p_)?module[ \t]/gm) || []).length > 1;
@@ -552,7 +563,8 @@
   function check(script, parentScript, opts) {
     const keep = (opts && Array.isArray(opts.words)) ? opts.words : null;
     if (typeof script !== 'string' || script.length > SCRIPT_MAX) return { ok: false, reason: 'too_big' };
-    if (several(script) || several(parentScript)) return { ok: false, reason: 'unknown_module' };
+    if (several(parentScript)) return checkCollage(script, parentScript);
+    if (several(script)) return { ok: false, reason: 'unknown_module' };
     const parent = canonParts(parentScript);
     if (!parent.ok) return { ok: false, reason: parent.reason };
     const r = read(script);
@@ -616,6 +628,76 @@
     return { ok: true, same: changed.length === 0 && !(words.length && !keep), script: out, changed, notes, words };
   }
 
+  // ── COLLAGES (2026-12-29). A collage is "%%bd_collage 1", then one block
+  // for each piece: "%%bd_module <id>" and that module's lines, or
+  // "%%bd_module text" and a "%%bd_text [ ... %%bd_]" block of words.
+  // WHAT A READER MAY CHANGE: the settings inside each module's block, each
+  // held to that module's own table exactly as on a module node.
+  // WHAT STAYS THE NODE'S OWN, whatever arrives:
+  //   - which pieces there are, and their order (a different set is refused:
+  //     'collage_shape');
+  //   - every block of words (the author's decision D3 of 2026-12-27: the
+  //     text block is the parent's, unchanged; noted as 'text_kept' if the
+  //     reader's differed);
+  //   - the collage's own timing lines: "loop" and "duration" above the first
+  //     piece, and those in a block that its module's table does not own;
+  //   - new lines of words inside an ABC tune in a collage are left out (they
+  //     are screened only on an ABC node of its own).
+  // The script is REBUILT: the parent's frame, and each module block written
+  // from its table.
+  // collageParts(text) -> { version, pre: [lines], blocks: [{ id, script }] }
+  //   or null if `text` has no "%%bd_collage" line. Lines above that line
+  //   (a node's prose) are not part of the collage and are skipped.
+  const COLLAGE_MAX_BLOCKS = 12;
+  const TIMING_LINE = /^%%bd_(loop (?:true|false)|duration \d{1,5}(?:\.\d{1,2})?)$/;
+  function collageParts(text) {
+    const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+    const at = lines.findIndex((l) => /^%%bd_collage[ \t]+\d+[ \t]*$/.test(l));
+    if (at === -1) return null;
+    const out = { version: /(\d+)/.exec(lines[at])[1], pre: [], blocks: [] };
+    let cur = null;
+    for (let i = at + 1; i < lines.length; i++) {
+      const mh = /^%%bd_module[ \t]+(\S+)/.exec(lines[i]);
+      if (mh) { cur = { id: mh[1], lines: [lines[i]] }; out.blocks.push(cur); continue; }
+      if (cur) cur.lines.push(lines[i]); else out.pre.push(lines[i]);
+    }
+    out.blocks = out.blocks.map((b) => ({ id: b.id, script: b.lines.join('\n').trim() }));
+    return out;
+  }
+  function checkCollage(script, parentScript) {
+    const P = collageParts(parentScript), R = collageParts(script);
+    if (!P || P.version !== '1') return { ok: false, reason: 'unknown_module' };
+    if (!R || R.version !== '1') return { ok: false, reason: 'collage_shape' };
+    if (P.blocks.length > COLLAGE_MAX_BLOCKS || R.blocks.length !== P.blocks.length ||
+        R.blocks.some((b, i) => b.id !== P.blocks[i].id)) return { ok: false, reason: 'collage_shape' };
+    const out = [], changed = [], notes = [];
+    const note = (n) => { if (notes.indexOf(n) === -1) notes.push(n); };
+    for (let i = 0; i < P.blocks.length; i++) {
+      const pb = P.blocks[i], rb = R.blocks[i];
+      if (pb.id === 'text') {
+        if (rb.script !== pb.script) note('text_kept');
+        out.push(pb.script);
+        continue;
+      }
+      if (!knows(pb.id)) return { ok: false, reason: 'unknown_module' };
+      const c = check(rb.script, pb.script, { words: [] });
+      if (!c.ok) return { ok: false, reason: c.reason };
+      // The collage's own timing lines in this block: the node's, kept.
+      const owns = MODULES[pb.id].settings.map((x) => x.name);
+      const timing = pb.script.split('\n').filter((l) => TIMING_LINE.test(l) && owns.indexOf(/^%%bd_([a-z]+)/.exec(l)[1]) === -1);
+      // Which piece: its module, and its place among several of the same.
+      const nth = P.blocks.slice(0, i).filter((b) => b.id === pb.id).length;
+      const many = P.blocks.filter((b) => b.id === pb.id).length > 1;
+      c.changed.forEach((n) => changed.push(pb.id + (many ? ' ' + (nth + 1) : '') + ': ' + n));
+      c.notes.forEach(note);
+      out.push(c.script + (timing.length ? '\n' + timing.join('\n') : ''));
+    }
+    const pre = P.pre.filter((l) => TIMING_LINE.test(l));
+    const built = ['%%bd_collage 1'].concat(pre).join('\n') + '\n\n' + out.join('\n\n');
+    if (built.length > SCRIPT_MAX) return { ok: false, reason: 'too_big' };
+    return { ok: true, same: changed.length === 0, script: built, changed, notes, words: [] };
+  }
+
   // pictures(script): true for a module that draws (Save image applies).
   function pictures(script) {
     if (several(script)) return false;
@@ -623,7 +705,7 @@
     return !!id && knows(id) && !MODULES[id].sound;
   }
 
-  const api = { knows, moduleOf, canon, check, read, several, drifts, pictures, checkAbc, REASONS, MODULES, GRAMMAR, SCRIPT_MAX };
+  const api = { knows, moduleOf, canon, check, read, several, drifts, pictures, checkAbc, checkCollage, collageParts, REASONS, MODULES, GRAMMAR, SCRIPT_MAX };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BDMediaSettings = api;
 })(typeof window !== 'undefined' ? window : this);

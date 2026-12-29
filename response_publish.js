@@ -146,6 +146,33 @@ function scriptModule(script) {
   return inBlock ? null : m[1];
 }
 
+// A COLLAGE'S SCRIPT (2026-12-29), as media_settings.checkCollage() rebuilds
+// it: "%%bd_collage 1", then blocks, a blank line between. Each block opens
+// "%%bd_module <id>" ("text" for a block of words). Every line is held to
+// the rules of scriptModule; inside a "%%bd_text [" block a "%%bd_pause N"
+// line may stand among the words. Returns 'collage', or null.
+function scriptCollage(script) {
+  if (typeof script !== 'string' || !script || script.length > SCRIPT_MAX) return null;
+  const lines = script.split('\n');
+  if (lines[0] !== '%%bd_collage 1') return null;
+  let inBlock = null, blocks = 0;
+  for (let i = 1; i < lines.length; i++) {
+    const l = lines[i];
+    if (inBlock) {
+      if (l === '%%bd_]') inBlock = null;
+      else if (/[<>{}]/.test(l)) return null;
+      else if (/^%%bd_/.test(l) && !(inBlock === 'text' && /^%%bd_pause \d{1,3}$/.test(l))) return null;
+      continue;
+    }
+    if (l === '') continue;
+    if (/^%%bd_module [A-Za-z0-9_]{1,40}$/.test(l)) { blocks += 1; continue; }
+    const b = /^%%bd_(?:p_)?([a-z_0-9]+) \[$/.exec(l);
+    if (b) { if (!blocks) return null; inBlock = b[1]; continue; }
+    if (!/^%%bd_(p_)?[A-Za-z_0-9]+ [#\w.,() %:+'-]{1,60}$/.test(l) || /^%%bd_(p_)?(module|collage|node_|published|note)/.test(l)) return null;
+  }
+  return (inBlock || !blocks) ? null : 'collage';
+}
+
 function dateOf(ms) {
   const d = new Date(ms);
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' +
@@ -181,7 +208,7 @@ function buildNode(o) {
   const note = oneLine(rw.note, 300);
   let script = '', variation = null;
   if (rw.script !== undefined && rw.script !== null && rw.script !== '') {
-    variation = scriptModule(String(rw.script).trim());
+    variation = scriptModule(String(rw.script).trim()) || scriptCollage(String(rw.script).trim());
     if (!variation) throw new Error('publish: not a script');
     script = String(rw.script).trim();
   }
@@ -464,7 +491,7 @@ function stripFixed(text, sentences) {
   const header = lines.slice(0, n).join('\n');
   // A media response ends with its script: kept whole, after the prose.
   let end = lines.length;
-  for (let i = n; i < lines.length; i++) if (/^%%bd_module[ \t]/.test(lines[i])) { end = i; break; }
+  for (let i = n; i < lines.length; i++) if (/^%%bd_(module|collage)[ \t]/.test(lines[i])) { end = i; break; }
   const script = lines.slice(end).join('\n').trim();
   let prose = lines.slice(n, end).join('\n').trim();
   // BD's own line about the settings sits between the prose and the script.
@@ -533,5 +560,5 @@ async function setNamesAllowed(session, url, on, o) {
 }
 
 module.exports = { publish, unpublish, setNamesAllowed, buildNode, headerBlock, placement, stampedName, STAMP,
-                   tidyHubs, HUB_MAX, stripFixed, expireFixed, proseOf, scriptModule, MEDIA_NOTE,
+                   tidyHubs, HUB_MAX, stripFixed, expireFixed, proseOf, scriptModule, scriptCollage, MEDIA_NOTE,
                    toUrl, SOURCE, HUB_SOURCE, HUB_KIND, HUB_NAME, PREFIX };

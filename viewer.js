@@ -528,6 +528,13 @@ function mergeExploredValues(savedText, exploredText) {
   if (typeof savedText !== 'string' || typeof exploredText !== 'string') return savedText;
   const values = new Map();
   const exploredMarks = new Map();
+  // A GRAMMAR HAS ONE "rule" LINE FOR EACH LETTER (2026-12-29). Fractal music
+  // and Drone write "%%bd_rule X: ..." and "%%bd_rule Y: ...": the same
+  // directive name twice. Keyed by the name alone, the last rule overwrote
+  // every other, so after any stepper press the card read "rule Y" twice
+  // and the X rule was gone (seen in a collage card holding a Drone). A rule
+  // line is keyed by its name AND its letter.
+  const keyOf = (name, value) => (name === 'rule' ? 'rule:' + String(value).split(':')[0].trim() : name);
   exploredText.split('\n').forEach((line) => {
     const m = BD_DIRECTIVE_RE.exec(line);
     if (!m) return;
@@ -535,23 +542,23 @@ function mergeExploredValues(savedText, exploredText) {
     // differently, and a value is a value either way.
     const name = m[2], value = m[3];
     if (name === 'module' || value.trim() === '[' || name === ']') return;
-    values.set(name, value);
-    exploredMarks.set(name, m[1] || '');
+    values.set(keyOf(name, value), value);
+    exploredMarks.set(keyOf(name, value), m[1] || '');
   });
   let changed = 0;
   const out = savedText.split('\n').map((line) => {
     const m = BD_DIRECTIVE_RE.exec(line);
     if (!m) return line;
-    const mark = m[1] || '', name = m[2];
+    const mark = m[1] || '', name = m[2], key = keyOf(m[2], m[3]);
     if (name === 'module' || m[3].trim() === '[') return line;
-    if (!values.has(name)) return line;
-    const next = values.get(name);
+    if (!values.has(key)) return line;
+    const next = values.get(key);
     // A MARK CHANGE IS A CHANGE. This compared values alone, so adding a p_
     // without touching the number — which is exactly how anyone turns a
     // control on — was skipped as "nothing to do" and the mark was lost on
     // every merge.
     const wasMark = m[1] || '';
-    const nowMark = exploredMarks.get(name) || '';
+    const nowMark = exploredMarks.get(key) || '';
     if (next === m[3] && nowMark === wasMark) return line;
     changed += 1;
     // The EXPLORED line's mark wins — reversed 2026-09-23, having shipped the
@@ -2590,7 +2597,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-29h' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-29i' };
 
 let bdViewTitleText = '';
 
@@ -14485,6 +14492,21 @@ async function init() {
     window.BD_TOP_CARD_TEXT = () => {
       try { const b = getFocusedCardBody(); return b ? String(getCardText(b) || '') : ''; }
       catch (_) { return ''; }
+    };
+    // MEDIA RESPONSES, A COLLAGE (2026-12-29) — window.BD_COLLAGE_ON_SCREEN():
+    // the collage as the reader has set it, for the response box. It is the
+    // top card's text: BD writes every piece's announcement into that card
+    // (collagePreservingWrite), so it is the one place that holds all the
+    // pieces together. Returns the text from its "%%bd_collage" line on, or
+    // null when the top card is not a collage or nothing is playing (Browse:
+    // words only, as for a module node).
+    window.BD_COLLAGE_ON_SCREEN = () => {
+      try {
+        if (!document.body.classList.contains('player-active')) return null;
+        const t = String(window.BD_TOP_CARD_TEXT() || '');
+        if (!parseCollage(t)) return null;
+        return t.slice(t.search(/^%%bd_collage[ \t]/m));
+      } catch (_) { return null; }
     };
     function getFocusedCardBody() {
       const active = document.activeElement;

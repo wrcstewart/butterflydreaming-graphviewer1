@@ -680,7 +680,7 @@ function showNotice() {
     const onModule = document.body.classList.contains('module-node');
     let collage = false;
     try { collage = !!window.BDMediaSettings && window.BDMediaSettings.several(String(window.BD_TOP_CARD_TEXT() || '')); } catch (_) {}
-    els.noticeMedia.textContent = script ? MSG.MEDIA.kept : collage ? MSG.MEDIA.collage : (onModule ? MSG.MEDIA.words_only : '');
+    els.noticeMedia.textContent = script ? MSG.MEDIA.kept : (onModule || collage) ? MSG.MEDIA.words_only : '';
     els.noticeMedia.hidden = !els.noticeMedia.textContent;
   });
   const paint = () => {
@@ -762,17 +762,20 @@ function onConfirm() {
 // compares it with the node's own, and calls the response a comment (same
 // settings, no script kept) or a variation (the whole script kept).
 //   settingsOnScreen() -> Promise of the script (a string) or null: no
-//   module on screen, a module with no table yet, a collage, or too long.
-// TODAY THIS IS THE CURATOR'S PATH ONLY (to the trial page). A reader's send
-// still carries `settings: []`.
+//   module on screen, a module with no table yet, or too long.
 function settingsOnScreen() {
   const MS = window.BDMediaSettings;
   if (!MS || typeof window.BD_MODULE_ON_SCREEN !== 'function') return Promise.resolve(null);
-  // A COLLAGE NODE: words only for now (collages have no table). The module
-  // on screen there is one piece of the collage, not the node's own script.
+  // A COLLAGE NODE (2026-12-29): the module on screen is one piece of it, so
+  // the collage is taken from the top card, which BD keeps in step with
+  // every piece (window.BD_COLLAGE_ON_SCREEN in viewer.js: null unless the
+  // collage is playing, as in Create). The server checks it piece by piece.
   try {
-    if (typeof window.BD_TOP_CARD_TEXT === 'function' && MS.several(String(window.BD_TOP_CARD_TEXT() || ''))) return Promise.resolve(null);
-  } catch (_) { /* go on and ask the module */ }
+    if (typeof window.BD_TOP_CARD_TEXT === 'function' && MS.several(String(window.BD_TOP_CARD_TEXT() || ''))) {
+      const c = (typeof window.BD_COLLAGE_ON_SCREEN === 'function') ? window.BD_COLLAGE_ON_SCREEN() : null;
+      return Promise.resolve((typeof c === 'string' && c && c.length <= MS.SCRIPT_MAX && MS.several(c)) ? c : null);
+    }
+  } catch (_) { return Promise.resolve(null); }
   return window.BD_MODULE_ON_SCREEN().then((script) => {
     if (typeof script !== 'string' || !script || script.length > MS.SCRIPT_MAX) return null;
     if (MS.several(script) || !MS.knows(MS.moduleOf(script))) return null;

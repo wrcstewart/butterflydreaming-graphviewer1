@@ -107,7 +107,7 @@ test('settings: a collage is not read as its first module', () => {
   const collage = '%%bd_collage 1\n' + SEED + '\n%%bd_module text\n%%bd_text [\nhello\n%%bd_]';
   assert.strictEqual(MS.several(collage), true); assert.strictEqual(MS.several(SEED), false);
   assert.strictEqual(MS.check(collage, SEED).reason, 'unknown_module');
-  assert.strictEqual(MS.check(SEED, collage).reason, 'unknown_module');
+  assert.strictEqual(MS.check(SEED, collage).reason, 'collage_shape');      // one module's script for a collage node
   assert.strictEqual(MS.check(SEED + '\n%%bd_module bd_V_Kolam3D', SEED).reason, 'unknown_module');
 });
 
@@ -357,4 +357,55 @@ test('deciding: words inside a tune must have been screened and passed', () => {
   // Not screened because the response itself was declined: that part's answer stands.
   const stopped = w('not_run'); stopped.model2.local = { outcome: 'decline', reason: 'spam' };
   assert.deepStrictEqual(decide(stopped), { action: 'decline', reason: 'judge_spam' });
+});
+
+// ── 2026-12-29: a collage's settings, piece by piece ──
+const COLLAGE = ['%%bd_collage 1', '%%bd_loop true', '', SEED.trim(), '%%bd_duration 30', '', '%%bd_module text', '%%bd_text [',
+                 'Settle where you are.', '%%bd_pause 4', "It's only a screen.", '%%bd_]', '', DRONE.trim()].join('\n');
+test('collage: each piece is held to its own table; the frame and the words stay the node\'s own', () => {
+  const own = MS.check(COLLAGE, 'Some prose first.\n\n' + COLLAGE);
+  assert.strictEqual(own.ok, true); assert.strictEqual(own.same, true);
+  assert.strictEqual(RP.scriptCollage(own.script), 'collage'); assert.strictEqual(RP.scriptModule(own.script), null);
+  assert.match(own.script, /^%%bd_collage 1\n%%bd_loop true\n\n%%bd_module /);
+  assert.match(own.script, /^%%bd_duration 30$/m); assert.match(own.script, /^%%bd_pause 4$/m);
+  assert.strictEqual(MS.check(own.script, own.script).same, true);
+  const other = MS.MODULES.bd_M_DroneFrac.settings.find((x) => x.name === 'sample').list.find((x) => x !== 'synth_pad_a2');
+  const mine = COLLAGE.replace('%%bd_p_sample synth_pad_a2', '%%bd_p_sample ' + other).replace('Settle where you are.', 'Ring me tonight.')
+                      .replace('%%bd_loop true', '%%bd_loop false').replace('%%bd_duration 30', '%%bd_duration 9999');
+  const v = MS.check(mine, COLLAGE);
+  assert.strictEqual(v.same, false); assert.deepStrictEqual(v.changed, ['bd_M_DroneFrac: sample']); assert.deepStrictEqual(v.notes, ['text_kept']);
+  assert.ok(!/Ring me|9999|loop false/.test(v.script)); assert.match(v.script, /^Settle where you are\.$/m);
+  assert.strictEqual(RP.scriptCollage(v.script), 'collage');
+  // A value no table takes falls back, as on a module node; a bad grammar refuses the whole.
+  assert.strictEqual(MS.check(COLLAGE.replace('%%bd_p_sample synth_pad_a2', '%%bd_p_sample ../../x'), COLLAGE).same, true);
+  assert.strictEqual(MS.check(COLLAGE.replace(/^%%bd_rule X: .*$/m, '%%bd_rule X: hello'), COLLAGE).ok, false);
+});
+test('collage: pieces cannot be added, taken away, reordered or swapped', () => {
+  const blocks = COLLAGE.split('\n\n');
+  for (const bad of [blocks.slice(0, 2).join('\n\n'), blocks.concat([DRONE.trim()]).join('\n\n'),
+                     [blocks[0], blocks[3], blocks[2], blocks[1]].join('\n\n'), COLLAGE.replace('%%bd_module bd_M_DroneFrac', '%%bd_module bd_M_Fractal'),
+                     COLLAGE.replace('%%bd_collage 1', '%%bd_collage 2'), DRONE]) {
+    assert.strictEqual(MS.check(bad, COLLAGE).reason, 'collage_shape');
+  }
+});
+test('collage: the publish guard takes the rebuilt form and nothing looser', () => {
+  const ok = MS.check(COLLAGE, COLLAGE).script;
+  for (const bad of [ok.replace('Settle where', '<b>Settle</b> where'), ok.replace('%%bd_pause 4', '%%bd_published 2020-01-01'),
+                     ok.replace('%%bd_pause 4', '%%bd_module text'), ok + '\n%%bd_note hello', ok.replace('%%bd_collage 1', '%%bd_collage 1\n%%bd_score [\nx\n%%bd_]'),
+                     '%%bd_collage 1', ok.replace(/%%bd_\]\n\n%%bd_module bd_M_DroneFrac[\s\S]*$/, '')]) {
+    assert.strictEqual(RP.scriptCollage(bad), null, bad.slice(0, 60));
+  }
+  // A published collage response: the words, BD's line, the collage; the fixed sentence comes off the words only.
+  const node = RP.buildNode({ uuid: '11111111-1111-4111-8111-111111111111', now: Date.UTC(2026, 11, 29),
+    parent: { url: RP.PREFIX + '22222222-2222-4222-8222-222222222222', source: 'seed' },
+    rewrite: { text: 'The reader slowed it down.', name: 'An edited response', note: '', script: ok } });
+  assert.strictEqual(node.variation, 'collage'); assert.ok(node.text.endsWith(ok + '\n'));
+  assert.strictEqual(MS.check(ok, node.text).same, true);                 // answered in its turn: found below the words
+  const st = RP.stripFixed(node.text.replace('slowed it down.', 'slowed it down. FIXED.'), ['FIXED.']);
+  assert.strictEqual(st.changed, true); assert.ok(st.text.endsWith(ok + '\n')); assert.ok(!/FIXED/.test(st.text));
+});
+test('Kolam 3D: an old script\'s step_pitch is carried as stretch, as the module reads it', () => {
+  const old = '%%bd_module bd_V_Kolam3D\n%%bd_p_step 50\n%%bd_p_step_pitch 25\n%%bd_score [\naxiom: F+F\nF: F+F-F\n%%bd_]';
+  const r = MS.check(old, old);
+  assert.strictEqual(r.same, true); assert.match(r.script, /^%%bd_p_stretch 0\.5$/m); assert.ok(!/step_pitch/.test(r.script));
 });
