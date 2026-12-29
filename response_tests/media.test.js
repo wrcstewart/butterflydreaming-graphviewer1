@@ -191,3 +191,57 @@ test('settings: Lorenz and Shan Shui have tables; a rate left out runs at the mo
   assert.strictEqual(MS.drifts('%%bd_module bd_V_ShanShuiV1\n%%bd_palette ink'), true); // travel_speed left out: 0.2
   assert.deepStrictEqual(MS.check(set(ss, 'palette', 'blueInv'), ss).changed, ['palette']);
 });
+
+// ── What becomes of a reader's response (response_decide.js, 2026-12-29) ──
+const { decide } = require('../response_decide');
+const GOOD = () => ({
+  media: null, stage1: { refuse: null }, node_text: 'A text.',
+  safety: { verdict: 'pass', reason: null, tell_curator: false },
+  stage2: { verdict: 'pass' }, stage3: { verdict: 'pass' },
+  model2: { local: { outcome: 'pass' }, cloud: { not_run: 'off' } },
+  reword: [{ where: 'local', model: 'l', not_run: 'not_needed' },
+           { where: 'cloud', model: 'c', outcome: 'reworded', text: 'The reader says so.', name: 'An edited response', invitation: 'none' }],
+});
+test('deciding: a response every part passed is published, the cloud rewording first', () => {
+  const d = decide(GOOD());
+  assert.strictEqual(d.action, 'publish'); assert.strictEqual(d.reword.model, 'c');
+  const both = GOOD(); both.reword[0] = { where: 'local', model: 'l', outcome: 'reworded', text: 'Local.', name: 'N' };
+  assert.strictEqual(decide(both).reword.model, 'c');
+  const fallback = GOOD(); fallback.reword = [{ where: 'local', model: 'l', outcome: 'reworded', text: 'Local.', name: 'N' }, { where: 'cloud', model: 'c', not_run: 'limit' }];
+  assert.strictEqual(decide(fallback).reword.model, 'l');
+});
+test('deciding: nothing is published unless every part ran and passed (fail closed)', () => {
+  const cases = [
+    [(o) => { o.safety = null; }, 'hold'], [(o) => { o.stage2 = null; }, 'hold'], [(o) => { o.stage3 = null; }, 'hold'],
+    [(o) => { o.safety = { verdict: 'stop', reason: 'stage_failed' }; }, 'hold'],
+    [(o) => { o.stage3 = { verdict: 'stop', reason: 'stage_failed' }; }, 'hold'],
+    [(o) => { o.model2.local = { not_run: 'off' }; }, 'hold'],
+    [(o) => { o.model2.local = { outcome: 'failed', reason: 'stage_failed' }; }, 'hold'],
+    [(o) => { o.reword = []; }, 'hold'],
+    [(o) => { o.reword = [{ where: 'cloud', outcome: 'failed', reason: 'stage_failed' }]; }, 'hold'],
+    [(o) => { o.reword = [{ where: 'cloud', not_run: 'limit' }, { where: 'local', outcome: 'failed', reason: 'stage_failed' }]; }, 'hold'],
+    [(o) => { o.safety = { verdict: 'stop', reason: 'hate', tell_curator: false }; }, 'decline'],
+    [(o) => { o.safety = { verdict: 'stop', reason: 'distress', tell_curator: true }; }, 'refer'],
+    [(o) => { o.stage2 = { verdict: 'stop', reason: 'too_much' }; }, 'decline'],
+    [(o) => { o.model2.local = { outcome: 'decline', reason: 'spam' }; }, 'decline'],
+    [(o) => { o.model2.cloud = { outcome: 'decline', reason: 'spam' }; }, 'decline'],      // the stricter judge wins
+    [(o) => { o.model2.local = { outcome: 'refer', reason: 'referred_by_screen' }; }, 'refer'],
+    [(o) => { o.reword = [{ where: 'cloud', outcome: 'failed', reason: 'out_of_place' }, { where: 'local', outcome: 'failed', reason: 'not_clean' }]; }, 'refer'],
+    [(o) => { o.reword = [{ where: 'cloud', outcome: 'failed', reason: 'nothing_left' }]; }, 'decline'],
+    [(o) => { o.media = { ok: false, reason: 'grammar_symbol' }; }, 'decline'],
+    [(o) => { o.stage1.refuse = 'not_english'; }, 'decline'],
+    [(o) => { o.node_text = null; }, 'decline'],
+  ];
+  cases.forEach(([change, want], i) => { const o = GOOD(); change(o); assert.strictEqual(decide(o).action, want, 'case ' + i); });
+  assert.strictEqual(decide(null).action, 'hold');
+});
+test('the published email says what and where, and holds no response text', async () => {
+  const { createMailer } = require('../response_mail');
+  let sent = null;
+  const m = createMailer({ enabled: true, host: 'h', port: 465, user: 'u', pass: 'p', to: 't' }, { transport: { sendMail: async (x) => { sent = x; } } });
+  assert.strictEqual(await m.published({ name: 'An edited response, 29 Dec 2026, 10:00 UTC', under: 'Kolam_001', uuid: '11111111-2222-4333-8444-555555555555',
+                                         url: 'https://butterflydreaming.net/n/11111111-2222-4333-8444-555555555555', variation: true }), true);
+  assert.match(sent.text, /Where: under "Kolam_001"/); assert.match(sent.text, /with module settings/);
+  assert.match(sent.text, /butterflydreaming\.net\/n\/11111111/); assert.match(sent.text, /bd_tool\.js unpublish 11111111/);
+  assert.match(sent.subject, /has been published/);
+});

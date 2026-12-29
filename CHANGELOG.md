@@ -6,6 +6,16 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-29 — The reader's path: the chain decides, publishes and tells the curator (build 2026-12-29a, BLUE)
+
+- **The author:** no final screen for now; publish at once and email him what was added and where, with a link, so he can remove it by hand; hold what cannot be read; a queue; say in the send panel how long it takes; carry the picture settings.
+- **`rewrite: 'chain'`** (new mode). A reader's send runs the same chain the trial page shows (`responseChain` in `server.js`, taken out of the trial route). `response_decide.js` (new, pure, tested) reads the result: publish, decline, refer or hold. Nothing is published unless every part ran and passed.
+- **Queue:** `inTurn` runs one response through the chain at a time, trials included.
+- **Holding:** a response a part could not read is kept (stripped text only) in the private data folder, tried again every 5 minutes, and referred to the curator after 24 hours. It survives a restart.
+- **Email:** `response_mail.js` `published()`: the node's name, what it is under, a link, and the command that removes it. No response text.
+- **The box:** the notice ends with how long publishing takes and whether the picture goes with the words; a reader's send now carries the module's settings (checked against the table before anything else; refused settings are told at once) and the words offered to the name reader. For the curator, a tick "Send as a reader would".
+- Readers still have no box (`curator_only`). Driven in a headless browser: a send as a reader that the judge declined left one decision record and published nothing. 151 tests pass.
+
 ## 2026-12-29 — The chosen models are the system; the local model is the fallback (no build change)
 
 - **The author:** Opus 5.6 rewords, with the local model as the reversion; implement the suggested set.

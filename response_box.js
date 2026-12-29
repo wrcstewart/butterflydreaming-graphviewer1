@@ -193,6 +193,16 @@ function build() {
   const notice = el('div', { class: 'rs-notice', hidden: '' });
   notice.appendChild(el('h3', null, MSG.NOTICE_HEADING));
   MSG.NOTICE.forEach((para) => notice.appendChild(el('p', null, para)));
+  // After the conditions: how long it takes, and whether the picture goes too.
+  notice.appendChild(el('p', { class: 'rs-notice-timing' }, MSG.SEND_TIMING));
+  const noticeMedia = el('p', { class: 'rs-notice-media', hidden: '' });
+  notice.appendChild(noticeMedia);
+  // THE CURATOR ONLY (2026-12-29): his send goes to the trial page unless
+  // this is ticked; ticked, it goes the way a reader's does.
+  const asReaderLabel = el('label', { class: 'rs-as-reader', hidden: '' });
+  const asReader = el('input', { type: 'checkbox' });
+  asReaderLabel.append(asReader, document.createTextNode(' ' + MSG.LABELS.as_reader));
+  notice.appendChild(asReaderLabel);
   const noticeWait = el('p', { class: 'rs-notice-wait', 'aria-live': 'polite' });
   const noticeRow = el('div', { class: 'rs-row' });
   const confirm = el('button', { type: 'button', class: 'rs-send', disabled: '' },
@@ -211,7 +221,8 @@ function build() {
   document.body.appendChild(sheet);
 
   els = { btn, sheet, title, close, box, send, count, status, drafts, draftsSum, draftsList,
-          mic, bring, compose, notice, noticeWait, confirm, back, finds, result, wait };
+          mic, bring, compose, notice, noticeWait, confirm, back, finds, result, wait,
+          noticeMedia, asReader, asReaderLabel };
   return true;
 }
 
@@ -660,6 +671,15 @@ function showNotice() {
   els.compose.hidden = true;
   els.notice.hidden = false;
   els.sheet.scrollTop = 0;
+  // Whether the picture goes with the words: asked of the module now, and
+  // asked again when Send is confirmed (what is on screen then is what goes).
+  els.asReaderLabel.hidden = !curationCode();
+  els.noticeMedia.hidden = true;
+  settingsOnScreen().then((script) => {
+    const onModule = document.body.classList.contains('module-node');
+    els.noticeMedia.textContent = script ? MSG.MEDIA.kept : (onModule ? MSG.MEDIA.words_only : '');
+    els.noticeMedia.hidden = !els.noticeMedia.textContent;
+  });
   const paint = () => {
     els.confirm.disabled = left > 0;
     els.noticeWait.textContent = left > 0 ? MSG.LABELS.notice_wait : '';
@@ -704,7 +724,10 @@ function onConfirm() {
   const r = checked();
   if (!r) { hideNotice(); setStatus(MSG.message('could_not_send'), true); return; }
   if (r.refuse) { hideNotice(); setStatus(MSG.message(r.refuse), true); return; }
-  const m = { type: 'response_send', node, prose: r.stripped, settings: [] };
+  // `held`: the single words taken out that BD's own server may look at
+  // again (held() in response_checks.js), as the trial page sends them.
+  const m = { type: 'response_send', node, prose: r.stripped, settings: [],
+              held: (CHECKS.held ? CHECKS.held(CHECKS.normalise(els.box.value), r.finds) : []) };
   const code = curationCode();
   if (code) m.code = code;
   els.confirm.disabled = true;
@@ -716,8 +739,13 @@ function onConfirm() {
   };
   // THE CURATOR ONLY: offer the words to the response trial page first, with
   // the settings on screen if a module is showing (settingsOnScreen).
-  if (code) settingsOnScreen().then((script) => offerToTrial(node, els.box.value, toServer, script));
-  else toServer();
+  // A READER, or the curator with "as a reader" ticked: the settings on
+  // screen go to the server with the words (2026-12-29).
+  settingsOnScreen().then((script) => {
+    if (code && !els.asReader.checked) { offerToTrial(node, els.box.value, toServer, script); return; }
+    if (script) m.script = script;
+    toServer();
+  });
 }
 
 // MEDIA RESPONSES (2026-12-28; the author, 2026-12-27: "every media module
@@ -842,6 +870,7 @@ function onResult(m) {
     paintCount();
     paintFinds();
     MSG.RECEIVED.forEach((para) => els.result.appendChild(el('p', null, para)));
+    els.result.appendChild(el('p', null, MSG.SEND_TIMING + (m.settings_kept === true ? ' ' + MSG.MEDIA.was_kept : '')));
     if (Number.isInteger(m.left)) {
       els.result.appendChild(el('p', { class: 'rs-left' }, MSG.LABELS.sends_left + ' ' + m.left));
     }

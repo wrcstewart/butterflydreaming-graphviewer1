@@ -149,6 +149,7 @@ function refreshResponseAllow() {
 // Returns { outcome, reason, published (the new uuid), extra (for the record) }.
 const responsePublish    = require('./response_publish');
 const mediaSettings      = require('./media_settings');
+const responseDecide     = require('./response_decide');
 const { standInRewrite } = require('./response_stages/stand_in_rewrite');
 const { createReferrals } = require('./response_referrals');
 const { createMailer }    = require('./response_mail');
@@ -383,7 +384,137 @@ const responseRewriters = (() => {
   return list;
 })();
 
+// A READER'S RESPONSE GOES THROUGH THE CHAIN (rewrite: 'chain', 2026-12-29).
+// The author's decisions that day: no final screen for now; a response that
+// passes every part is PUBLISHED AT ONCE and he is told by email, with a link
+// and the command that removes it; one that a part could not read is HELD
+// and tried again; the chain runs one response at a time (inTurn).
+//
+// HOLDING. A held response is the STRIPPED text (what the page sent, nothing
+// typed), the node, and its checked settings, in held_responses.json in the
+// private data folder. It is tried again every HOLD_RETRY_MINUTES. After
+// HOLD_HOURS it is referred to the curator, who is told by email. The file
+// is read again when the server starts, so a restart loses nothing. The
+// words the page offered to the name reader are NOT kept: on a later try
+// those names stay as labels.
+const HOLD_FILE = path.join(RESPONSE_DATA_DIR, 'held_responses.json');
+const HOLD_RETRY_MINUTES = 5;
+const HOLD_HOURS = 24;
+const HOLD_MAX = 200;
+function readHeld() {
+  try { const l = JSON.parse(fs.readFileSync(HOLD_FILE, 'utf8')); return Array.isArray(l) ? l : []; } catch (_) { return []; }
+}
+function writeHeld(list) {
+  fs.mkdirSync(RESPONSE_DATA_DIR, { recursive: true, mode: 0o700 });
+  const tmp = HOLD_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(list), { mode: 0o600 });
+  fs.renameSync(tmp, HOLD_FILE);
+}
+function referToCurator(item, reason) {
+  try {
+    responseReferrals.add({ node: item.node, text: item.prose, reason,
+                            rewrite: { text: item.prose, name: 'An edited response', note: 'Referred: ' + reason } });
+  } catch (err) {
+    console.warn('[responses] a referral could not be stored (' + (err && err.name || 'error') + ')');
+    return { outcome: 'declined', reason: 'refer_failed', extra: { decided_by: 'refer' } };
+  }
+  console.log('[responses] a response was referred (' + reason + '); waiting: ' + referralCount());
+  responseMailer.notify(referralCount());              // not awaited: the file already has it
+  return { outcome: 'referred', reason, extra: { decided_by: 'chain' } };
+}
+// chainOnce(item): one run of the chain over one response, and what it leads
+// to. Returns the intake's { outcome, reason, published, placed, extra }, with
+// outcome 'hold' (never recorded as such: the callers decide what a hold means).
+async function chainOnce(item) {
+  let out;
+  try {
+    out = await inTurn(() => responseChain({ typed: item.prose, node: item.node, held: item.held || [],
+                                             script: item.script || undefined, askCloud: true, askGold: false, trial: false }));
+  } catch (err) {
+    console.warn('[responses] the chain broke on a response (' + (err && err.name || 'error') + ')');
+    return { outcome: 'hold', reason: 'chain_error' };
+  }
+  const d = responseDecide.decide(out);
+  const ms = (x) => (x && Number.isFinite(x.ms) ? x.ms : null);
+  const extra = { decided_by: 'chain',
+                  ms: { safety: ms(out.safety), small: ms(out.stage2), large: ms(out.stage3), judge: ms(out.model2 && out.model2.local) } };
+  if (d.action === 'hold') return { outcome: 'hold', reason: d.reason };
+  if (d.action === 'decline') return { outcome: 'declined', reason: d.reason, extra };
+  if (d.action === 'refer') return referToCurator(item, d.reason);
+  const w = d.reword;
+  const fixed = (w.invitation && w.invitation !== 'none')
+    ? { kind: w.invitation, until: Date.now() + FIXED_DAYS * 24 * 3600 * 1000 } : null;
+  const script = (out.media && out.media.ok && !out.media.same) ? out.media.script : null;
+  const pub = await publishRewrite(item.node, { text: w.text, name: w.name, note: '', fixed, script }, 'chain',
+    Object.assign(extra, { ran_on: { rewrite: w.where, model: w.model, mode: w.mode }, variation: !!script,
+                           dollars: typeof w.dollars === 'number' ? w.dollars : null }), true);
+  if (pub.outcome === 'published') tellCuratorPublished(pub.published, item.node, !!script);   // not awaited
+  return pub;
+}
+// The email about a published response: its name, what it is under, a link.
+async function tellCuratorPublished(uuid, parent, variation) {
+  let name = 'An edited response', under = '(a text with no name)';
+  const s = driver.session({ database: 'memgraph' });
+  try {
+    const r = await s.run('MATCH (n) WHERE n.url IN $urls RETURN n.url AS url, n.name AS name, n.title AS title',
+                          { urls: [responsePublish.toUrl(uuid), responsePublish.toUrl(parent)] });
+    r.records.forEach((x) => {
+      const label = String(x.get('name') || x.get('title') || '');
+      if (x.get('url') === responsePublish.toUrl(uuid)) { if (label) name = label; } else if (label) under = label;
+    });
+  } catch (_) { /* the email still goes, with the plain names */ } finally { await s.close(); }
+  return responseMailer.published({ name, under, uuid, url: 'https://butterflydreaming.net/n/' + uuid, variation });
+}
+async function processByChain(item) {
+  const r = await chainOnce(item);
+  if (r.outcome !== 'hold') return r;
+  // HELD: kept on disk and tried again by retryHeld.
+  try {
+    const list = readHeld();
+    if (list.length >= HOLD_MAX) return { outcome: 'declined', reason: 'hold_full', extra: { decided_by: 'chain' } };
+    list.push({ id: crypto.randomUUID(), node: item.node, prose: item.prose, script: item.script || null,
+                first: Date.now(), tries: 1, why: r.reason });
+    writeHeld(list);
+  } catch (err) {
+    console.warn('[responses] a response could not be held (' + (err && err.name || 'error') + ')');
+    return { outcome: 'declined', reason: 'hold_failed', extra: { decided_by: 'chain' } };
+  }
+  console.log('[responses] a response is held (' + r.reason + '); it will be tried again');
+  return { outcome: 'held', reason: r.reason, extra: { decided_by: 'chain' } };
+}
+let retryingHeld = false;
+async function retryHeld() {
+  if (retryingHeld || RESPONSE_SETTINGS.rewrite !== 'chain') return;
+  retryingHeld = true;
+  try {
+    for (const h of readHeld()) {
+      const item = { node: h.node, prose: h.prose, script: h.script || null, held: [] };
+      const old = Date.now() - h.first > HOLD_HOURS * 3600 * 1000;
+      let r = await chainOnce(item);
+      if (r.outcome === 'hold') {
+        if (!old) {                                    // still waiting: count the try
+          const l = readHeld(); const e = l.find((x) => x.id === h.id);
+          if (e) { e.tries = (e.tries || 0) + 1; e.why = r.reason; writeHeld(l); }
+          continue;
+        }
+        r = referToCurator(item, 'held_too_long');
+      }
+      writeHeld(readHeld().filter((x) => x.id !== h.id));
+      const rec = { date: new Date().toISOString().slice(0, 10), outcome: r.outcome, node_parent: responsePublish.toUrl(h.node),
+                    reason: r.reason || null, after_hold: true, tries: (h.tries || 0) + 1,
+                    versions: { checks: responseChecks.VERSION } };
+      writeDecisionRecord(Object.assign(rec, r.extra || {}));
+      console.log('[responses] a held response was decided: ' + r.outcome + (r.reason ? ' (' + r.reason + ')' : ''));
+    }
+  } catch (err) {
+    console.warn('[responses] trying the held responses again failed (' + (err && err.name || 'error') + ')');
+  } finally { retryingHeld = false; }
+}
+setTimeout(retryHeld, 90 * 1000).unref();
+setInterval(retryHeld, HOLD_RETRY_MINUTES * 60 * 1000).unref();
+
 async function processResponse(item, ctx) {
+  if (RESPONSE_SETTINGS.rewrite === 'chain') return processByChain(item);
   if (RESPONSE_SETTINGS.rewrite !== 'stand_in' || !ctx || ctx.curationOk !== true) {
     return { outcome: 'received-not-processed', reason: 'no_rewrite' };
   }
@@ -2032,163 +2163,193 @@ app.post('/api/response-trial', requireCuration, async (req, res) => {
   if (typeof typed !== 'string' || !typed.trim() || typed.length > 5000) {
     return res.status(400).json({ error: 'bad_text' });
   }
-  const carryOn = req.body.carry_on === true;
-  const askCloud = req.body.cloud !== false;
-  const askGold = req.body.gold !== false;
   try {
-    try { await refreshResponseAllow(); } catch (_) {}
-    const text = responseChecks.normalise(typed);
-    const nodeText = await trialNodeText(req.body.node);
-    // The trial page strips before it sends, as the reader's page does, so
-    // this is the server's second pass over text that carries labels.
-    const one = responseChecks.check(text, RESPONSE_ALLOW.words, { labels: true });
-    const st = RESPONSE_SETTINGS.stages;
-    // A MEDIA RESPONSE: the settings, checked before any model is asked.
-    let media = null;
-    if (typeof req.body.script === 'string' && req.body.script.trim()) {
-      const parentScript = await scriptAbove(req.body.node);
-      const m = parentScript ? mediaSettings.check(req.body.script, parentScript) : { ok: false, reason: 'parent_no_script' };
-      media = m.ok ? { ok: true, same: m.same, script: m.same ? null : m.script, changed: m.changed, notes: m.notes }
-                   : { ok: false, reason: m.reason, says: mediaSettings.REASONS[m.reason] || m.reason };
-    }
-    const out = { media,
-                  stage1: { refuse: one.refuse, kinds: responseChecks.countKinds(one.finds, text), stripped: one.stripped },
-                  names: null, safety: null, stage2: null, stage3: null,
-                  model2: { read: null, local: { not_run: 'off' }, cloud: { not_run: 'off' } },
-                  node_text: nodeText ? nodeText.slice(0, 300) : null,
-                  reword: [], spend: null,
-                  switches: { entity_model: st.entity_model, local_model: st.local_model,
-                              name_judge: st.name_judge, safety_check: st.safety_check, model2_local: st.model2_local,
-                              model2_cloud: st.model2_cloud } };
-    let finds = one.finds;               // every find so far
-    let stopped = !!one.refuse;
-    // SERVER MODEL 1, the name reader. `work` is the response every later
-    // part reads: as it arrived, with the names of public knowledge put
-    // back. Those words join the allowed words for this response, so the
-    // removers leave them in. The checks are run again on `work`: a word
-    // put back is still held to every other rule.
-    let work = text, allow = RESPONSE_ALLOW.words;
-    if (!stopped && responseNameJudge) {
-      const list = responseChecks.checkedHeld(text, req.body.held);
-      const nj = await responseNameJudge.run(text, list);
-      out.names = { words: list.map((h, i) => ({ word: h.word, kept: nj.keep[i] === true })), text: nj.text,
-                    ms: nj.ms, version: nj.version, failed: nj.failed };
-      if (nj.words.length) {
-        allow = new Set(RESPONSE_ALLOW.words);
-        nj.words.forEach((w) => allow.add(w));
-        const again = responseChecks.check(nj.text, allow, { labels: true });
-        work = nj.text; finds = again.finds;
-        out.names.text = again.stripped;
-        if (again.refuse) stopped = true;
-      }
-    }
-    const firstFinds = finds;
-    // SERVER MODEL 1, the safety check: reads the response as it arrived,
-    // before the removers take anything more out.
-    if (!stopped && responseSafetyCheck && nodeText) {
-      const sc = await responseSafetyCheck.run(responseChecks.render(work, finds), nodeText);
-      out.safety = { verdict: sc.verdict, reason: sc.reason, reasons: sc.reasons, tell_curator: sc.tell_curator,
-                     answer: sc.answer, ms: sc.ms, version: sc.version };
-      if (sc.verdict !== 'pass' && !(carryOn && sc.reason !== 'stage_failed')) stopped = true;
-    }
-    let passedSmall = false, passedLarge = false, read = responseChecks.render(work, finds);
-    if (!stopped && responseEntityStage) {
-      const two = await responseEntityStage.run(work, allow, firstFinds);
-      out.stage2 = { verdict: two.verdict, reason: two.reason, kinds: responseChecks.countKinds(two.finds),
-                     stripped: two.stripped, ms: two.ms, version: two.version, second: two.second || null };
-      if (two.verdict === 'pass') { finds = finds.concat(two.finds); passedSmall = true; read = two.stripped; } else stopped = true;
-    }
-    if (!stopped && responseLocalStage) {
-      // The model reads the labelled text, as it goes on from stage 2: see local_model.js.
-      const three = await responseLocalStage.run(work, finds, allow);
-      out.stage3 = { read: three.read, verdict: three.verdict, reason: three.reason,
-                     taken: three.finds.map((f) => work.slice(f.start, f.end)),
-                     stripped: three.stripped, ms: three.ms, version: three.version };
-      if (three.verdict === 'pass') { passedLarge = true; read = three.stripped; } else stopped = true;
-    }
-    // MODEL 2, the judging step. Local and cloud are asked at the same time.
-    const shape = (r) => (r.not_run ? { not_run: r.not_run } : {
-      outcome: r.outcome, reason: r.reason, reasons: r.reasons, answer: r.answer, rude_words: r.rude_words,
-      invites_contact: r.invites_contact, contact_left: r.contact_left, tell_curator: r.tell_curator,
-      ms: r.ms, version: r.version, dollars: r.dollars });
-    const why = stopped ? 'stopped_earlier' : (!nodeText ? 'no_text' : null);
-    out.model2.read = why ? null : read;
-    const local = st.model2_local !== 'trial' ? { not_run: 'off' }
-      : why ? { not_run: why }
-      : responseJudgeLocal.run(read, nodeText);
-    const cloud = st.model2_cloud !== 'trial' ? { not_run: 'off' }
-      : !responseJudgeCloud ? { not_run: 'no_key' }
-      : why ? { not_run: why }
-      : !askCloud ? { not_run: 'not_asked' }
-      : !(passedSmall && passedLarge) ? { not_run: 'removers_off' }
-      : askCloudJudge(read, nodeText);
-    out.model2.local = shape(await local);
-    out.model2.cloud = shape(await cloud);
-    // MODEL 2, the rewording step: only for a response a judge passed on.
-    // It is told what that judge noted (the cloud's notes, if it ran).
-    const judged = [out.model2.cloud, out.model2.local].filter((j) => !j.not_run);
-    const passedOn = judged.find((j) => j.outcome === 'pass');
-    const group = crypto.randomUUID();
-    const answered = responseNodeInfo.isUuid(req.body.node) ? String(req.body.node).toLowerCase() : null;
-    const rewordOne = async (w) => {
-      const head = { where: w.where, model: w.model, gold: w.gold === true };
-      const no = (reason) => Object.assign({ not_run: reason }, head);
-      if (why) return no(why);
-      if (!passedOn) return no(judged.length ? 'not_passed' : 'no_judge');
-      const go = () => w.step.run(read, nodeText, passedOn, allow);
-      let r;
-      if (w.where === 'cloud') {
-        if (!w.step) return no('no_key');
-        if (!askCloud) return no('not_asked');
-        if (w.gold && !askGold) return no('gold_not_asked');
-        if (!(passedSmall && passedLarge)) return no('removers_off');
-        r = await withinLimit(w.model, go, w.gold ? 0.50 : 0.10);
-        if (r.not_run) return no(r.not_run);
-        // The second reading is another model's call: its cost is added.
-        if (r.check_usage) {
-          const c = judgeCost(w.checkModel, r.check_usage);
-          const more = (typeof c === 'number') ? c : 0.01;
-          responseSpend.add(more);
-          r.dollars = (r.dollars || 0) + more;
-        }
-      } else {
-        r = await go();
-      }
-      // A usable rewording may be published by the curator: see trialPublishable.
-      // Refused settings: nothing of the response is publishable (its words
-      // may speak of settings that would not be there).
-      if (r.outcome === 'reworded' && answered && RESPONSE_SETTINGS.responses.publishing && !(media && !media.ok)) {
-        // `result`: the whole of this trial's answer (every part's result),
-        // kept with the record if this version is published.
-        head.publish_id = rememberPublishable({ group, node: answered, text: r.text, name: r.name, invitation: r.invitation,
-                                                model: w.model, where: w.where, gold: w.gold === true, mode: r.mode || 'full', read, result: out,
-                                                script: (media && media.ok && !media.same) ? media.script : null });
-      }
-      return Object.assign(head, { outcome: r.outcome, reason: r.reason, text: r.text, model_text: r.model_text, name: r.name,
-                                   invitation: r.invitation, copied: r.copied, found: r.found, ms: r.ms, version: r.version,
-                                   dollars: r.dollars, mode: r.mode || 'full', why_full: r.why_full || null,
-                                   kept_text: r.kept_text || '', check: r.check || null, check_full: r.check_full || null });
-    };
-    // THE LOCAL MODEL AS FALLBACK (stages.reword_local_fallback, the author
-    // 2026-12-29): the cloud models go first, and the local one rewords only
-    // if none of them gave a usable rewording. Otherwise all run together.
-    if (st.reword_local_fallback === true && responseRewriters.some((w) => w.where === 'cloud')) {
-      const first = await Promise.all(responseRewriters.map((w) => (w.where === 'cloud' ? rewordOne(w) : null)));
-      const usable = first.some((r) => r && r.outcome === 'reworded');
-      out.reword = await Promise.all(responseRewriters.map((w, i) => (first[i] ? first[i]
-        : usable ? { not_run: 'not_needed', where: w.where, model: w.model, gold: false } : rewordOne(w))));
-    } else {
-      out.reword = await Promise.all(responseRewriters.map(rewordOne));
-    }
-    if (st.model2_cloud === 'trial' || responseRewriters.some((w) => w.where === 'cloud')) {
-      const t = responseSpend.total();
-      out.spend = t ? { dollars: t.dollars, calls: t.calls, limit: responseSpend.limit } : { dollars: null, calls: null, limit: responseSpend.limit };
-    }
-    res.json(out);
+    res.json(await inTurn(() => responseChain({
+      typed, node: req.body.node, held: req.body.held, script: req.body.script, trial: true,
+      carryOn: req.body.carry_on === true, askCloud: req.body.cloud !== false, askGold: req.body.gold !== false })));
   } catch (_) {
     res.status(500).json({ error: 'trial_failed' });
   }
 });
+
+// ONE RESPONSE AT A TIME (the author, 2026-12-29: "You can implement the
+// queue"). The local models share one Mac: two responses read at once would
+// each take longer than both in turn, and could run it out of memory. Every
+// run of the chain, a reader's or a trial, waits its turn here.
+//   inTurn(fn) -> a promise of fn()'s answer, started when everything asked
+//   before it has finished (whether it succeeded or not).
+let chainTail = Promise.resolve();
+let chainWaiting = 0;
+function inTurn(fn) {
+  chainWaiting += 1;
+  const run = chainTail.then(fn, fn);
+  chainTail = run.then(() => { chainWaiting -= 1; }, () => { chainWaiting -= 1; });
+  return run;
+}
+
+// THE CHAIN: every part, over one response, in order. Used by the trial
+// page (which shows all of it) and by a reader's send (processByChain, which
+// decides from it with response_decide.js).
+//   a.typed    the response, already stripped on the sender's page.
+//   a.node     the uuid of the node answered.
+//   a.held     the words the page took out and offers to the name reader.
+//   a.script   a media response's settings, or nothing.
+//   a.trial    true: usable rewordings are remembered for the trial page's
+//              Publish button. A reader's response never is.
+//   a.carryOn, a.askCloud, a.askGold   the trial page's tick boxes.
+// Returns the object the trial page shows. Throws if something breaks.
+async function responseChain(a) {
+  const carryOn = a.carryOn === true, askCloud = a.askCloud !== false, askGold = a.askGold === true;
+  try { await refreshResponseAllow(); } catch (_) {}
+  const text = responseChecks.normalise(a.typed);
+  const nodeText = await trialNodeText(a.node);
+  // The trial page strips before it sends, as the reader's page does, so
+  // this is the server's second pass over text that carries labels.
+  const one = responseChecks.check(text, RESPONSE_ALLOW.words, { labels: true });
+  const st = RESPONSE_SETTINGS.stages;
+  // A MEDIA RESPONSE: the settings, checked before any model is asked.
+  let media = null;
+  if (typeof a.script === 'string' && a.script.trim()) {
+    const parentScript = await scriptAbove(a.node);
+    const m = parentScript ? mediaSettings.check(a.script, parentScript) : { ok: false, reason: 'parent_no_script' };
+    media = m.ok ? { ok: true, same: m.same, script: m.same ? null : m.script, changed: m.changed, notes: m.notes }
+                 : { ok: false, reason: m.reason, says: mediaSettings.REASONS[m.reason] || m.reason };
+  }
+  const out = { media,
+                stage1: { refuse: one.refuse, kinds: responseChecks.countKinds(one.finds, text), stripped: one.stripped },
+                names: null, safety: null, stage2: null, stage3: null,
+                model2: { read: null, local: { not_run: 'off' }, cloud: { not_run: 'off' } },
+                node_text: nodeText ? nodeText.slice(0, 300) : null,
+                reword: [], spend: null,
+                switches: { entity_model: st.entity_model, local_model: st.local_model,
+                            name_judge: st.name_judge, safety_check: st.safety_check, model2_local: st.model2_local,
+                            model2_cloud: st.model2_cloud } };
+  let finds = one.finds;               // every find so far
+  let stopped = !!one.refuse;
+  // SERVER MODEL 1, the name reader. `work` is the response every later
+  // part reads: as it arrived, with the names of public knowledge put
+  // back. Those words join the allowed words for this response, so the
+  // removers leave them in. The checks are run again on `work`: a word
+  // put back is still held to every other rule.
+  let work = text, allow = RESPONSE_ALLOW.words;
+  if (!stopped && responseNameJudge) {
+    const list = responseChecks.checkedHeld(text, a.held);
+    const nj = await responseNameJudge.run(text, list);
+    out.names = { words: list.map((h, i) => ({ word: h.word, kept: nj.keep[i] === true })), text: nj.text,
+                  ms: nj.ms, version: nj.version, failed: nj.failed };
+    if (nj.words.length) {
+      allow = new Set(RESPONSE_ALLOW.words);
+      nj.words.forEach((w) => allow.add(w));
+      const again = responseChecks.check(nj.text, allow, { labels: true });
+      work = nj.text; finds = again.finds;
+      out.names.text = again.stripped;
+      if (again.refuse) stopped = true;
+    }
+  }
+  const firstFinds = finds;
+  // SERVER MODEL 1, the safety check: reads the response as it arrived,
+  // before the removers take anything more out.
+  if (!stopped && responseSafetyCheck && nodeText) {
+    const sc = await responseSafetyCheck.run(responseChecks.render(work, finds), nodeText);
+    out.safety = { verdict: sc.verdict, reason: sc.reason, reasons: sc.reasons, tell_curator: sc.tell_curator,
+                   answer: sc.answer, ms: sc.ms, version: sc.version };
+    if (sc.verdict !== 'pass' && !(carryOn && sc.reason !== 'stage_failed')) stopped = true;
+  }
+  let passedSmall = false, passedLarge = false, read = responseChecks.render(work, finds);
+  if (!stopped && responseEntityStage) {
+    const two = await responseEntityStage.run(work, allow, firstFinds);
+    out.stage2 = { verdict: two.verdict, reason: two.reason, kinds: responseChecks.countKinds(two.finds),
+                   stripped: two.stripped, ms: two.ms, version: two.version, second: two.second || null };
+    if (two.verdict === 'pass') { finds = finds.concat(two.finds); passedSmall = true; read = two.stripped; } else stopped = true;
+  }
+  if (!stopped && responseLocalStage) {
+    // The model reads the labelled text, as it goes on from stage 2: see local_model.js.
+    const three = await responseLocalStage.run(work, finds, allow);
+    out.stage3 = { read: three.read, verdict: three.verdict, reason: three.reason,
+                   taken: three.finds.map((f) => work.slice(f.start, f.end)),
+                   stripped: three.stripped, ms: three.ms, version: three.version };
+    if (three.verdict === 'pass') { passedLarge = true; read = three.stripped; } else stopped = true;
+  }
+  // MODEL 2, the judging step. Local and cloud are asked at the same time.
+  const shape = (r) => (r.not_run ? { not_run: r.not_run } : {
+    outcome: r.outcome, reason: r.reason, reasons: r.reasons, answer: r.answer, rude_words: r.rude_words,
+    invites_contact: r.invites_contact, contact_left: r.contact_left, tell_curator: r.tell_curator,
+    ms: r.ms, version: r.version, dollars: r.dollars });
+  const why = stopped ? 'stopped_earlier' : (!nodeText ? 'no_text' : null);
+  out.model2.read = why ? null : read;
+  const local = st.model2_local !== 'trial' ? { not_run: 'off' }
+    : why ? { not_run: why }
+    : responseJudgeLocal.run(read, nodeText);
+  const cloud = st.model2_cloud !== 'trial' ? { not_run: 'off' }
+    : !responseJudgeCloud ? { not_run: 'no_key' }
+    : why ? { not_run: why }
+    : !askCloud ? { not_run: 'not_asked' }
+    : !(passedSmall && passedLarge) ? { not_run: 'removers_off' }
+    : askCloudJudge(read, nodeText);
+  out.model2.local = shape(await local);
+  out.model2.cloud = shape(await cloud);
+  // MODEL 2, the rewording step: only for a response a judge passed on.
+  // It is told what that judge noted (the cloud's notes, if it ran).
+  const judged = [out.model2.cloud, out.model2.local].filter((j) => !j.not_run);
+  const passedOn = judged.find((j) => j.outcome === 'pass');
+  const group = crypto.randomUUID();
+  const answered = responseNodeInfo.isUuid(a.node) ? String(a.node).toLowerCase() : null;
+  const rewordOne = async (w) => {
+    const head = { where: w.where, model: w.model, gold: w.gold === true };
+    const no = (reason) => Object.assign({ not_run: reason }, head);
+    if (why) return no(why);
+    if (!passedOn) return no(judged.length ? 'not_passed' : 'no_judge');
+    const go = () => w.step.run(read, nodeText, passedOn, allow);
+    let r;
+    if (w.where === 'cloud') {
+      if (!w.step) return no('no_key');
+      if (!askCloud) return no('not_asked');
+      if (w.gold && !askGold) return no('gold_not_asked');
+      if (!(passedSmall && passedLarge)) return no('removers_off');
+      r = await withinLimit(w.model, go, w.gold ? 0.50 : 0.10);
+      if (r.not_run) return no(r.not_run);
+      // The second reading is another model's call: its cost is added.
+      if (r.check_usage) {
+        const c = judgeCost(w.checkModel, r.check_usage);
+        const more = (typeof c === 'number') ? c : 0.01;
+        responseSpend.add(more);
+        r.dollars = (r.dollars || 0) + more;
+      }
+    } else {
+      r = await go();
+    }
+    // A usable rewording may be published by the curator: see trialPublishable.
+    // Refused settings: nothing of the response is publishable (its words
+    // may speak of settings that would not be there).
+    if (a.trial === true && r.outcome === 'reworded' && answered && RESPONSE_SETTINGS.responses.publishing && !(media && !media.ok)) {
+      // `result`: the whole of this trial's answer (every part's result),
+      // kept with the record if this version is published.
+      head.publish_id = rememberPublishable({ group, node: answered, text: r.text, name: r.name, invitation: r.invitation,
+                                              model: w.model, where: w.where, gold: w.gold === true, mode: r.mode || 'full', read, result: out,
+                                              script: (media && media.ok && !media.same) ? media.script : null });
+    }
+    return Object.assign(head, { outcome: r.outcome, reason: r.reason, text: r.text, model_text: r.model_text, name: r.name,
+                                 invitation: r.invitation, copied: r.copied, found: r.found, ms: r.ms, version: r.version,
+                                 dollars: r.dollars, mode: r.mode || 'full', why_full: r.why_full || null,
+                                 kept_text: r.kept_text || '', check: r.check || null, check_full: r.check_full || null });
+  };
+  // THE LOCAL MODEL AS FALLBACK (stages.reword_local_fallback, the author
+  // 2026-12-29): the cloud models go first, and the local one rewords only
+  // if none of them gave a usable rewording. Otherwise all run together.
+  if (st.reword_local_fallback === true && responseRewriters.some((w) => w.where === 'cloud')) {
+    const first = await Promise.all(responseRewriters.map((w) => (w.where === 'cloud' ? rewordOne(w) : null)));
+    const usable = first.some((r) => r && r.outcome === 'reworded');
+    out.reword = await Promise.all(responseRewriters.map((w, i) => (first[i] ? first[i]
+      : usable ? { not_run: 'not_needed', where: w.where, model: w.model, gold: false } : rewordOne(w))));
+  } else {
+    out.reword = await Promise.all(responseRewriters.map(rewordOne));
+  }
+  if (st.model2_cloud === 'trial' || responseRewriters.some((w) => w.where === 'cloud')) {
+    const t = responseSpend.total();
+    out.spend = t ? { dollars: t.dollars, calls: t.calls, limit: responseSpend.limit } : { dollars: null, calls: null, limit: responseSpend.limit };
+  }
+  return out;
+}
 
 // POST /api/response-trial-publish   (curation code required)
 // 2026-12-23. The curator publishes ONE rewording from a trial as a node
@@ -2996,14 +3157,38 @@ io.on('connection', async (socket) => {
         try {
           await refreshResponseAllow();
           const curationOk = curationCodeOk(msg.code);
+          // A MEDIA RESPONSE (2026-12-29): the settings showing in the module
+          // came with the words. No model reads them: they are rebuilt from
+          // the module's table here, before anything else, and the sender is
+          // told at once if they are refused. Settings the same as the
+          // node's own are dropped (a comment).
+          let script = null;
+          if (typeof msg.script === 'string' && msg.script.trim()) {
+            if (msg.script.length > mediaSettings.SCRIPT_MAX || !responseNodeInfo.isUuid(msg.node)) {
+              socket.emit('msg', { type: 'response_result', node: null, code: 'setting_not_permitted' });
+              return;
+            }
+            const parentScript = await scriptAbove(msg.node);
+            const m = parentScript ? mediaSettings.check(msg.script, parentScript) : { ok: false };
+            if (!m.ok) {
+              socket.emit('msg', { type: 'response_result', node: String(msg.node).toLowerCase(), code: 'setting_not_permitted' });
+              return;
+            }
+            script = m.same ? null : m.script;
+          }
           const res = responseIntake.send(socket.data.responses, msg, {
             curationOk: curationOk,
             network:    networkOf(socket),
+            script:     script,
           });
+          // The page shows "your picture was saved with it" only when it was.
+          if (res.code === 'received') res.settings_kept = !!script;
           // Increment 8. A CURATOR is told what became of the response (was
           // it published, and where). A reader's reply never waits for that
           // and never carries it: "received" promises nothing.
-          if (res.processing && curationOk && res.debug) {
+          // Not in 'chain' mode: the chain takes longer than the page waits
+          // for its answer, and the curator is told by email as for any reader.
+          if (res.processing && curationOk && res.debug && RESPONSE_SETTINGS.rewrite !== 'chain') {
             const out = await res.processing;
             res.debug.outcome   = out.outcome;
             res.debug.reason    = out.reason || null;

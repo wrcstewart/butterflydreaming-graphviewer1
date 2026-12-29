@@ -29,7 +29,10 @@ const fs   = require('fs');
 //               typed, so it is honoured only for a send that carries the
 //               curation code. Never for a reader.
 // The outside service and the local model are added to this list when built.
-const REWRITE_MODES = ['off', 'stand_in'];
+//   'chain'     the whole chain decides (2026-12-29): server model 1, model 2's
+//               judging and rewording, as chosen in `stages`. A response
+//               that passes every part is published at once.
+const REWRITE_MODES = ['off', 'stand_in', 'chain'];
 
 const ALL_OFF = Object.freeze({
   responses: Object.freeze({

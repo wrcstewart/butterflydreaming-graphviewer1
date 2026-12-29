@@ -87,7 +87,26 @@
       'others may connect them with you.',
     ],
 
+    // WHAT HAPPENS AFTER SEND, AND HOW LONG (the author, 2026-12-29: "the
+    // publishing process may take up to a minute typically while 5 (layers)
+    // of checks and editing are performed"). Shown at the end of the notice
+    // and again when the response has been received.
+    SEND_TIMING:
+      'After you send, your response goes through five layers of checking ' +
+      'and editing. This typically takes up to a minute. If it is published, ' +
+      'it appears under this text.',
+    // A MEDIA RESPONSE. `kept`: the picture as the reader has set it goes
+    // with the words (they are in Create). `words_only`: on a picture node
+    // in Browse. `was_kept`: after sending.
+    MEDIA: {
+      kept:       'The picture as you have set it now will be saved with your words.',
+      words_only: 'Only your words will be sent. To save your own version of the picture, choose Create, adjust it, and respond from there.',
+      was_kept:   'Your picture settings went with it.',
+    },
+
     LABELS: {
+      // The curator only: try the real path from BD's own box.
+      as_reader:      'Send as a reader would: checked, edited and published at once, with no trial page',
       open_button:    'Respond',
       heading:        'Your response to:',
       placeholder:    'Write your response here',
@@ -180,6 +199,7 @@
       too_short:        'A response needs at least 20 characters.',
       too_long:         'A response can be up to 5,000 characters. This one is longer.',
       not_open:         'Sending is not open yet. Your draft is saved on this device.',
+      setting_not_permitted: 'The settings showing in the picture could not be accepted. Change them, or respond from Browse to send your words alone. Your draft is saved on this device.',
       could_not_send:   'This could not be sent. Your draft is saved on this device. Please try again later.',
       // Increment 3.
       received:           'Thank you. We have received your response.',

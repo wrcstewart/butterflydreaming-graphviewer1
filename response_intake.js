@@ -250,7 +250,12 @@ function createIntake(opts) {
     // this line. No address and no connection id go with it; `conn` is held
     // only to tell "this sender's earlier response" from another's, and goes
     // when the response goes.
+    // `script`: a media response's settings, ALREADY rebuilt from the module's
+    // table by the caller (ctx.script), or null. `held`: the single words the
+    // page took out and offers to the name reader (checked again there).
     const item = { id: nextId++, node, prose: found.stripped, settings: [],
+                   script: (ctx && typeof ctx.script === 'string' && ctx.script) ? ctx.script : null,
+                   held: Array.isArray(msg.held) ? msg.held.slice(0, 8) : [],
                    received: t, dupKey, conn };
     pending.push(item);
 
@@ -267,7 +272,7 @@ function createIntake(opts) {
       // not an enumerable property) to tell a CURATOR what happened.
       const failed = { outcome: 'declined', reason: 'publish_failed' };
       const processing = Promise.resolve()
-        .then(() => process({ node: item.node, prose: item.prose }, { curationOk }))
+        .then(() => process({ node: item.node, prose: item.prose, script: item.script, held: item.held }, { curationOk }))
         .then((out) => (out && typeof out.outcome === 'string') ? out : failed, () => failed)
         .then((out) => {
           drop(item.id, out.outcome, out.reason, Object.assign({ stripped: kinds }, out.extra || {}));

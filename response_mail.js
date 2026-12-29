@@ -28,6 +28,7 @@
 'use strict';
 
 const SUBJECT = 'ButterflyDreaming: a response is waiting for your decision';
+const SUBJECT_PUBLISHED = "ButterflyDreaming: a reader's response has been published";
 
 // sentLine(when): the "Sent:" line of the message, e.g.
 // "Sent: 21 December 2026, 14:58 (UK time)". Added 2026-12-21 at the author's
@@ -98,7 +99,48 @@ function createMailer(mail, opts) {
     }
   }
 
-  return { enabled: on, notify };
+  // published(info): "a reader's response has been published" (the author,
+  // 2026-12-29: "an email notification that something has been added and
+  // what and where - maybe a link to the BD node - i can then manually
+  // delete it"). Published at once, with no final screen: this email is how
+  // he comes to look at each one.
+  // IT CARRIES NO RESPONSE TEXT, like the other: the link shows the node.
+  //   info.name    the new node's name (BD's own, with the time).
+  //   info.url     the new node's address.
+  //   info.under   the name of the node it answers.
+  //   info.uuid    the new node's uuid, for the command that removes it.
+  //   info.variation  true if it carries module settings.
+  // Returns a promise of true or false, and never rejects.
+  async function published(info) {
+    if (!on) return false;
+    const i = info || {};
+    const line = (v) => String(v || '').replace(/[\r\n]+/g, ' ').slice(0, 200);
+    try {
+      await getTransport().sendMail({
+        from: mail.user, to: mail.to, subject: SUBJECT_PUBLISHED,
+        text: [
+          "A reader's response has been published.",
+          '',
+          sentLine(o.now ? o.now() : new Date()),
+          'What: ' + line(i.name) + (i.variation ? ' (with module settings)' : ''),
+          'Where: under "' + line(i.under) + '"',
+          '',
+          'To read it: ' + line(i.url),
+          '',
+          'To remove it, in Terminal, in the project folder:',
+          '  node bd_tool.js unpublish ' + line(i.uuid),
+          '',
+          'This message holds no part of the response.',
+          '',
+        ].join('\n') });
+      return true;
+    } catch (err) {
+      console.warn('[responses] the published email could not be sent (' + (err && (err.code || err.name) || 'error') + ')');
+      return false;
+    }
+  }
+
+  return { enabled: on, notify, published };
 }
 
-module.exports = { createMailer, bodyFor, sentLine, SUBJECT };
+module.exports = { createMailer, bodyFor, sentLine, SUBJECT, SUBJECT_PUBLISHED };
