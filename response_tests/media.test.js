@@ -373,7 +373,8 @@ test('collage: each piece is held to its own table; the frame and the words stay
   const mine = COLLAGE.replace('%%bd_p_sample synth_pad_a2', '%%bd_p_sample ' + other).replace('Settle where you are.', 'Ring me tonight.')
                       .replace('%%bd_loop true', '%%bd_loop false').replace('%%bd_duration 30', '%%bd_duration 9999');
   const v = MS.check(mine, COLLAGE);
-  assert.strictEqual(v.same, false); assert.deepStrictEqual(v.changed, ['bd_M_DroneFrac: sample']); assert.deepStrictEqual(v.notes, ['text_kept']);
+  assert.strictEqual(v.same, false); assert.deepStrictEqual(v.changed, ['bd_M_DroneFrac: sample']); assert.deepStrictEqual(v.notes, []);
+  assert.deepStrictEqual(v.texts, [{ text: "Ring me tonight.\nIt's only a screen." }]);       // handed back, not in the script
   assert.ok(!/Ring me|9999|loop false/.test(v.script)); assert.match(v.script, /^Settle where you are\.$/m);
   assert.strictEqual(RP.scriptCollage(v.script), 'collage');
   // A value no table takes falls back, as on a module node; a bad grammar refuses the whole.
@@ -408,4 +409,38 @@ test('Kolam 3D: an old script\'s step_pitch is carried as stretch, as the module
   const old = '%%bd_module bd_V_Kolam3D\n%%bd_p_step 50\n%%bd_p_step_pitch 25\n%%bd_score [\naxiom: F+F\nF: F+F-F\n%%bd_]';
   const r = MS.check(old, old);
   assert.strictEqual(r.same, true); assert.match(r.script, /^%%bd_p_stretch 0\.5$/m); assert.ok(!/step_pitch/.test(r.script));
+});
+
+test('collage: changed words are handed back, and stand only as the rewording gave them', () => {
+  const mine = COLLAGE.replace('Settle where you are.', 'Sit down where you like.');
+  const first = MS.check(mine, COLLAGE);
+  assert.strictEqual(first.same, false); assert.deepStrictEqual(first.changed, []); assert.strictEqual(first.texts.length, 1);
+  assert.ok(!/Sit down/.test(first.script)); assert.match(first.script, /^Settle where you are\.$/m);
+  const done = MS.check(mine, COLLAGE, { texts: ['The reader suggests sitting wherever is comfortable.\nA second line.'] });
+  assert.deepStrictEqual(done.changed, ['text']); assert.deepStrictEqual(done.notes, ['text_reworded']);
+  assert.match(done.script, /%%bd_text \[\nThe reader suggests sitting wherever is comfortable\.\nA second line\.\n%%bd_\]/);
+  assert.ok(!/Settle|Sit down|bd_pause/.test(done.script)); assert.strictEqual(RP.scriptCollage(done.script), 'collage');
+  assert.strictEqual(MS.check(done.script, done.script).same, true);
+  // Not kept by the chain, or not fit for a script: the node's own words stand.
+  for (const bad of [null, '', '<b>x</b>', 'a {b}', '%%bd_] x', 'x'.repeat(3001), ' padded ']) {
+    const r = MS.check(mine, COLLAGE, { texts: [bad] });
+    assert.strictEqual(r.same, true); assert.deepStrictEqual(r.notes, ['text_kept']); assert.match(r.script, /^Settle where you are\.$/m);
+  }
+  // Unchanged words are not offered; nor is a change to the pauses alone; nor words over the cap, nor none.
+  assert.deepStrictEqual(MS.check(COLLAGE, COLLAGE).texts, []);
+  assert.deepStrictEqual(MS.check(COLLAGE.replace('%%bd_pause 4', '%%bd_pause 9'), COLLAGE).texts, []);
+  assert.strictEqual(MS.check(COLLAGE.replace('%%bd_pause 4', '%%bd_pause 9'), COLLAGE).same, true);
+  const long = MS.check(COLLAGE.replace('Settle where you are.', 'y'.repeat(1501)), COLLAGE);
+  assert.deepStrictEqual(long.texts, []); assert.deepStrictEqual(long.notes, ['text_kept']); assert.strictEqual(long.same, true);
+  assert.strictEqual(MS.check(COLLAGE.replace('Settle where you are.', 'y'.repeat(1400)), COLLAGE).texts.length, 1);
+  const none = MS.check(COLLAGE.replace('Settle where you are.\n', '').replace("It's only a screen.\n", ''), COLLAGE);
+  assert.deepStrictEqual(none.texts, []); assert.deepStrictEqual(none.notes, ['text_kept']);
+});
+test('deciding: a collage\'s changed words must have come through the chain', () => {
+  const w = (verdict, reason) => { const o = GOOD(); o.media = { ok: true, same: false, script: 'x', text: { asked: 1, kept: 0, verdict, reason: reason || null } }; return o; };
+  assert.strictEqual(decide(w('pass')).action, 'publish');
+  assert.deepStrictEqual(decide(w('decline', 'judge_spam')), { action: 'decline', reason: 'collage_text_judge_spam' });
+  assert.deepStrictEqual(decide(w('refer', 'safety_distress')), { action: 'refer', reason: 'collage_text_safety_distress' });
+  assert.deepStrictEqual(decide(w('failed', 'reword_failed')), { action: 'hold', reason: 'collage_text_failed' });
+  assert.deepStrictEqual(decide(w('not_run')), { action: 'hold', reason: 'collage_text_not_screened' });
 });

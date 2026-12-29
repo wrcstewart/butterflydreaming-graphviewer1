@@ -32,10 +32,15 @@ function decide(out) {
   // screenTuneWords). They must have been screened and passed, or the
   // response stops here: 'not_run' is only left standing when an earlier
   // part stopped the response, and that part's own answer is given below.
-  const tw = out.media && out.media.words;
-  if (tw && tw.verdict === 'decline') return { action: 'decline', reason: 'tune_words_' + (tw.reason || 'declined') };
-  if (tw && tw.verdict === 'refer') return { action: 'refer', reason: 'tune_words_' + (tw.reason || 'referred') };
-  if (tw && tw.verdict === 'failed') return { action: 'hold', reason: 'tune_words_failed' };
+  // The same holds for a collage's changed words (out.media.text; server.js
+  // rewordCollageText), which go through the whole chain themselves.
+  const parts = [['tune_words', out.media && out.media.words], ['collage_text', out.media && out.media.text]].filter((x) => x[1]);
+  for (const [name, t] of parts) {
+    if (t.verdict === 'decline') return { action: 'decline', reason: name + '_' + (t.reason || 'declined') };
+    if (t.verdict === 'refer') return { action: 'refer', reason: name + '_' + (t.reason || 'referred') };
+    if (t.verdict === 'failed') return { action: 'hold', reason: name + '_failed' };
+  }
+  const unscreened = parts.find((x) => x[1].verdict !== 'pass');
   if (!out.stage1 || out.stage1.refuse) return { action: 'decline', reason: (out.stage1 && out.stage1.refuse) || 'checks' };
   if (!out.node_text) return { action: 'decline', reason: 'no_text' };
 
@@ -69,7 +74,7 @@ function decide(out) {
   const list = Array.isArray(out.reword) ? out.reword : [];
   const usable = list.filter((w) => w && w.outcome === 'reworded' && typeof w.text === 'string' && w.text.trim());
   const pick = usable.find((w) => w.where === 'cloud') || usable[0];
-  if (pick && tw && tw.verdict !== 'pass') return { action: 'hold', reason: 'tune_words_not_screened' };
+  if (pick && unscreened) return { action: 'hold', reason: unscreened[0] + '_not_screened' };
   if (pick) return { action: 'publish', reword: pick };
   // None usable. A model that answered and whose answer was turned down on
   // its content is a matter for the curator; one that did not answer is a

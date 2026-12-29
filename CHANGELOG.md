@@ -6,6 +6,14 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-29 — A collage's changed words are reworded like any response (build 2026-12-29j, BLUE)
+
+- **The author:** "why is the text node part of a collage being enforced not to vary"; "Treat the collage text exactly as the ordinary text ie reword it. If it has not actually changed then do not reword it"; "Make the cap 1500 char". This replaces his 27 December decision that a collage's words stay the node's own.
+- `media_settings.checkCollage` hands back a block of words the reader changed (`texts`) and takes the reworded words in (`check(script, parent, { texts })`). Unchanged words are not offered. Words over 1,500 characters, or emptied, are not used: the node's own stand. A change to the pauses alone is not a change.
+- `server.js` `rewordCollageText`: the changed words go through the whole chain as a response to the same node (checks, name reader, safety check, both removers, judge, rewording), and what the rewording gives stands in the collage. Declined words decline the whole response; a part that cannot answer holds it. A fixed sentence added for an invitation is taken off.
+- `response_decide.js`: the same fail-closed rules as for words inside a tune.
+- Checked on the live server (local models): changed words came back as the editor's account in the collage's text block, 31 s extra; unchanged words were not reworded. 163 tests pass.
+
 ## 2026-12-29 — A collage can save its settings (build 2026-12-29i, GREEN)
 
 - **The author:** "the .abc first then the collages".

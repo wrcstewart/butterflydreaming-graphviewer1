@@ -556,6 +556,7 @@
 
   // check(script, parentScript, opts)
   //   opts.words  (optional) for an ABC tune: the `keep` of checkAbc.
+  //   opts.texts  (optional) for a collage: see checkCollage.
   // The answer carries `words` (an ABC tune's new lines of words, [] for
   // every other module). While there are some and no opts.words came, the
   // script holds none of them and `same` is false: the caller has them
@@ -563,7 +564,7 @@
   function check(script, parentScript, opts) {
     const keep = (opts && Array.isArray(opts.words)) ? opts.words : null;
     if (typeof script !== 'string' || script.length > SCRIPT_MAX) return { ok: false, reason: 'too_big' };
-    if (several(parentScript)) return checkCollage(script, parentScript);
+    if (several(parentScript)) return checkCollage(script, parentScript, opts);
     if (several(script)) return { ok: false, reason: 'unknown_module' };
     const parent = canonParts(parentScript);
     if (!parent.ok) return { ok: false, reason: parent.reason };
@@ -636,9 +637,16 @@
   // WHAT STAYS THE NODE'S OWN, whatever arrives:
   //   - which pieces there are, and their order (a different set is refused:
   //     'collage_shape');
-  //   - every block of words (the author's decision D3 of 2026-12-27: the
-  //     text block is the parent's, unchanged; noted as 'text_kept' if the
-  //     reader's differed);
+  // A BLOCK OF WORDS THE READER CHANGED (the author, 2026-12-29: "Treat the
+  // collage text exactly as the ordinary text ie reword it. If it has not
+  // actually changed then do not reword it"; cap 1500 characters). No table
+  // can pass words, so checkCollage() hands the changed words back in
+  // `texts` and keeps the node's own in the script. The server sends them
+  // through the whole chain, rewording included, and calls again with
+  // opts.texts: what the rewording gave, which then stands in the block.
+  // Words over the cap, or emptied, are not offered: the node's own stay
+  // (noted 'text_kept'). Only the words count as a change: the pauses
+  // between them ("%%bd_pause") do not, and new words carry none.
   //   - the collage's own timing lines: "loop" and "duration" above the first
   //     piece, and those in a block that its module's table does not own;
   //   - new lines of words inside an ABC tune in a collage are left out (they
@@ -649,6 +657,30 @@
   //   or null if `text` has no "%%bd_collage" line. Lines above that line
   //   (a node's prose) are not part of the collage and are skipped.
   const COLLAGE_MAX_BLOCKS = 12;
+  const COLLAGE_TEXT_MAX = 1500;       // a reader's changed words, as sent
+  const COLLAGE_TEXT_OUT_MAX = 3000;   // the reworded words, as published
+  // textBody(block): the words of a "%%bd_text [ ... %%bd_]" block, a line
+  // each, directive lines (pauses) left out.
+  function textBody(block) {
+    const out = [];
+    let inside = false;
+    for (const line of String(block || '').split('\n')) {
+      if (inside) { if (line.trim() === '%%bd_]') break; if (!/^\s*%%bd_/.test(line) && line.trim()) out.push(line.trim()); continue; }
+      if (/^%%bd_text[ \t]+\[[ \t]*$/.test(line)) inside = true;
+    }
+    return out.join('\n');
+  }
+  // withBody(block, text): the block with `text` as its words, or null if
+  // the block has no bracket to hold them.
+  function withBody(block, text) {
+    const lines = String(block || '').split('\n');
+    const a = lines.findIndex((l) => /^%%bd_text[ \t]+\[[ \t]*$/.test(l));
+    const b = lines.findIndex((l, i) => i > a && l.trim() === '%%bd_]');
+    if (a === -1 || b === -1) return null;
+    return lines.slice(0, a + 1).concat(text.split('\n'), lines.slice(b)).join('\n');
+  }
+  const textOk = (t) => typeof t === 'string' && t.trim().length > 0 && t.length <= COLLAGE_TEXT_OUT_MAX &&
+                        !/[<>{}\r]/.test(t) && t.indexOf('%%') === -1 && t === t.trim();
   const TIMING_LINE = /^%%bd_(loop (?:true|false)|duration \d{1,5}(?:\.\d{1,2})?)$/;
   function collageParts(text) {
     const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
@@ -664,7 +696,13 @@
     out.blocks = out.blocks.map((b) => ({ id: b.id, script: b.lines.join('\n').trim() }));
     return out;
   }
-  function checkCollage(script, parentScript) {
+  // checkCollage(script, parentScript, opts)
+  //   opts.texts  (optional) an array beside the answer's `texts`: the
+  //               reworded words for texts[i], or null to keep the node's own.
+  //   -> as check(), with `texts`: [{ text }], the changed blocks of words.
+  function checkCollage(script, parentScript, opts) {
+    const keep = (opts && Array.isArray(opts.texts)) ? opts.texts : null;
+    const texts = [];
     const P = collageParts(parentScript), R = collageParts(script);
     if (!P || P.version !== '1') return { ok: false, reason: 'unknown_module' };
     if (!R || R.version !== '1') return { ok: false, reason: 'collage_shape' };
@@ -675,8 +713,14 @@
     for (let i = 0; i < P.blocks.length; i++) {
       const pb = P.blocks[i], rb = R.blocks[i];
       if (pb.id === 'text') {
-        if (rb.script !== pb.script) note('text_kept');
-        out.push(pb.script);
+        const mine = textBody(rb.script);
+        if (mine === textBody(pb.script)) { out.push(pb.script); continue; }
+        if (!mine || mine.length > COLLAGE_TEXT_MAX) { note('text_kept'); out.push(pb.script); continue; }
+        const k = texts.length;
+        texts.push({ text: mine });
+        const put = (keep && textOk(keep[k])) ? withBody(pb.script, keep[k]) : null;
+        if (put) { out.push(put); changed.push('text'); note('text_reworded'); }
+        else { if (keep) note('text_kept'); out.push(pb.script); }
         continue;
       }
       if (!knows(pb.id)) return { ok: false, reason: 'unknown_module' };
@@ -695,7 +739,7 @@
     const pre = P.pre.filter((l) => TIMING_LINE.test(l));
     const built = ['%%bd_collage 1'].concat(pre).join('\n') + '\n\n' + out.join('\n\n');
     if (built.length > SCRIPT_MAX) return { ok: false, reason: 'too_big' };
-    return { ok: true, same: changed.length === 0, script: built, changed, notes, words: [] };
+    return { ok: true, same: changed.length === 0 && !(texts.length && !keep), script: built, changed, notes, words: [], texts };
   }
 
   // pictures(script): true for a module that draws (Save image applies).

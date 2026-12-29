@@ -304,7 +304,7 @@
     no_judge: 'Not run: no judging step ran, so nothing was passed on.',
     gold_not_asked: 'Not asked: the box "Ask the gold standard as well" is not ticked.',
     not_needed: 'Not run: this is the fallback, and the cloud model gave a usable rewording.',
-    tune_words: 'Not run: the words inside the tune did not come through their screening (see the settings above).',
+    tune_words: 'Not run: the words inside the tune, or the changed words of the collage, did not come through (see the settings above).',
   });
   const WHY_FULL = { out_of_place: 'the second reading found something that does not belong in it.',
                      check_failed: 'the second reading gave no usable answer.' };
@@ -438,7 +438,8 @@
   // showMedia(r): what the server made of the settings that came with the
   // response (r.media; see /api/response-trial in server.js).
   const MEDIA_NOTE = { words_left_out: 'a line of words inside the tune (a title, composer, lyric or comment line) was left out: the screening took something from it, or it was too long',
-                       text_kept: 'the words in the collage were changed; a collage keeps the node\'s own words, so they were put back',
+                       text_kept: 'the changed words in the collage were not used (emptied, over 1500 characters, or not usable after rewording): the node\'s own words stand',
+                       text_reworded: 'the reader changed the words in the collage: they went through the whole chain and stand reworded, as a response would',
                        words_kept: 'new words inside the tune came through the screening and are kept in their places',
                        depth_held: 'the grammar would be too long at the depth asked for, so the depth was held lower, as the module itself does' };
   // The words a reader put inside an ABC tune: m.words = { asked, kept, verdict, reason, ms }.
@@ -456,6 +457,15 @@
         (Number.isFinite(w.ms) ? ' Time ' + (w.ms / 1000).toFixed(1) + ' s.' : '')
       : lines + (WORDS_VERDICT[w.verdict] || w.verdict) + (w.reason ? ' Reason: ' + w.reason.replace(/_/g, ' ') + '.' : '')));
   }
+  function showCollageText(b, m) {
+    const t = m.text;
+    if (!t) return;
+    const what = 'The reader changed the words in the collage. ';
+    b.appendChild(el('p', 'found', t.verdict === 'pass'
+      ? what + 'They went through the whole chain again and were reworded.' + (Number.isFinite(t.ms) ? ' Time ' + (t.ms / 1000).toFixed(1) + ' s.' : '')
+      : what + 'They ' + (WORDS_VERDICT[t.verdict] || t.verdict).replace('None of them is in the script.', 'The node\'s own words stand in the script.') +
+        (t.reason ? ' Reason: ' + t.reason.replace(/_/g, ' ') + '.' : '')));
+  }
   function showMedia(r) {
     const m = r.media;
     if (!m) return;
@@ -467,12 +477,12 @@
     }
     if (m.same) {
       const b = box(title, false, 'a COMMENT: the settings are the same as the node\'s own');
-      showTuneWords(b, m);
+      showTuneWords(b, m); showCollageText(b, m);
       b.appendChild(el('p', 'meta', 'No script is kept. If published, the response is words only, as on any text.'));
       return;
     }
     const b = box(title, false, 'a VARIATION: changed ' + m.changed.map((c) => c === 'score' ? 'the grammar' : c.replace(/_/g, ' ')).join(', '));
-    showTuneWords(b, m);
+    showTuneWords(b, m); showCollageText(b, m);
     (m.notes || []).forEach((n) => {
       const k = /^fell_back:(.+)$/.exec(n);
       b.appendChild(el('p', 'found', k ? 'The value sent for "' + k[1].replace(/_/g, ' ') + '" was not acceptable, so the node\'s own was kept.'

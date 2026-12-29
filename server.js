@@ -2315,6 +2315,36 @@ async function screenTuneWords(words, nodeText) {
   return done('failed', 'judge_failed');
 }
 
+// A COLLAGE'S WORDS, CHANGED BY THE READER (the author, 2026-12-29: "Treat
+// the collage text exactly as the ordinary text ie reword it. If it has not
+// actually changed then do not reword it"). The changed words go through
+// the whole chain as a response to the same node would, rewording included,
+// and what the rewording gives stands in the collage.
+// rewordCollageText(body, node, askCloud) -> { verdict, reason, text }
+//   verdict  'pass' (`text` is the reworded words), 'decline', 'refer', or
+//            'failed' (a part could not answer: try again later).
+// A fixed sentence the rewording added for an invitation is taken off: in a
+// collage it could never be taken out again when its time is up.
+async function rewordCollageText(body, node, askCloud) {
+  const text = responseChecks.normalise(body);
+  const one = responseChecks.check(text, RESPONSE_ALLOW.words, { labels: true });
+  const inner = await responseChain({ typed: one.stripped, node, held: responseChecks.held(text, one.finds),
+                                      askCloud, askGold: false, trial: false });
+  const d = responseDecide.decide(inner);
+  if (d.action === 'decline') return { verdict: 'decline', reason: d.reason, text: null };
+  if (d.action === 'refer') return { verdict: 'refer', reason: d.reason, text: null };
+  if (d.action !== 'publish') return { verdict: 'failed', reason: d.reason, text: null };
+  let got = String(d.reword.text || '').trim(), again = true;
+  while (again) {
+    again = false;
+    for (const f of [FIXED_SENTENCES.meeting, FIXED_SENTENCES.contact]) {
+      if (f && got.endsWith(f)) { got = got.slice(0, got.length - f.length).trim(); again = true; }
+    }
+  }
+  if (!got) return { verdict: 'decline', reason: 'reword_nothing_left', text: null };
+  return { verdict: 'pass', reason: null, text: got };
+}
+
 // THE CHAIN: every part, over one response, in order. Used by the trial
 // page (which shows all of it) and by a reader's send (processByChain, which
 // decides from it with response_decide.js).
@@ -2339,7 +2369,7 @@ async function responseChain(a) {
   // `tuneWords`: an ABC tune's new lines of words. They are not in
   // media.script until screenTuneWords() has passed them (below, once a
   // judge has passed the response itself on).
-  let media = null, tuneWords = null, parentScript = '';
+  let media = null, tuneWords = null, collageTexts = null, parentScript = '';
   const mediaOf = (m) => ({ ok: true, same: m.same, script: m.same ? null : m.script, changed: m.changed, notes: m.notes });
   if (typeof a.script === 'string' && a.script.trim()) {
     parentScript = await scriptAbove(a.node);
@@ -2349,6 +2379,12 @@ async function responseChain(a) {
     if (m.ok && m.words && m.words.length) {
       tuneWords = m.words;
       media.words = { asked: m.words.length, kept: 0, verdict: 'not_run', reason: null, ms: null };
+    }
+    // A collage's changed words: the node's own stand in media.script until
+    // rewordCollageText() has been over them (below).
+    if (m.ok && m.texts && m.texts.length) {
+      collageTexts = m.texts;
+      media.text = { asked: m.texts.length, kept: 0, verdict: 'not_run', reason: null, ms: null };
     }
   }
   const out = { media,
@@ -2440,7 +2476,22 @@ async function responseChain(a) {
     }
     media.words = { asked: tw.asked, kept: tw.verdict === 'pass' ? tw.kept : 0, verdict: tw.verdict, reason: tw.reason, ms: tw.ms };
   }
-  const wordsStop = !!(media && media.words && media.words.verdict !== 'pass');
+  if (collageTexts && passedOn && !why) {
+    const t0 = Date.now(), keep = [];
+    let verdict = 'pass', reason = null;
+    for (const t of collageTexts) {
+      const r = await rewordCollageText(t.text, a.node, askCloud);
+      if (r.verdict !== 'pass') { verdict = r.verdict; reason = r.reason; break; }
+      keep.push(r.text);
+    }
+    if (verdict === 'pass') {
+      const m = mediaSettings.check(a.script, parentScript, { texts: keep });
+      if (m.ok) Object.assign(media, mediaOf(m));
+      else Object.assign(media, { ok: false, reason: m.reason, says: mediaSettings.REASONS[m.reason] || m.reason });
+    }
+    media.text = { asked: collageTexts.length, kept: verdict === 'pass' ? keep.length : 0, verdict, reason, ms: Date.now() - t0 };
+  }
+  const wordsStop = !!(media && ((media.words && media.words.verdict !== 'pass') || (media.text && media.text.verdict !== 'pass')));
   const group = crypto.randomUUID();
   const answered = responseNodeInfo.isUuid(a.node) ? String(a.node).toLowerCase() : null;
   const rewordOne = async (w) => {
@@ -3331,9 +3382,10 @@ io.on('connection', async (socket) => {
                 socket.emit('msg', { type: 'response_result', node: String(msg.node).toLowerCase(), code: 'setting_not_permitted' });
                 return;
               }
-              // An ABC tune with new lines of words is never "the same":
+              // An ABC tune with new lines of words, or a collage with
+              // changed words, is never "the same":
               // what arrived is passed on, and the chain screens the words.
-              script = m.same ? null : ((m.words && m.words.length) ? msg.script : m.script);
+              script = m.same ? null : (((m.words && m.words.length) || (m.texts && m.texts.length)) ? msg.script : m.script);
             }
           }
           const res = responseIntake.send(socket.data.responses, msg, {
