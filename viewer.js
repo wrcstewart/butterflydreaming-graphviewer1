@@ -254,6 +254,10 @@ let bootPriming = false;   // true only while primeRootReading runs
 // the author then judged it too stark for the arrival screen: "It is after
 // all repeated when the user clicks the root node." It opens the Root node's
 // text, in the database.
+// The opening card's heading (the author, 2026-12-29): it and the Root
+// node's own text both said "ButterflyDreaming", so the two could not be
+// told apart. Both cards belong to the one Root node; only the heading differs.
+const ROOT_BOOT_LABEL = 'ButterflyDreaming Welcome Message';
 const ROOT_BOOT_MESSAGE =
   'Welcome to ButterflyDreaming. Click the node below for orientation.';
 
@@ -2586,7 +2590,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-29e' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-29f' };
 
 let bdViewTitleText = '';
 
@@ -7631,7 +7635,9 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     return part >= 1 ? part : null;
   }
 
-  function insertNodeChunkAsCard(chunkBody, hint, node, chunkIndex) {
+  // `headLabel` (optional, 2026-12-29): the card's heading in place of the
+  // node's name. Only the opening card uses it (ROOT_BOOT_LABEL).
+  function insertNodeChunkAsCard(chunkBody, hint, node, chunkIndex, headLabel) {
     // Recorded BEFORE the speak call and unconditionally — the point is to
     // know what is on screen even when speech was off at the time.
     speakCurrentText = chunkBody || '';
@@ -7680,7 +7686,8 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     // so the number says where you are AND how much is left.
     const chunkTotal = (readingState && readingState.chunks)
       ? readingState.chunks.length : 1;
-    const label = (chunkIndex != null && chunkTotal > 1)
+    const label = headLabel ? headLabel
+      : (chunkIndex != null && chunkTotal > 1)
       ? `${namePlusPart} (${chunkIndex + 1}/${chunkTotal})`
       : namePlusPart;
 
@@ -7869,7 +7876,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
         isBootCard ? (ARRIVED_VIA_LINK ? ROOT_ARRIVAL_MESSAGE : ROOT_BOOT_MESSAGE)
                   : c0.body,
         isBootCard ? '' : getChunkHint(isLast, nav, node, isRoot),
-        node, 0);
+        node, 0, (isBootCard && !ARRIVED_VIA_LINK) ? ROOT_BOOT_LABEL : undefined);
       if (introWillShow) speechSuppressed = false;
       if (c0Card) readingState.cardsByIdx[0] = c0Card;
       // Unified focus: text + neighbourhood together, one tap (spec §3).

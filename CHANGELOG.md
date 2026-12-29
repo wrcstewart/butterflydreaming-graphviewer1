@@ -6,6 +6,11 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-29 — The opening card has its own heading (build 2026-12-29f, GREEN)
+
+- **The author:** the opening card and the Root text both had the heading "ButterflyDreaming".
+- The opening card is now headed "ButterflyDreaming Welcome Message" (`ROOT_BOOT_LABEL` in `viewer.js`). The Root node, its name on the graph and its own card are unchanged.
+
 ## 2026-12-29 — The emails to the curator show the response (no build change)
 
 - **The author:** "i need to be able to see the actual message - can it be put into the email?"
