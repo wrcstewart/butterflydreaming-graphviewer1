@@ -3666,12 +3666,22 @@ io.on('connection', async (socket) => {
           socket.emit('msg', { type: 'edit_node_text', error: 'bad_code' });
           return;
         }
-        const allowed = ['Root', 'Entry', 'Family', 'Cluster'];
+        // TextNode since 2026-12-29 (the author: "even with curation code
+        // present i cannot edit a text node - its better if i can"). Names
+        // of text nodes are not unique, so a TextNode is found by its
+        // permanent address (msg.url) and by nothing else.
+        const allowed = ['Root', 'Entry', 'Family', 'Cluster', 'TextNode'];
         if (!allowed.includes(msg.label)) {
           socket.emit('msg', { type: 'edit_node_text', error: 'invalid_label' });
           return;
         }
-        if (typeof msg.name !== 'string' || !msg.name.length) {
+        const byUrl = msg.label === 'TextNode';
+        if (byUrl && (typeof msg.url !== 'string' || !/^butterflydreaming\.org\/n\/[0-9a-f-]{36}$/.test(msg.url))) {
+          socket.emit('msg', { type: 'edit_node_text', error: 'missing_url' });
+          return;
+        }
+        // Most text nodes have no name: one is found by its address alone.
+        if (!byUrl && (typeof msg.name !== 'string' || !msg.name.length)) {
           socket.emit('msg', { type: 'edit_node_text', error: 'missing_name' });
           return;
         }
@@ -3709,10 +3719,33 @@ io.on('connection', async (socket) => {
                       `shows your words before trying again.` });
             return;
           }
+          // THE TEXT BEFORE THE SAVE IS KEPT (2026-12-29): one line in a
+          // private file outside this folder, so an edit that turns out
+          // wrong can be put back by hand. Before this the old text
+          // existed nowhere once it was overwritten. If it cannot be
+          // kept, a TextNode is not saved.
+          const where = byUrl ? '$label IN labels(n) AND n.url = $url' : '$label IN labels(n) AND n.name = $name';
+          const args = { label: msg.label, name: msg.name, url: byUrl ? msg.url : null };
+          const before = await s.run('MATCH (n) WHERE ' + where + ' RETURN n.text AS text, n.url AS url, n.name AS name', args);
+          if (byUrl && before.records.length !== 1) {
+            socket.emit('msg', { type: 'edit_node_text', error: 'node_not_found' });
+            return;
+          }
+          try {
+            fs.mkdirSync(RESPONSE_DATA_DIR, { recursive: true, mode: 0o700 });
+            before.records.forEach((r) => {
+              fs.appendFileSync(path.join(RESPONSE_DATA_DIR, 'text_before_edit.jsonl'),
+                JSON.stringify({ at: new Date().toISOString(), label: msg.label, url: r.get('url'), name: r.get('name'), text: r.get('text') }) + '\n',
+                { mode: 0o600 });
+            });
+          } catch (err) {
+            console.warn('[BD] edit_node_text: the text before the save could not be kept (' + (err && err.name || 'error') + ')');
+            if (byUrl) { socket.emit('msg', { type: 'edit_node_text', error: 'could_not_keep_old_text' }); return; }
+          }
           const result = await s.run(
-            'MATCH (n) WHERE $label IN labels(n) AND n.name = $name ' +
+            'MATCH (n) WHERE ' + where + ' ' +
             'SET n.text = $text, n.updated_at = $now RETURN count(n) AS c',
-            { label: msg.label, name: msg.name, text: msg.text, now: nowMs() }
+            Object.assign({ text: msg.text, now: nowMs() }, args)
           );
           const rec   = result.records[0];
           const count = rec ? (rec.get('c').toNumber ? rec.get('c').toNumber() : rec.get('c')) : 0;
@@ -3720,7 +3753,7 @@ io.on('connection', async (socket) => {
             socket.emit('msg', { type: 'edit_node_text', error: 'node_not_found' });
           } else {
             socket.emit('msg', { type: 'edit_node_text', ok: true, count });
-            console.log(`[BD] edit_node_text: ${msg.label} "${msg.name}" updated by ${socket.data.userId}`);
+            console.log(`[BD] edit_node_text: ${msg.label} "${byUrl ? msg.url : msg.name}" updated by ${socket.data.userId}`);
           }
         } catch (err) {
           console.error('[BD] edit_node_text error:', err.message);

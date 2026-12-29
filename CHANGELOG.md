@@ -6,6 +6,14 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-29 — Sv saves a text node (build 2026-12-29l, GREEN)
+
+- **The author:** "BD is telling me that even with curation code present i cannot edit a text node - its better if i can".
+- Sv took only Root, Entry, Family and Cluster nodes and answered "cannot save TextNode nodes". It now saves a text node too, with the curation code, in Create. The server finds a text node by its permanent address and never by its name (most have none, and names are not unique).
+- A text node that is itself a collage can be saved; a collage assembled in the card over some other node is still refused.
+- The text as it was before any Sv save is now kept, one line each, in a private file outside the project folder, so a wrong save can be put back.
+- Checked in a browser: Sv on bd_Collage_001 with its text unchanged answered "saved", the server logged the save by address, the old text was kept, and the node reads as before.
+
 ## 2026-12-29 — A reader may set the pauses in a collage's words; one pause up to 300 seconds (build 2026-12-29k, RED)
 
 - **The author:** "If words are changed then it should be up to the reader to reinsert any desired pauses"; "Make max single pause time 300 seconds ... to allow for proper meditation."

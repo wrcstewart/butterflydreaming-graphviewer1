@@ -2599,7 +2599,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-29k' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-29l' };
 
 let bdViewTitleText = '';
 
@@ -10260,11 +10260,16 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     const node = cy.getElementById(readingState.nodeId);
     if (!node.length) { devStatus('node not found'); return; }
     const type = node.data('type');
-    const labelByType = { root: 'Root', Entry: 'Entry', Family: 'Family', Cluster: 'Cluster' };
+    // TextNode since 2026-12-29 (the author: "even with curation code present
+    // i cannot edit a text node - its better if i can"). The server finds a
+    // text node by its permanent address, never by its name.
+    const labelByType = { root: 'Root', Entry: 'Entry', Family: 'Family', Cluster: 'Cluster', TextNode: 'TextNode' };
     const label = labelByType[type];
     if (!label) { devStatus(`cannot save ${type} nodes`); return; }
-    const name = node.data('name');
+    // Most text nodes have no name of their own: what the graph shows stands in for it in the messages.
+    const name = node.data('name') || (label === 'TextNode' ? (String(node.data('display_name') || '').replace(/\s+/g, ' ').trim() || 'this text') : '');
     if (!name) { devStatus('node has no name'); return; }
+    if (label === 'TextNode' && !node.data('url')) { devStatus('this text has no address — not saved'); return; }
 
     // 2026-09-29 — Sv reads the CARDS and writes them to the node. In Browse
     // those cards hold prose with every directive stripped, and THE STRIP HAS
@@ -10368,7 +10373,11 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     // A refusal with a reason, not a feature. What a DELIBERATE collage save
     // means is undecided — CollageV2Plan_2026-10-11.md §4.1, deferred so that
     // what needs saving can be learned from a working system.
-    if (parseCollage(text)) {
+    // 2026-12-29: a text node can be saved now, and some text nodes ARE
+    // collages (bd_Collage_001). So a collage is refused only where the
+    // node's stored text is not one already: that is the case this guard was
+    // written for, a collage assembled in the card over some other node.
+    if (parseCollage(text) && !parseCollage(String(node.data('text') || ''))) {
       devStatus('that is a collage, not this node\u2019s script — not saved');
       console.log('[collage] Sv refused: the card holds a collage (' +
                   (parseCollage(text).blocks.map((b) => b.kind).join(',') || 'no slots') + ')');
@@ -10440,7 +10449,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
       // committed content, not stale.
       readingState.chunks = splitNodeChunks(text);
     });
-    wsNow.emit('msg', { type: 'edit_node_text', code, label, name, text });
+    wsNow.emit('msg', { type: 'edit_node_text', code, label, name, text, url: node.data('url') || undefined });
   });
 
   // --- Default panel node-text Save --- RETIRED 2026-07-25
