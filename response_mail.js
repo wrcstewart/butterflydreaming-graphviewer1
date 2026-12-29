@@ -4,6 +4,13 @@
 // referral, "probably all to start with", at the same address he already
 // uses, "otherwise I might miss it".
 //
+// SINCE 2026-12-29 THE EMAILS MAY CARRY THE RESPONSE (the author: "i need to
+// be able to see the actual message - can it be put into the email?"). What
+// is given to this file is ONLY text that server model 1 has finished
+// stripping (both removers); if that could not be done the caller gives no
+// text and the email says so. The paragraph below is the rule as it stood
+// from 2026-12-21 until then.
+//
 // THE EMAIL CARRIES NO RESPONSE TEXT (decided with him). It says that one is
 // waiting, how many are waiting, and gives the address of the referral page.
 // A reader's words in a mailbox would be kept there indefinitely, in a place
@@ -51,7 +58,8 @@ function sentLine(when) {
 //     waiting  how many referrals are waiting (less than 1 is shown as 1).
 //     pageUrl  the referral page's address.
 //     when     a Date for the "Sent:" line; left out means now.
-function bodyFor(waiting, pageUrl, when) {
+//     text     optional: the response with identifying details removed.
+function bodyFor(waiting, pageUrl, when, text) {
   const n = Number.isInteger(waiting) && waiting > 0 ? waiting : 1;
   return [
     'A response has been set aside for you to decide.',
@@ -61,9 +69,17 @@ function bodyFor(waiting, pageUrl, when) {
     '',
     'To read and decide: ' + pageUrl,
     '',
-    'This message holds no part of any response.',
-    '',
-  ].join('\n');
+  ].concat(quoted('The response, with identifying details removed:', text)).join('\n');
+}
+
+// quoted(heading, text): the lines that show a response in an email, or the
+// line that says it is left out. `text` must already be stripped by server
+// model 1 (the caller's duty); anything else is given as null.
+function quoted(heading, text) {
+  if (typeof text !== 'string' || !text.trim()) {
+    return ['The response is not shown: its identifying details could not be removed, so it stays on the server.', ''];
+  }
+  return [heading, '', text.trim().slice(0, 6000), ''];
 }
 
 function createMailer(mail, opts) {
@@ -85,11 +101,11 @@ function createMailer(mail, opts) {
     return transport;
   }
 
-  async function notify(waiting) {
+  async function notify(waiting, text) {
     if (!on) return false;
     try {
       await getTransport().sendMail({
-        from: mail.user, to: mail.to, subject: SUBJECT, text: bodyFor(waiting, pageUrl, o.now ? o.now() : new Date()) });
+        from: mail.user, to: mail.to, subject: SUBJECT, text: bodyFor(waiting, pageUrl, o.now ? o.now() : new Date(), text) });
       return true;
     } catch (err) {
       // The code only: a provider's error text can repeat the address.
@@ -104,7 +120,8 @@ function createMailer(mail, opts) {
   // what and where - maybe a link to the BD node - i can then manually
   // delete it"). Published at once, with no final screen: this email is how
   // he comes to look at each one.
-  // IT CARRIES NO RESPONSE TEXT, like the other: the link shows the node.
+  //   info.text    what was published (public already).
+  //   info.sent    what the reader sent, stripped by server model 1, or null.
   //   info.name    the new node's name (BD's own, with the time).
   //   info.url     the new node's address.
   //   info.under   the name of the node it answers.
@@ -130,9 +147,11 @@ function createMailer(mail, opts) {
           'To remove it, in Terminal, in the project folder:',
           '  node bd_tool.js unpublish ' + line(i.uuid),
           '',
-          'This message holds no part of the response.',
+          'What was published:',
           '',
-        ].join('\n') });
+          String(i.text || '').trim().slice(0, 6000),
+          '',
+        ].concat(quoted('What the reader sent, with identifying details removed:', i.sent)).join('\n') });
       return true;
     } catch (err) {
       console.warn('[responses] the published email could not be sent (' + (err && (err.code || err.name) || 'error') + ')');
@@ -142,7 +161,8 @@ function createMailer(mail, opts) {
 
   // notPublished(info): "a response was NOT published" (the author,
   // 2026-12-29: "sends me an email to let me know what happened"). For a
-  // response the chain declined, or is holding to try again. No text.
+  // response the chain declined, or is holding to try again.
+  //   info.text    the response, stripped by server model 1, or null.
   //   info.what    'declined' or 'held'.
   //   info.reason  the reason code from the decision record.
   //   info.under   the name of the node it answered.
@@ -165,9 +185,7 @@ function createMailer(mail, opts) {
           '',
           held ? 'You will get another email when it is published, declined or referred to you.' : 'Nothing was added to the graph.',
           '',
-          'This message holds no part of the response.',
-          '',
-        ].join('\n') });
+        ].concat(quoted('The response, with identifying details removed:', i.text)).join('\n') });
       return true;
     } catch (err) {
       console.warn('[responses] the not-published email could not be sent (' + (err && (err.code || err.name) || 'error') + ')');

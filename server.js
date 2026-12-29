@@ -410,7 +410,29 @@ function writeHeld(list) {
   fs.writeFileSync(tmp, JSON.stringify(list), { mode: 0o600 });
   fs.renameSync(tmp, HOLD_FILE);
 }
-function referToCurator(item, reason) {
+// textForEmail(out, prose): the response as it may be shown in an email to
+// the curator (the author, 2026-12-29: "i need to be able to see the actual
+// message"). ONLY what server model 1 has finished stripping: the text both
+// removers passed. If the chain stopped before them (the safety check
+// declined it, say), the removers are run here for this purpose alone. If
+// they cannot finish, null: the email then says the text is left out.
+// Never logged, never put in a decision record.
+async function textForEmail(out, prose) {
+  try {
+    if (out && out.stage3 && out.stage3.verdict === 'pass' && typeof out.stage3.stripped === 'string') return out.stage3.stripped;
+    if (!responseEntityStage || !responseLocalStage) return null;
+    const text = responseChecks.normalise(prose);
+    const one = responseChecks.check(text, RESPONSE_ALLOW.words, { labels: true });
+    if (one.refuse) return null;
+    return await inTurn(async () => {
+      const two = await responseEntityStage.run(text, RESPONSE_ALLOW.words, one.finds);
+      if (two.verdict !== 'pass') return null;
+      const three = await responseLocalStage.run(text, one.finds.concat(two.finds), RESPONSE_ALLOW.words);
+      return (three.verdict === 'pass' && typeof three.stripped === 'string') ? three.stripped : null;
+    });
+  } catch (_) { return null; }
+}
+function referToCurator(item, reason, seen) {
   try {
     responseReferrals.add({ node: item.node, text: item.prose, reason,
                             rewrite: { text: item.prose, name: 'An edited response', note: 'Referred: ' + reason } });
@@ -419,7 +441,7 @@ function referToCurator(item, reason) {
     return { outcome: 'declined', reason: 'refer_failed', extra: { decided_by: 'refer' } };
   }
   console.log('[responses] a response was referred (' + reason + '); waiting: ' + referralCount());
-  responseMailer.notify(referralCount());              // not awaited: the file already has it
+  responseMailer.notify(referralCount(), seen || null);   // not awaited: the file already has it
   return { outcome: 'referred', reason, extra: { decided_by: 'chain' } };
 }
 // chainOnce(item): one run of the chain over one response, and what it leads
@@ -438,9 +460,14 @@ async function chainOnce(item) {
   const ms = (x) => (x && Number.isFinite(x.ms) ? x.ms : null);
   const extra = { decided_by: 'chain',
                   ms: { safety: ms(out.safety), small: ms(out.stage2), large: ms(out.stage3), judge: ms(out.model2 && out.model2.local) } };
-  if (d.action === 'hold') return { outcome: 'hold', reason: d.reason };
-  if (d.action === 'decline') return { outcome: 'declined', reason: d.reason, extra };
-  if (d.action === 'refer') return referToCurator(item, d.reason);
+  // `seen` rides on the answer for the emails only; no record takes it.
+  const seen = await textForEmail(out, item.prose);
+  if (d.action === 'hold') return { outcome: 'hold', reason: d.reason, seen };
+  if (d.action === 'decline') {
+    tellCuratorNot('declined', item.node, d.reason, seen);   // not awaited
+    return { outcome: 'declined', reason: d.reason, extra };
+  }
+  if (d.action === 'refer') return referToCurator(item, d.reason, seen);
   const w = d.reword;
   const fixed = (w.invitation && w.invitation !== 'none')
     ? { kind: w.invitation, until: Date.now() + FIXED_DAYS * 24 * 3600 * 1000 } : null;
@@ -448,21 +475,21 @@ async function chainOnce(item) {
   const pub = await publishRewrite(item.node, { text: w.text, name: w.name, note: '', fixed, script }, 'chain',
     Object.assign(extra, { ran_on: { rewrite: w.where, model: w.model, mode: w.mode }, variation: !!script,
                            dollars: typeof w.dollars === 'number' ? w.dollars : null }), true);
-  if (pub.outcome === 'published') tellCuratorPublished(pub.published, item.node, !!script);   // not awaited
+  if (pub.outcome === 'published') tellCuratorPublished(pub.published, item.node, !!script, w.text, seen);   // not awaited
   return pub;
 }
 // The email about a response that was declined or is held: where and why.
-async function tellCuratorNot(what, parent, reason) {
+async function tellCuratorNot(what, parent, reason, text) {
   let under = '(a text with no name)';
   const s = driver.session({ database: 'memgraph' });
   try {
     const r = await s.run('MATCH (n) WHERE n.url = $url RETURN n.name AS name, n.title AS title', { url: responsePublish.toUrl(parent) });
     if (r.records.length) under = String(r.records[0].get('name') || r.records[0].get('title') || under);
   } catch (_) { /* the email still goes */ } finally { await s.close(); }
-  return responseMailer.notPublished({ what, under, reason });
+  return responseMailer.notPublished({ what, under, reason, text: text || null });
 }
 // The email about a published response: its name, what it is under, a link.
-async function tellCuratorPublished(uuid, parent, variation) {
+async function tellCuratorPublished(uuid, parent, variation, text, sent) {
   let name = 'An edited response', under = '(a text with no name)';
   const s = driver.session({ database: 'memgraph' });
   try {
@@ -473,11 +500,10 @@ async function tellCuratorPublished(uuid, parent, variation) {
       if (x.get('url') === responsePublish.toUrl(uuid)) { if (label) name = label; } else if (label) under = label;
     });
   } catch (_) { /* the email still goes, with the plain names */ } finally { await s.close(); }
-  return responseMailer.published({ name, under, uuid, url: 'https://butterflydreaming.net/n/' + uuid, variation });
+  return responseMailer.published({ name, under, uuid, url: 'https://butterflydreaming.net/n/' + uuid, variation, text, sent });
 }
 async function processByChain(item) {
   const r = await chainOnce(item);
-  if (r.outcome === 'declined') tellCuratorNot('declined', item.node, r.reason);   // not awaited
   if (r.outcome !== 'hold') return r;
   // HELD: kept on disk and tried again by retryHeld.
   try {
@@ -491,7 +517,7 @@ async function processByChain(item) {
     return { outcome: 'declined', reason: 'hold_failed', extra: { decided_by: 'chain' } };
   }
   console.log('[responses] a response is held (' + r.reason + '); it will be tried again');
-  tellCuratorNot('held', item.node, r.reason);         // not awaited
+  tellCuratorNot('held', item.node, r.reason, r.seen);  // not awaited
   return { outcome: 'held', reason: r.reason, extra: { decided_by: 'chain' } };
 }
 let retryingHeld = false;
@@ -509,10 +535,9 @@ async function retryHeld() {
           if (e) { e.tries = (e.tries || 0) + 1; e.why = r.reason; writeHeld(l); }
           continue;
         }
-        r = referToCurator(item, 'held_too_long');
+        r = referToCurator(item, 'held_too_long', r.seen);
       }
       writeHeld(readHeld().filter((x) => x.id !== h.id));
-      if (r.outcome === 'declined') tellCuratorNot('declined', h.node, r.reason);
       const rec = { date: new Date().toISOString().slice(0, 10), outcome: r.outcome, node_parent: responsePublish.toUrl(h.node),
                     reason: r.reason || null, after_hold: true, tries: (h.tries || 0) + 1,
                     versions: { checks: responseChecks.VERSION } };

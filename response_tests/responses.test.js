@@ -963,7 +963,7 @@ test('referrals: a damaged file is never replaced by an empty list', () => {
   assert.strictEqual(fs7.readFileSync(file, 'utf8'), '[{"id":"keep me"');
 });
 
-test('mail: off unless every detail is given; the message holds a number and a link, no words', async () => {
+test('mail: off unless every detail is given; the message holds a number, a link, and the response only if it was stripped', async () => {
   const sent = [];
   const transport = { sendMail: async (m) => { sent.push(m); } };
   assert.strictEqual(await createMailer(ALL_OFF.mail, { transport }).notify(2), false);
@@ -975,7 +975,9 @@ test('mail: off unless every detail is given; the message holds a number and a l
   assert.strictEqual(sent[0].to, 'b@example.com');
   assert.ok(sent[0].text.includes('Waiting now: 3'));
   assert.ok(sent[0].text.includes('https://example.org/referrals'));
-  assert.strictEqual(M.notify.length, 1);                 // a number is all it takes
+  // Since 2026-12-29 (the author) the stripped response may go too; without it the email says it is left out.
+  assert.ok(sent[0].text.includes('The response is not shown'));
+  assert.ok(bodyFor(1, 'u', new Date(), 'Stripped words.').includes('identifying details removed:\n\nStripped words.'));
   assert.ok(bodyFor(0, 'u').includes('Waiting now: 1'));
   // The time BD sent it, in UK time whatever the server's own zone: winter
   // (GMT) and summer (one hour ahead).

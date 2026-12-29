@@ -6,6 +6,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-29 — The emails to the curator show the response (no build change)
+
+- **The author:** "i need to be able to see the actual message - can it be put into the email?"
+- Every email (published, declined, held, referred) now shows the response with identifying details removed; a published one also shows what was published. Only text that both of server model 1's removers have passed is shown: if the chain stopped before them they are run for the email, and if they cannot finish the email says the text is left out. This replaces the 21 December rule that the emails hold no text.
+- 151 tests pass.
+
 ## 2026-12-29 — The disclaimer comes off the arrival card and is softened (build 2026-12-29e, RED)
 
 - **The author:** too stark on the arrival screen, and it is repeated on the Root node; say first that everything is screened for safety.

@@ -235,7 +235,7 @@ test('deciding: nothing is published unless every part ran and passed (fail clos
   cases.forEach(([change, want], i) => { const o = GOOD(); change(o); assert.strictEqual(decide(o).action, want, 'case ' + i); });
   assert.strictEqual(decide(null).action, 'hold');
 });
-test('the published email says what and where, and holds no response text', async () => {
+test('the published email says what and where, and shows a response only when it was stripped', async () => {
   const { createMailer } = require('../response_mail');
   let sent = null;
   const m = createMailer({ enabled: true, host: 'h', port: 465, user: 'u', pass: 'p', to: 't' }, { transport: { sendMail: async (x) => { sent = x; } } });
@@ -244,4 +244,11 @@ test('the published email says what and where, and holds no response text', asyn
   assert.match(sent.text, /Where: under "Kolam_001"/); assert.match(sent.text, /with module settings/);
   assert.match(sent.text, /butterflydreaming\.net\/n\/11111111/); assert.match(sent.text, /bd_tool\.js unpublish 11111111/);
   assert.match(sent.subject, /has been published/);
+  assert.match(sent.text, /not shown: its identifying details could not be removed/);      // no stripped text was given
+  await m.published({ name: 'N', under: 'U', uuid: 'x', url: 'u', text: 'The reader says so.', sent: 'I say so.' });
+  assert.match(sent.text, /What was published:\n\nThe reader says so\./); assert.match(sent.text, /identifying details removed:\n\nI say so\./);
+  await m.notPublished({ what: 'declined', under: 'U', reason: 'judge_spam', text: 'Buy things.' });
+  assert.match(sent.text, /Why: judge_spam/); assert.match(sent.text, /Buy things\./);
+  await m.notPublished({ what: 'held', under: 'U', reason: 'safety_failed', text: null });
+  assert.match(sent.text, /not shown/); assert.match(sent.subject, /being held/);
 });
