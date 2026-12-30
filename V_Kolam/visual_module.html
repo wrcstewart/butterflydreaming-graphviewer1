@@ -133,7 +133,11 @@
          the Extension bar just beneath it — so the bar lands just above the
          breadcrumbs and the canvas sits just above the bar. */
       .module-layout { padding-left: 88px; }
-      .canvas-wrapper { justify-content: center; align-items: flex-end; padding-bottom: 52px;
+      /* 2026-12-30 — `--bd-bottom-extra` is set by BD (viewer.js, "A KOLAM ON
+         ITS OWN") when it lets this frame run down past the bottom row of
+         buttons: the picture keeps its place and only the stepper column
+         gains the extra height. Unset everywhere else, so 0. */
+      .canvas-wrapper { justify-content: center; align-items: flex-end; padding-bottom: calc(52px + var(--bd-bottom-extra, 0px));
                         padding-right: 0; }   /* small layout makes its own band
                                                  via the canvas translateX */
       /* 2026-08-17 — shift canvas 15% + 20px left to free room between it and

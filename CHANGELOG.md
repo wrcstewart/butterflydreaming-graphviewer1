@@ -6,6 +6,13 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-30 — A Kolam's stepper column reaches the bottom; Drift sits against it (build 2026-12-30c, GREEN)
+
+- **The author:** in a Kolam that is not in a collage the stepper column could run to near the bottom of the page, and Drift belongs next to the steppers it holds still.
+- The frame of a Kolam or Kolam 3D on its own now ends 4px from the bottom of the page (it ended 37px up). On a phone the module is told how much was added (`--bd-bottom-extra`), so the picture keeps its place and the column gains the height (33px, about a third of a stepper more). On a wide screen the picture grows with the frame.
+- Drift's right edge is placed 6px left of the column's left edge, measured from the module's own page. Where no column is found, and in a collage, it keeps its place beside Save image.
+- Measured headless at 1100, 390 and 375 wide. NOT seen on a real iPhone by me; headless has no WebGL, so the picture itself was an empty square.
+
 ## 2026-12-30 — One layout at every width; Drift and Save image swapped (build 2026-12-30b, RED)
 
 - **The author:** the phone positions are right, so use them on the desktop too ("no point in having two schemes if one is okay"); and swap Drift and Save image so Drift is the one next to the stepper column.

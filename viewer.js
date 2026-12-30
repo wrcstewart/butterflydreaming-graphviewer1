@@ -2599,7 +2599,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-30b' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-30c' };
 
 let bdViewTitleText = '';
 
@@ -11760,6 +11760,22 @@ async function init() {
   // Pair was folded into Chat — Chat is now the single pair+chat toggle,
   // pressable at any time.)
 
+  // See "A KOLAM ON ITS OWN" in positionCyEl. Writes --bd-bottom-extra on the
+  // module's page (two frames down, same site) and has it lay out again.
+  // Does nothing when the value is already there.
+  function stampKolamExtra() {
+    try {
+      const f = document.getElementById('visual-iframe');
+      const inner = f && f.contentDocument && f.contentDocument.getElementById('module-frame');
+      const doc = inner && inner.contentDocument;
+      if (!doc || !doc.documentElement) return;
+      const want = (window.__bdKolamExtra || 0) + 'px';
+      if (doc.documentElement.style.getPropertyValue('--bd-bottom-extra') === want) return;
+      doc.documentElement.style.setProperty('--bd-bottom-extra', want);
+      inner.contentWindow.dispatchEvent(new Event('resize'));
+    } catch (_) {}
+  }
+
   function positionCyEl() {
     // ── VIEW OWNS THE IFRAME'S RECT (2026-10-08) ───────────────────────
     // This function stamps INLINE top/left/width/height, which beats any
@@ -11897,6 +11913,31 @@ async function init() {
         iframeEl.style.height = h + 'px';
       }
     }
+
+    // A KOLAM ON ITS OWN REACHES NEARLY TO THE BOTTOM OF THE PAGE (2026-12-30,
+    // the author: "in the NON collage Kolams the stepper column could extend
+    // further vertically to near the bottom of the page"). The frame ended
+    // CY_BOTTOM (37px) above the bottom, leaving the bottom row a band of its
+    // own; the stepper column is as tall as the frame, so it stopped there
+    // too. The bottom row's buttons are at the left and the column is at the
+    // right, so the frame may take that band: it now ends 4px from the
+    // bottom. Kolam and Kolam 3D only, not in a collage, not in View.
+    if (iframeEl && iframeEl.classList.contains('active') && /V_Kolam(3D)?\//.test(iframeEl.getAttribute('src') || '')) {
+      const b = document.body.classList;
+      if (!b.contains('collage-active') && !b.contains('collage-preview') && !b.contains('view-active')) {
+        const t = parseFloat(iframeEl.style.top) || 0;
+        const was = parseFloat(iframeEl.style.height) || 0;
+        const now = Math.max(0, window.innerHeight - 4 - t);
+        iframeEl.style.height = now + 'px';
+        // ON A PHONE the module drops its picture to the bottom of the frame
+        // and starts the column level with the picture's top, so a taller
+        // frame alone only moved both down. The module is told how much was
+        // added (a CSS variable on its own page, which is this site's) and
+        // keeps the picture where it was; the column then gains the height.
+        window.__bdKolamExtra = Math.max(0, Math.round(now - was));
+        stampKolamExtra();
+      }
+    } else if (window.__bdKolamExtra) { window.__bdKolamExtra = 0; stampKolamExtra(); }
 
     // ── COLLAGE PREVIEW: THE MUSIC MODULE AS A CLIPPED OVERLAY ───────────
     // STAGE 1 of the overlay design. The music frame now covers the WHOLE
@@ -17766,7 +17807,38 @@ async function init() {
       driftBtn.textContent = paused ? 'Drift ▶' : 'Drift ❚❚';   // the author, 2026-12-28: named for what it holds, not "Play", which on a sound module reads as the sound
       driftBtn.title = paused ? 'The picture is held still. Press to let the drift run on.' : 'Hold the picture still: stops the settings that move by themselves (drift, camera speeds).';
       driftBtn.setAttribute('aria-pressed', paused ? 'true' : 'false');
+      placeDrift();
     };
+    // DRIFT SITS AGAINST THE STEPPER COLUMN (2026-12-30, the author: it "is
+    // sort of controlling the effect of the steppers so logically it should
+    // be near them"). The column (.control-panel) is inside the module, two
+    // frames down, on this site's own pages, so it can be measured. Drift's
+    // RIGHT edge goes 6px left of the column's left edge. If the column
+    // cannot be found, the inline place is cleared and style.css's place
+    // (beside Save image) stands. In a collage the place is left to
+    // style.css too: the column there is shared and laid out differently.
+    function placeDrift() {
+      stampKolamExtra();   // the module may have loaded since the frame was sized
+      if (!driftBtn) return;
+      let left = null;
+      try {
+        const f = frame();
+        const b = document.body.classList;
+        if (!driftBtn.hidden && f && !b.contains('collage-active') && !b.contains('collage-preview') && !b.contains('view-active')) {
+          const inner = f.contentDocument && f.contentDocument.getElementById('module-frame');
+          const col = inner && inner.contentDocument && inner.contentDocument.querySelector('.control-panel');
+          if (col) {
+            const c = col.getBoundingClientRect(), i = inner.getBoundingClientRect(), o = f.getBoundingClientRect();
+            const colLeft = o.left + i.left + c.left;
+            const w = driftBtn.getBoundingClientRect().width;
+            if (c.width > 0 && w > 0) left = Math.round(colLeft - 6 - w);
+          }
+        }
+      } catch (_) {}
+      const snapRight = (snapBtn && !snapBtn.hidden) ? snapBtn.getBoundingClientRect().right : 0;
+      driftBtn.style.left = (left !== null && left >= snapRight + 4) ? left + 'px' : '';
+    }
+    window.addEventListener('resize', () => setTimeout(placeDrift, 300));
     const setPaused = (p) => {
       paused = p === true;
       try { const f = frame(); if (f && f.contentWindow) f.contentWindow.postMessage({ type: 'bd_pause', paused }, '*'); } catch (_) {}
