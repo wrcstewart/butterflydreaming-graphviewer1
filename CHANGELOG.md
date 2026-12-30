@@ -6,6 +6,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-30 — "How do I?" and "How RESPOND works" added to the graph (content only, build unchanged)
+
+- **The author** drafted a plain guide to using ButterflyDreaming and, with it, a short account of what happens to a response; both were agreed and added at his word.
+- "How do I?" hangs from Arriving by a dotted side link, as Information does; "How RESPOND works" hangs beneath it. Both carry the date 30 December 2026. Database backed up first.
+- Checked headless by the node's own link: the text shows in the card and the daughter node is drawn beside it. Their places in Arriving's view are the author's to set.
+
 ## 2026-12-30 — No wait before responding (setting only, build unchanged)
 
 - **The author:** "just remove the wait - if it gets to look like users are responding without reading then we can think again but for the time being i think its best that they can see all the time that responding is possible."
