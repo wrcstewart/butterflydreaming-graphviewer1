@@ -6,6 +6,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-30 — View shows the card on screen (build 2026-12-30e, RED)
+
+- **The author:** "the View button should always show what is in the current script window as per the appropriate representation of it (text, music, image or collage)".
+- Until now View followed the card only when it held a collage. Now a card of the reader's own (New) on top, with something in it, is what View presents: a script shows its module, words show large as text. With the node's own card on top, View is as before.
+- Checked headless: a Kolam script in a New card on a passage of a work gives the Kolam in View; words in a New card give those words; a module node, and Browse on a text node and a module node, are unchanged. The pictures themselves could not be seen (no WebGL there).
+
 ## 2026-12-30 — Lorenz and Shan Shui run to the bottom too (build 2026-12-30d, BLUE)
 
 - **The author:** "Lets be consistent so make the stepper colums extend to same extent as the Kolams".

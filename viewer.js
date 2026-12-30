@@ -2599,7 +2599,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-30d' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-30e' };
 
 let bdViewTitleText = '';
 
@@ -16279,7 +16279,30 @@ async function init() {
                                 'on screen — showing the node instead. Press Collage first.');
           } catch (_) {}
         }
-        const text     = cardCollage || (node ? (node.data('text') || '') : '');
+        // ── VIEW SHOWS THE CARD ON SCREEN (2026-12-30, the author) ────────
+        // "the View button should always show what is in the current script
+        // window as per the appropriate representation of it (text, music,
+        // image or collage) so if it [is] user edited after new card then
+        // that". Until now only a COLLAGE in the card was followed; a single
+        // script or the reader's own words in a New card were ignored and
+        // View showed the node.
+        //   A LOCAL card on top with something in it  -> View shows the card:
+        //     a script -> its module; words -> the words, large.
+        //   The node's own card on top                -> as before (the node,
+        //     with whatever its steppers have been moved to).
+        // `fromCard` is what the branches below key off.
+        let cardOwn = '';
+        try {
+          const first = currentStackEl && currentStackEl.querySelector('.card');
+          const fb    = first && first.querySelector('.card-body');
+          if (first && first.classList.contains('local') && fb && typeof getCardText === 'function') {
+            const t = getCardText(fb) || '';
+            if (t.trim()) cardOwn = t;
+          }
+        } catch (e) { console.warn('[view] could not read the card on screen: ' + e.message); }
+        const fromCard = !cardCollage && !!cardOwn;
+        const text     = cardCollage || cardOwn || (node ? (node.data('text') || '') : '');
+        if (fromCard) console.log('[view] showing the card on screen (' + text.length + ' chars), not the node');
         bdViewCollageShown = cardCollage || '';
         if (cardCollage) console.log('[collage] View is reading the TOP CARD, not the node');
         const name     = (node && node.data('name')) || '';
@@ -16502,7 +16525,16 @@ async function init() {
           // merges any recorded exploration onto the saved script rather than
           // discarding it, and sets avNodeId itself. Same node already
           // showing → no call, so a live exploration is never snapped back.
-          if (node && avNodeId !== node.id()) {
+          if (fromCard) {
+            // The reader's own script. Posted to the frame whether or not it
+            // is already showing it (in Create it usually is: the card and
+            // the module keep in step). avNodeId is cleared, because the
+            // frame no longer shows any NODE: the next View of a module node
+            // must load that node again.
+            avNodeId = null;
+            try { loadCollageVisual(moduleId, text); }
+            catch (e) { console.warn('[view] could not load the card\'s module: ' + e.message); }
+          } else if (node && avNodeId !== node.id()) {
             // The cost is a short delay and an empty frame when the module has
             // to be fetched, where it used to be instant — accepted, because
             // the alternative is the variable behaviour this replaces. The
@@ -16541,10 +16573,11 @@ async function init() {
           // there is deliberately none here.
           const bodyEl = document.getElementById('bd-view-text-body');
           const refEl  = document.getElementById('bd-view-text-ref');
-          if (bodyEl) bodyEl.textContent = nodeProse(text) || name || '(this node has no text)';
+          if (bodyEl) bodyEl.textContent = nodeProse(text) || (fromCard ? '' : name) || '(this node has no text)';
           // Dim grey, for keeping track of WHICH node this was so the
           // collage's Merge can name it later. Not for reading.
-          if (refEl) refEl.textContent =
+          // A card of the reader's own has no address: the line is left empty.
+          if (refEl) refEl.textContent = fromCard ? '' :
             [name, node && node.data('url')].filter(Boolean).join('   ·   ');
           if (tp) tp.hidden = false;
           bdViewProse = (bodyEl && bodyEl.textContent) || '';
@@ -16579,7 +16612,7 @@ async function init() {
         // ("preparing…", the first-use download progress), which is the only
         // place that can report in View. With `bdViewTitleText` empty, a message
         // still shows and the line simply returns to blank when it clears.
-        bdViewTitleText = collage ? '' : (name || moduleId || '');
+        bdViewTitleText = collage ? '' : (fromCard ? (moduleId || '') : (name || moduleId || ''));
         if (title) title.textContent = bdViewTitleText;
 
         // ── HOW TO REACH THE CONTROLS, FROM BROWSE ONLY (2026-10-20) ────
