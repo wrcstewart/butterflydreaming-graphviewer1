@@ -2599,7 +2599,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-29l' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-30a' };
 
 let bdViewTitleText = '';
 
@@ -17700,7 +17700,6 @@ async function init() {
   // or View runs its own clock and is not paused by this.
   {
     const driftBtn = document.getElementById('drift-btn');
-    const copyBtn  = document.getElementById('copy-link-btn');
     const frame    = () => document.getElementById('visual-iframe');
     let paused = false, liveScript = '', lastNode = null, wasResponding = false;
     const offered = () => {
@@ -17796,16 +17795,9 @@ async function init() {
       liveScript = '';
       if (paused) setPaused(false); else paint();
     });
-    // Copy Link sits immediately to the right of the reader count, whose
-    // width changes with what it says (and which is hidden until connected).
-    const placeCopy = () => {
-      if (!copyBtn || !userCountPanel) return;
-      const r = userCountPanel.getBoundingClientRect();
-      if (r.width > 0) copyBtn.style.left = Math.round(r.right + 6) + 'px'; else copyBtn.style.left = '';
-    };
-    try { new ResizeObserver(placeCopy).observe(userCountPanel); } catch (_) {}
-    window.addEventListener('resize', placeCopy);
-    placeCopy();
+    // 2026-12-30 — Copy Link no longer follows the reader count: the count
+    // left the bottom row (see renderBdStatus), so Copy Link has a fixed
+    // place at the left edge (style.css).
     paint();
   }
 
@@ -17821,12 +17813,22 @@ async function init() {
   let bdExtraStatus = '';
   let bdReaderCount = '';
   const renderBdStatus = () => {
-    const parts = [];
-    if (bdReaderCount) parts.push(bdReaderCount);
-    if (bdExtraStatus) parts.push(bdExtraStatus);
-    userCountPanel.textContent = parts.join('    ·    ');
-    userCountPanel.classList.toggle('active', parts.length > 0);
+    // 2026-12-30 (the author) — "N readers" at the bottom left is RETIRED.
+    // The NUMBER alone now shows after the R button in the code row
+    // (#dev-readers), and only while the code is entered (four characters,
+    // the same test that shows S / W / R). The strip keeps its other job:
+    // a module's error message.
+    userCountPanel.textContent = bdExtraStatus;
+    userCountPanel.classList.toggle('active', !!bdExtraStatus);
+    const num = document.getElementById('dev-readers');
+    const code = document.getElementById('dev-code');
+    if (num) {
+      const show = !!bdReaderCount && !!code && code.value.trim().length === 4;
+      num.textContent = show ? bdReaderCount : '';
+      num.style.display = show ? '' : 'none';
+    }
   };
+  { const c = document.getElementById('dev-code'); if (c) c.addEventListener('input', () => renderBdStatus()); }
   window.addEventListener('message', (e) => {
     const d = e.data;
     if (!d || d.type !== 'BD_STATUS') return;
@@ -17845,7 +17847,7 @@ async function init() {
     if (!msg || typeof msg !== 'object') return;
     if (msg.type === 'user_count') {
       const n = Number(msg.count);
-      bdReaderCount = Number.isFinite(n) && n > 0 ? (n === 1 ? '1 reader' : n + ' readers') : '';
+      bdReaderCount = Number.isFinite(n) && n > 0 ? String(n) : '';
       renderBdStatus();
       return;
     }

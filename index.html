@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ButterflyDreaming — Graph Viewer</title>
-  <link rel="stylesheet" href="/style.css?v=2026-12-29l">
+  <link rel="stylesheet" href="/style.css?v=2026-12-30a">
 </head>
 <body>
   <!-- Small-viewport landscape overlay. Displayed via CSS media query on
@@ -334,9 +334,14 @@
        4 chars, Wr/Re labels shortened, touch-safe spacing kept via padding. -->
   <div id="dev-panel">
     <input type="password" id="dev-code" placeholder="code" autocomplete="off" maxlength="4" inputmode="numeric" pattern="[0-9]*">
-    <button class="dev-btn" id="dev-save"  title="Save text edits from this node's chunk cards to the DB" style="display:none">Sv</button>
-    <button class="dev-btn" id="dev-write" title="Write layout position hints for the current view" style="display:none">Wr</button>
-    <button class="dev-btn" id="dev-reset" title="Reset layout of the current view (re-run fCoSE)" style="display:none">Re</button>
+    <button class="dev-btn" id="dev-save"  title="Save text edits from this node's chunk cards to the DB" style="display:none">S</button>
+    <button class="dev-btn" id="dev-write" title="Write layout position hints for the current view" style="display:none">W</button>
+    <button class="dev-btn" id="dev-reset" title="Reset layout of the current view (re-run fCoSE)" style="display:none">R</button>
+    <!-- 2026-12-30 (the author) — the number of readers online, for the
+         curator only: shown while the code is entered. A bare number, no
+         frame. It replaces "N readers" at the bottom left. viewer.js
+         renderBdStatus. -->
+    <span id="dev-readers" title="Readers online now" style="display:none"></span>
     <span id="dev-status"></span>
   </div>
 
@@ -487,11 +492,11 @@
   <!-- 2026-12-19 — the response system's wordings, then (after viewer.js) the
        response box. The box is a separate file that listens for the events
        viewer.js raises; viewer.js works unchanged without it. -->
-  <script src="/response_messages.js?v=2026-12-29l"></script>
-  <script type="module" src="/viewer.js?v=2026-12-29l"></script>
-  <script src="/response_checks.js?v=2026-12-29l"></script>
-  <script src="/lib/lsystem_estimate.js?v=2026-12-29l"></script>
-  <script src="/media_settings.js?v=2026-12-29l"></script>
-  <script type="module" src="/response_box.js?v=2026-12-29l"></script>
+  <script src="/response_messages.js?v=2026-12-30a"></script>
+  <script type="module" src="/viewer.js?v=2026-12-30a"></script>
+  <script src="/response_checks.js?v=2026-12-30a"></script>
+  <script src="/lib/lsystem_estimate.js?v=2026-12-30a"></script>
+  <script src="/media_settings.js?v=2026-12-30a"></script>
+  <script type="module" src="/response_box.js?v=2026-12-30a"></script>
 </body>
 </html>

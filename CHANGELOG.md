@@ -6,6 +6,15 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-30 — Phone layout: the bottom row and the code row (build 2026-12-30a, BLUE)
+
+- **The author** asked for these after looking at his iPhone.
+- **"N readers" at the bottom left is retired.** The number alone now shows after the R button in the code row, in 9px type with no frame, and only while the code is entered. The strip that held it remains for a module's error message and sits above the bottom row.
+- **Copy Link is at the left edge** (the panel's edge on a wide screen). Nothing measures its place any more.
+- **On a phone, Drift and Save image** are the size and type of Copy Link and sit immediately to its right, clear of the module's stepper column, which they used to cover. On a wide screen they are unchanged.
+- **Sv, Wr, Re are S, W, R.** On a phone the code box and these buttons are smaller and sit in the top row to the right of Speak (Speak moved 14px left); the status words take the line below. This replaces the rule that did so only between 560 and 767px.
+- Measured in a phone-sized headless browser at 390 and 375 wide: nothing overlaps. NOT seen on a real iPhone by me.
+
 ## 2026-12-29 — A test response is named "Test" (server only; build unchanged, 2026-12-29l, GREEN)
 
 - **The author:** a response whose first word is "Test" (any capitals) is to be named "Test" with the time and date, so he can see which responses to delete.

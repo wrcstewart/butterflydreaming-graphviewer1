@@ -17,7 +17,7 @@
      "css build (none — pre-marker)" while painting the NEW canary colour,
      which is a combination that cannot happen and so could only mean the
      property was not being read. The check caught its own installation.  */
-  --bd-css-build: "2026-12-29l";
+  --bd-css-build: "2026-12-30a";
   /* 2026-08-27 — BD's system gold, desaturated from #FFD700 (100 sat) to
      50. Designer feedback singled out the top-row buttons and the helper
      card header as the loudest thing on screen.
@@ -2236,11 +2236,14 @@ body.edit-active #sr-wrap-btn    { display: inline-block; }
      says. viewer.js ("DRIFT PAUSE") measures the count and sets `left`; this
      value is where it sits until then, or with no count showing. The place
      it had (right: 30%, right: 8px on a phone) is now #drift-btn's. */
-  left: calc(30% + 96px);
+  /* 2026-12-30 (the author) — the reader count has left the bottom row, so
+     Copy Link takes the LEFT EDGE: the panel's edge on a wide screen, the
+     8px gutter on a phone. Nothing measures it any more. */
+  left: 30%;
   z-index: 10;
   background: rgba(0, 0, 0, 0.75);
   color: #fff;
-  border: 2px solid #27ae60;             /* CANARY — green (was red) */
+  border: 2px solid #2980b9;             /* CANARY — blue (was green) */
   border-radius: 0;
   font-family: sans-serif;
   font-size: 11px;
@@ -2251,7 +2254,7 @@ body.edit-active #sr-wrap-btn    { display: inline-block; }
   white-space: nowrap;
 }
 @media (max-width: 767px) {
-  #copy-link-btn { left: 104px; }
+  #copy-link-btn { left: 8px; }
 }
 /* PAUSE / PLAY (2026-12-28): where Copy Link sat. Same family as the rest of
    the bottom row. PAUSED is said by the label ("Drift ▶") and by the button
@@ -2304,13 +2307,20 @@ body.edit-active #sr-wrap-btn    { display: inline-block; }
 #snap-btn::before { content: ''; position: absolute; top: -12px; left: -10px; right: -4px; bottom: -8px; }
 #snap-btn[hidden] { display: none; }
 #snap-btn:disabled { opacity: 0.5; }
+/* 2026-12-30 (the author) — ON A PHONE Drift and Save image were big and at
+   the right, where they lay over the module's stepper column (it starts
+   about 240px across a 390px screen). Now both are the size and type of Copy
+   Link and sit immediately to its right: Copy Link 8-77, Drift from 83, Save
+   image from 149, ending near 222. Drift comes first because Save image is
+   not always there. The hit areas still reach up and down past the border,
+   but only 3px sideways so one does not take its neighbour's presses. */
 @media (max-width: 767px) {
-  #snap-btn { right: 116px; }
+  #drift-btn, #snap-btn { font-size: 11px; padding: 2px 6px; right: auto; }
+  #drift-btn { left: 83px; min-width: 60px; }
+  #snap-btn  { left: 149px; }
+  #drift-btn::before, #snap-btn::before { top: -10px; left: -3px; right: -3px; bottom: -8px; }
 }
 #drift-btn[aria-pressed="true"] { background: #ffffff; color: #000000; border-color: #ffffff; font-weight: 700; }
-@media (max-width: 767px) {
-  #drift-btn { right: 8px; }
-}
 #copy-link-btn:hover:not(:disabled) {
   border-color: #7fb0ff;
   color: #fff;
@@ -2558,8 +2568,10 @@ body.player-active #auto-echo { display: flex; }
    this next to #back-btn's mobile rule is what moved the strip RIGHT on a phone
    (30% of 375px = 114px) instead of left. */
 @media (max-width: 767px) {
-  /* Panel is full width here, so its left edge is the 8px gutter. */
-  #view-mode-toggle { left: 10px; }
+  /* Panel is full width here, so its left edge is the 8px gutter.
+     2026-12-30 — the gap between the two pills is 6px here, not 20: Speak
+     moved left to make room for the code box and S / W / R on this row. */
+  #view-mode-toggle { left: 10px; gap: 6px; }
 }
 #view-mode-toggle label {
   display: inline-flex;
@@ -3277,16 +3289,19 @@ body.collage-bar #collage-playbar {
   font-family: sans-serif;
 }
 
-/* 2026-12-25 — A SMALL TABLET, OR A TABLET SHARING ITS SCREEN. Between 560px and
-   767px the reading panel is full width (the phone layout), so the place above
-   put the code box ON TOP of the panel's frame, where its faint outline could
-   not be seen at all; the author reported the box missing on an iPad. In that
-   range there is empty bar to the right of the Speak pill, which ends at 246px,
-   so the box and its Sv / Wr / Re buttons (198px together) go there. Below
-   560px there is no room for them on that row, and a phone keeps the old place.
+/* 2026-12-30 (the author) — ON A PHONE OR SMALL TABLET (the full-width panel)
+   the code box and its buttons go UP into the top row, to the right of the
+   Speak pill, against the right edge. To fit a 375px screen the box is
+   narrower, the buttons are one letter (S, W, R) and smaller, and the
+   readers number follows R. The status words ("saved ...") would run off
+   the screen there, so they take the line below, at the right.
+   (This replaces the 2026-12-25 rule, which did the same for 560-767px only.)
    MUST stay after the rule above: a media query adds no specificity. */
-@media (min-width: 560px) and (max-width: 767px) {
-  #dev-panel { top: 6px; left: 262px; }
+@media (max-width: 767px) {
+  #dev-panel { top: 6px; left: auto; right: 6px; gap: 3px; }
+  #dev-panel #dev-code { width: 52px; padding: 2px 4px; }
+  #dev-panel .dev-btn { padding: 5px 5px; min-width: 20px; font-size: 11px; }
+  #dev-status { position: fixed; top: 36px; right: 8px; }
 }
 
 #dev-code {
@@ -3349,6 +3364,15 @@ body.collage-bar #collage-playbar {
   font-size: 11px;
   white-space: nowrap;
 }
+/* The readers number (2026-12-30): after R, no frame, the smallest type that
+   can still be read. Shown only while the code is entered (viewer.js). */
+#dev-readers {
+  color: #bbb;
+  font-size: 9px;
+  font-family: sans-serif;
+  line-height: 1;
+  white-space: nowrap;
+}
 
 #user-count-panel {
   position: fixed;
@@ -3360,7 +3384,9 @@ body.collage-bar #collage-playbar {
      the bottom utility row.
      v2 — panel-aligned on desktop: left:30% lines up with the panel's
      left edge. Mobile override restores the edge-flush 8 px. */
-  bottom: 6px;
+  /* 2026-12-30 — it no longer shows the reader count, only a module's error
+     message, so it sits ABOVE the bottom row and leaves Copy Link clear. */
+  bottom: 34px;
   left: 30%;
   background: rgba(0, 0, 0, 0.75);
   border: 1px solid #444;
@@ -3679,7 +3705,7 @@ body.view-active > #copy-link-fallback { z-index: 70; }
      button carries the same colour, to be checked without leaving View. It
      rotates WITH the #copy-link-btn border, same commit, same hex. 1px, not
      2px: the view bar is measured to the pixel (see the note below). */
-  border: 1px solid #27ae60;             /* CANARY — green (was red) */
+  border: 1px solid #2980b9;             /* CANARY — blue (was green) */
   color: #d8d8d0;
   /* TWO LINES AND SMALLER TYPE, so the full name costs LESS width than the
      one-word version did: "Copy" at 10px is ~24px of glyphs against ~32px at
