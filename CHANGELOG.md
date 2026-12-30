@@ -6,6 +6,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-30 — One layout at every width; Drift and Save image swapped (build 2026-12-30b, RED)
+
+- **The author:** the phone positions are right, so use them on the desktop too ("no point in having two schemes if one is okay"); and swap Drift and Save image so Drift is the one next to the stepper column.
+- The code box, S / W / R and the readers number are in the top row after Speak at every width; Drift and Save image are small and beside Copy Link at every width. Order in the bottom row: Copy Link, Save image, Drift.
+- Measured headless at 1100, 390 and 375 wide: nothing overlaps.
+
 ## 2026-12-30 — Phone layout: the bottom row and the code row (build 2026-12-30a, BLUE)
 
 - **The author** asked for these after looking at his iPhone.

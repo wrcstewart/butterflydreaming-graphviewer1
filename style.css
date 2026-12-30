@@ -17,7 +17,7 @@
      "css build (none — pre-marker)" while painting the NEW canary colour,
      which is a combination that cannot happen and so could only mean the
      property was not being read. The check caught its own installation.  */
-  --bd-css-build: "2026-12-30a";
+  --bd-css-build: "2026-12-30b";
   /* 2026-08-27 — BD's system gold, desaturated from #FFD700 (100 sat) to
      50. Designer feedback singled out the top-row buttons and the helper
      card header as the loudest thing on screen.
@@ -2243,7 +2243,7 @@ body.edit-active #sr-wrap-btn    { display: inline-block; }
   z-index: 10;
   background: rgba(0, 0, 0, 0.75);
   color: #fff;
-  border: 2px solid #2980b9;             /* CANARY — blue (was green) */
+  border: 2px solid #c0392b;             /* CANARY — red (was blue) */
   border-radius: 0;
   font-family: sans-serif;
   font-size: 11px;
@@ -2307,18 +2307,24 @@ body.edit-active #sr-wrap-btn    { display: inline-block; }
 #snap-btn::before { content: ''; position: absolute; top: -12px; left: -10px; right: -4px; bottom: -8px; }
 #snap-btn[hidden] { display: none; }
 #snap-btn:disabled { opacity: 0.5; }
-/* 2026-12-30 (the author) — ON A PHONE Drift and Save image were big and at
-   the right, where they lay over the module's stepper column (it starts
-   about 240px across a 390px screen). Now both are the size and type of Copy
-   Link and sit immediately to its right: Copy Link 8-77, Drift from 83, Save
-   image from 149, ending near 222. Drift comes first because Save image is
-   not always there. The hit areas still reach up and down past the border,
-   but only 3px sideways so one does not take its neighbour's presses. */
+/* 2026-12-30 (the author) — ONE SCHEME AT EVERY WIDTH ("no point in having
+   two schemes if one is okay"). Drift and Save image were big and at the
+   right, where on a phone they lay over the module's stepper column (it
+   starts about 240px across a 390px screen). Both are now the size and type
+   of Copy Link and sit immediately to its right: Copy Link, then Save image,
+   then Drift, so Drift is the one next to the stepper column (his order;
+   Save image is not always there, so a gap can show between Copy Link and
+   Drift). --bd-row-left is the row's left edge: the panel's edge on a wide
+   screen, the 8px gutter on a phone. The hit areas still reach up and down
+   past the border, but only 3px sideways so one does not take its
+   neighbour's presses. */
+#drift-btn, #snap-btn { font-size: 11px; padding: 2px 6px; right: auto; }
+#snap-btn  { left: calc(30% + 75px); }
+#drift-btn { left: calc(30% + 155px); min-width: 60px; }
+#drift-btn::before, #snap-btn::before { top: -10px; left: -3px; right: -3px; bottom: -8px; }
 @media (max-width: 767px) {
-  #drift-btn, #snap-btn { font-size: 11px; padding: 2px 6px; right: auto; }
-  #drift-btn { left: 83px; min-width: 60px; }
-  #snap-btn  { left: 149px; }
-  #drift-btn::before, #snap-btn::before { top: -10px; left: -3px; right: -3px; bottom: -8px; }
+  #snap-btn  { left: 83px; }
+  #drift-btn { left: 163px; }
 }
 #drift-btn[aria-pressed="true"] { background: #ffffff; color: #000000; border-color: #ffffff; font-weight: 700; }
 #copy-link-btn:hover:not(:disabled) {
@@ -2569,10 +2575,12 @@ body.player-active #auto-echo { display: flex; }
    (30% of 375px = 114px) instead of left. */
 @media (max-width: 767px) {
   /* Panel is full width here, so its left edge is the 8px gutter.
-     2026-12-30 — the gap between the two pills is 6px here, not 20: Speak
-     moved left to make room for the code box and S / W / R on this row. */
-  #view-mode-toggle { left: 10px; gap: 6px; }
+     2026-12-30 — the gap between the two pills is 6px at every width (set
+     just below), not 20: Speak moved left to make room for the code box and
+     S / W / R on this row. */
+  #view-mode-toggle { left: 10px; }
 }
+#view-mode-toggle { gap: 6px; }
 #view-mode-toggle label {
   display: inline-flex;
   align-items: center;
@@ -3289,17 +3297,25 @@ body.collage-bar #collage-playbar {
   font-family: sans-serif;
 }
 
-/* 2026-12-30 (the author) — ON A PHONE OR SMALL TABLET (the full-width panel)
-   the code box and its buttons go UP into the top row, to the right of the
-   Speak pill, against the right edge. To fit a 375px screen the box is
-   narrower, the buttons are one letter (S, W, R) and smaller, and the
-   readers number follows R. The status words ("saved ...") would run off
-   the screen there, so they take the line below, at the right.
-   (This replaces the 2026-12-25 rule, which did the same for 560-767px only.)
+/* 2026-12-30 (the author) — THE CODE ROW IS IN THE TOP ROW AT EVERY WIDTH,
+   to the right of the Speak pill: first on a phone, then everywhere at his
+   word ("no point in having two schemes if one is okay"). The box is narrow,
+   the buttons are one letter (S, W, R) and small, and the readers number
+   follows R. The status words ("saved ...") take the line below.
+   Wide screen: it starts 6px after the Speak pill (the pills end 222px from
+   the row's start at 30% + 2px). Phone: against the right edge, which on a
+   375px screen leaves 6px after Speak.
    MUST stay after the rule above: a media query adds no specificity. */
+#dev-panel { top: 6px; left: calc(30% + 230px); gap: 3px; }
+#dev-panel #dev-code { width: 52px; padding: 2px 4px; }
+#dev-panel .dev-btn { padding: 5px 5px; min-width: 20px; font-size: 11px; }
+#dev-status { position: fixed; top: 36px; left: calc(30% + 230px); }
 @media (max-width: 767px) {
-  #dev-panel { top: 6px; left: auto; right: 6px; gap: 3px; }
-  #dev-panel #dev-code { width: 52px; padding: 2px 4px; }
+  #dev-panel { left: auto; right: 6px; }
+  #dev-status { left: auto; right: 8px; }
+}
+
+#dev-code { width: 52px; padding: 2px 4px; }
   #dev-panel .dev-btn { padding: 5px 5px; min-width: 20px; font-size: 11px; }
   #dev-status { position: fixed; top: 36px; right: 8px; }
 }
@@ -3705,7 +3721,7 @@ body.view-active > #copy-link-fallback { z-index: 70; }
      button carries the same colour, to be checked without leaving View. It
      rotates WITH the #copy-link-btn border, same commit, same hex. 1px, not
      2px: the view bar is measured to the pixel (see the note below). */
-  border: 1px solid #2980b9;             /* CANARY — blue (was green) */
+  border: 1px solid #c0392b;             /* CANARY — red (was blue) */
   color: #d8d8d0;
   /* TWO LINES AND SMALLER TYPE, so the full name costs LESS width than the
      one-word version did: "Copy" at 10px is ~24px of glyphs against ~32px at
