@@ -6,6 +6,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-30 — Lorenz and Shan Shui run to the bottom too (build 2026-12-30d, BLUE)
+
+- **The author:** "Lets be consistent so make the stepper colums extend to same extent as the Kolams".
+- The frame of a Lorenz or Shan Shui module on its own now ends 4px from the bottom of the page, as a Kolam's does, and each keeps its picture in place on a phone by the same `--bd-bottom-extra`. A collage is still left as it was.
+- Measured headless at 390 wide (all four modules) and 1100 wide (Lorenz).
+
 ## 2026-12-30 — A Kolam's stepper column reaches the bottom; Drift sits against it (build 2026-12-30c, GREEN)
 
 - **The author:** in a Kolam that is not in a collage the stepper column could run to near the bottom of the page, and Drift belongs next to the steppers it holds still.

@@ -2599,7 +2599,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-30c' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-30d' };
 
 let bdViewTitleText = '';
 
@@ -11921,8 +11921,9 @@ async function init() {
     // own; the stepper column is as tall as the frame, so it stopped there
     // too. The bottom row's buttons are at the left and the column is at the
     // right, so the frame may take that band: it now ends 4px from the
-    // bottom. Kolam and Kolam 3D only, not in a collage, not in View.
-    if (iframeEl && iframeEl.classList.contains('active') && /V_Kolam(3D)?\//.test(iframeEl.getAttribute('src') || '')) {
+    // bottom. Kolam and Kolam 3D first; Lorenz and Shan Shui the same day at
+    // his word ("Lets be consistent"). Not in a collage, not in View.
+    if (iframeEl && iframeEl.classList.contains('active') && /\/bd_V_(Kolam|Kolam3D|LorenzV1|ShanShuiV1)\//.test(iframeEl.getAttribute('src') || '')) {
       const b = document.body.classList;
       if (!b.contains('collage-active') && !b.contains('collage-preview') && !b.contains('view-active')) {
         const t = parseFloat(iframeEl.style.top) || 0;
