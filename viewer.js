@@ -1782,6 +1782,16 @@ function speechTextFrom(raw) {
   // exact labels: BD's own prose may hold other brackets, such as [CEA].
   t = t.replace(SPEECH_LABEL_RE, ', ');
   t = t.replace(/([A-Za-z0-9])_(?=[A-Za-z0-9])/g, '$1 ');
+  // 2026-12-30 — BUTTON NAMES ARE WRITTEN IN CAPITALS in BD's own guidance
+  // ("press VIEW", "press the NEW button": the author's choice, so a reader
+  // can match the words to the controls). Tested through espeak, the
+  // phonemiser the voice uses: BROWSE, CREATE, SPEAK, BACK, VIEW, RESPOND,
+  // DRIFT, COLLAGE, COPY LINK and SAVE IMAGE are read as words, but NEW is
+  // SPELLED OUT ("en ee double-you"). Only that word is changed, and only as
+  // a whole word, so real abbreviations are still spelled. Not done in
+  // speech_lexicon.json: its match ignores capitals, so an entry would take
+  // over every "new" in every text.
+  t = t.replace(/\bNEW\b/g, 'New');
   t = t.replace(/<<([a-z]+)(?::[0-9a-fA-F-]{36})?>>([\s\S]*?)<<\/>>/g, '$2');
   // 2026-09-04 — a SPACED dash is a pause; a word-internal hyphen is not.
   //
@@ -2599,7 +2609,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-30e' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-30f' };
 
 let bdViewTitleText = '';
 

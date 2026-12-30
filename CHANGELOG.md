@@ -6,6 +6,11 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-30 — The voice says "new" for NEW (build 2026-12-30f, GREEN)
+
+- **The author** chose to write button names in capitals in BD's guidance text, so a reader can match the words to the controls, and asked for the voice to be tested on them.
+- Tested through espeak (the phonemiser the voice uses): BROWSE, CREATE, SPEAK, BACK, VIEW, RESPOND, DRIFT, COLLAGE, COPY LINK and SAVE IMAGE are read as words; NEW was spelled out. `speechTextFrom` now turns the whole word NEW into "New" before speaking. Not heard through BD's own voice by me.
+
 ## 2026-12-30 — View shows the card on screen (build 2026-12-30e, RED)
 
 - **The author:** "the View button should always show what is in the current script window as per the appropriate representation of it (text, music, image or collage)".
