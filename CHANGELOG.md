@@ -6,6 +6,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-30 — RESPOND appears after the wait; SEND is ready at once (build 2026-12-30j, BLUE)
+
+- **The author** corrected the entry below: "It is the Response button that should not appear - the user should not be forced to wait once they are started on the process of responding."
+- The RESPOND button now appears only when the node has been open for the time the server asks. The box then opens with SEND ready. Build i's hiding of SEND is undone (the inactive SEND with its line remains only as a net for a box opened early).
+- Checked headless: RESPOND absent on arrival and present after the minute, the buttons beside it do not move, and SEND is active when the box opens.
+
 ## 2026-12-30 — SEND appears when it can be used (build 2026-12-30i, GREEN)
 
 - **The author:** "Its better if the button just doesnt appear till it usuable."

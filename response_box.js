@@ -293,8 +293,19 @@ function paintDrafts() {
 
 // The Respond button shows only where the server says there is a box, and
 // says so when a draft is waiting here.
+// 2026-12-30 (the author) — and only once the node has been open for the time
+// the server asks: "It is the Response button that should not appear - the
+// user should not be forced to wait once they are started on the process of
+// responding". So the wait is spent reading, before RESPOND exists, and SEND
+// is ready as soon as the box opens. A box already open is never closed by
+// this (the wait only runs down).
+let buttonTimer = null;
 function paintButton() {
-  const show = !!(state.node && state.info && state.info.box);
+  clearTimeout(buttonTimer);
+  const box = !!(state.node && state.info && state.info.box);
+  const left = box ? waitLeft() : 0;
+  if (box && left > 0) buttonTimer = setTimeout(paintButton, Math.ceil(left * 1000) + 50);
+  const show = box && !(left > 0);
   els.btn.hidden = !show;
   document.body.classList.toggle('response-box-on', show);
   if (!show) { if (state.open) closeSheet(); return; }
@@ -600,11 +611,11 @@ function paintFindsSoon() {
 }
 
 // ── The minimum time with the text ────────────────────────────────────────
-// Send is NOT SHOWN until the node has been open for the time the server asks
-// (the author, 2026-12-30: "Its better if the button just doesnt appear till
-// it usuable"; a greyed button with "please wait" read as authoritarian). It
-// keeps its place (visibility, not display) so the count beside it does not
-// jump when it appears. The server keeps its own clock and decides.
+// The RESPOND button does not appear until the node has been open for the
+// time the server asks (see paintButton), so Send is normally ready when the
+// box opens. This stays as the net for a box that is open early all the same:
+// Send inactive, with the reason beside it. The server keeps its own clock
+// and decides.
 let readyTimer = null;
 function waitLeft() {
   if (!state.info || !state.infoAt) return 0;
@@ -614,9 +625,8 @@ function paintSendReady() {
   clearTimeout(readyTimer);
   const left = waitLeft();
   els.send.disabled = left > 0;
-  els.send.style.visibility = left > 0 ? 'hidden' : '';
-  els.wait.hidden = true;
-  els.wait.textContent = '';
+  els.wait.hidden = !(left > 0);
+  els.wait.textContent = left > 0 ? MSG.LABELS.send_wait : '';
   if (left > 0) readyTimer = setTimeout(paintSendReady, Math.ceil(left * 1000) + 50);
 }
 
