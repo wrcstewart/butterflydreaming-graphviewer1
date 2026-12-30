@@ -6,6 +6,11 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-30 — No wait before responding (setting only, build unchanged)
+
+- **The author:** "just remove the wait - if it gets to look like users are responding without reading then we can think again but for the time being i think its best that they can see all the time that responding is possible."
+- The live setting for the time a node must be open is now 0 (the built-in value stays 60, and the mechanism and its tests are untouched). RESPOND shows on arrival and SEND is ready when the box opens. Server restarted; checked headless.
+
 ## 2026-12-30 — RESPOND appears after the wait; SEND is ready at once (build 2026-12-30j, BLUE)
 
 - **The author** corrected the entry below: "It is the Response button that should not appear - the user should not be forced to wait once they are started on the process of responding."
