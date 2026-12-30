@@ -6,6 +6,10 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-30 — "Getting more involved" added beneath "How do I?" (content only, build unchanged)
+
+- **The author** wrote three further questions (reporting a fault or mistake, helping to design a media module, offering support) and wanted them marked as more advanced. A card has one size of type, so they went into a node of their own beneath "How do I?". Point 7 of "How do I?" now names "How RESPOND works", since two nodes hang beneath it. Database backed up first.
+
 ## 2026-12-30 — Back 1 in the middle (build 2026-12-30k, RED)
 
 - **The author:** "the first order Back button centred with the script panel and very slightly bigger than now. The second order Back button to its left and slightly smaller than now."
