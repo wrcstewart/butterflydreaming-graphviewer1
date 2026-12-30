@@ -6,6 +6,13 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-30 — Back 1 in the middle (build 2026-12-30k, RED)
+
+- **The author:** "the first order Back button centred with the script panel and very slightly bigger than now. The second order Back button to its left and slightly smaller than now."
+- Back 1 is 42px high with a 12px name (was 38 and 11); Back 2 is 34px with a 10px name. On a wide screen Back 1's middle is the middle of the page, Back 2 ends 6px to its left, and the retrace hint follows Back 1 on the right. On a phone the pair stays beside VIEW: VIEW begins just past the middle, so there is no room to centre it.
+- The name a Back button shows is a node's name and keeps its own capitals; only the heading ("BACK 1 TO:") is in capitals.
+- Measured headless at 1100 wide (Back 1 centred on 550) and 375 wide, with Back 2 forced on to see it.
+
 ## 2026-12-30 — "How do I?" and "How RESPOND works" added to the graph (content only, build unchanged)
 
 - **The author** drafted a plain guide to using ButterflyDreaming and, with it, a short account of what happens to a response; both were agreed and added at his word.

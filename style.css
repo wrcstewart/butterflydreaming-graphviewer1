@@ -17,7 +17,7 @@
      "css build (none — pre-marker)" while painting the NEW canary colour,
      which is a combination that cannot happen and so could only mean the
      property was not being read. The check caught its own installation.  */
-  --bd-css-build: "2026-12-30j";
+  --bd-css-build: "2026-12-30k";
   /* 2026-08-27 — BD's system gold, desaturated from #FFD700 (100 sat) to
      50. Designer feedback singled out the top-row buttons and the helper
      card header as the loudest thing on screen.
@@ -599,6 +599,44 @@ body:not(.module-node):not(.text-node) #bd-toppanel::after { display: none; }
 #bd-toppanel #back-btn .btn-role,
 #bd-toppanel #back2-btn .btn-role { font-size: 10px; }
 #bd-toppanel #jb-left { flex: 1 0 auto; }
+/* 2026-12-30 (the author) — BACK 1 IN THE MIDDLE: "the first order Back
+   button centred with the script panel and very slightly bigger than now.
+   The second order Back button to its left and slightly smaller than now."
+   Sizes at every width: Back 1 is 42px high with a 12px name, Back 2 34px
+   with a 10px name. CENTRING on a wide screen only: Back 1's middle is the
+   bar's middle (the script panel is centred on the page), Back 2 ends 6px
+   to its left and the retrace hint starts 8px to its right; both are placed
+   from --back1-w, Back 1's measured width, which viewer.js keeps up to date
+   (a ResizeObserver beside updateBackBtn). On a phone there is no room in
+   the middle (View starts just past it), so the pair stays beside View. */
+#bd-toppanel #back-btn  { min-width: 92px; height: 42px; }
+/* The NAME a Back button shows is a node's name, not a control's: it keeps
+   its own capitals (the rule is capitals for controls only), which also
+   leaves the two names room on a phone, where they share about 165px. */
+#bd-toppanel #back-btn .btn-name, #bd-toppanel #back2-btn .btn-name { text-transform: none; }
+#bd-toppanel #back-btn .btn-name { font-size: 12px; }
+#bd-toppanel #back2-btn { height: 34px; padding: 0 7px; }
+#bd-toppanel #back2-btn .btn-name { font-size: 10px; }
+#bd-toppanel #back2-btn .btn-role { font-size: 9px; }
+/* On a phone Back 2 keeps room for its own heading ("BACK 2 TO:"). */
+@media (max-width: 767px) {
+  #bd-toppanel #back2-btn { padding: 0 3px; min-width: 66px; flex-shrink: 0; }
+}
+@media (min-width: 768px) {
+  #bd-toppanel #back-btn {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    max-width: 26%;
+  }
+  #bd-toppanel #back2-btn {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    right: calc(50% + var(--back1-w, 120px) / 2 + 6px);
+    max-width: 16%; margin-right: 0;
+  }
+  #bd-toppanel #retrace-hint {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    left: calc(50% + var(--back1-w, 120px) / 2 + 8px);
+  }
+}
 /* THE BACK BUTTONS DO NOT JUMP (the author, 2026-12-24: on a family "the View
    and Device button vanish and the back buttons migrate to righthand edge").
    View and Device belong to texts and modules only, and #jb-right was taken
@@ -2243,7 +2281,7 @@ body.edit-active #sr-wrap-btn    { display: inline-block; }
   z-index: 10;
   background: rgba(0, 0, 0, 0.75);
   color: #fff;
-  border: 2px solid #2980b9;             /* CANARY — blue (was green) */
+  border: 2px solid #c0392b;             /* CANARY — red (was blue) */
   border-radius: 0;
   font-family: sans-serif;
   font-size: 11px;
@@ -3758,7 +3796,7 @@ body.view-active > #copy-link-fallback { z-index: 70; }
      button carries the same colour, to be checked without leaving View. It
      rotates WITH the #copy-link-btn border, same commit, same hex. 1px, not
      2px: the view bar is measured to the pixel (see the note below). */
-  border: 1px solid #2980b9;             /* CANARY — blue (was green) */
+  border: 1px solid #c0392b;             /* CANARY — red (was blue) */
   color: #d8d8d0;
   /* TWO LINES AND SMALLER TYPE, so the full name costs LESS width than the
      one-word version did: "Copy" at 10px is ~24px of glyphs against ~32px at

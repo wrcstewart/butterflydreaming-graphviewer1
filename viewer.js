@@ -2610,7 +2610,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-30j' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-30k' };
 
 let bdViewTitleText = '';
 
@@ -8740,6 +8740,19 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     const vsDark  = (L + 0.05) / (INK_DARK_L + 0.05);
     return vsWhite > vsDark ? '#ffffff' : INK_DARK;
   }
+
+  // 2026-12-30 — Back 1 is centred in the bar on a wide screen, and Back 2 and
+  // the retrace hint are placed from its WIDTH, which changes with the name it
+  // shows. style.css reads --back1-w ("BACK 1 IN THE MIDDLE"); this keeps it
+  // true however the button comes to change size.
+  (function keepBack1Width() {
+    const b1 = document.getElementById('back-btn');
+    const bar = document.getElementById('bd-toppanel');
+    if (!b1 || !bar || typeof ResizeObserver !== 'function') return;
+    const set = () => { const w = b1.getBoundingClientRect().width; if (w > 0) bar.style.setProperty('--back1-w', Math.round(w) + 'px'); };
+    new ResizeObserver(set).observe(b1);
+    set();
+  })();
 
   function updateBackBtn() {
     // 2026-12-16 — NOW IT NAMES WHERE BACK TAKES YOU ("Back To: <node>").
