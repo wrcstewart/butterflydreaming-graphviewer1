@@ -6,6 +6,13 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-30 — Control names shown in CAPITALS (build 2026-12-30g, BLUE)
+
+- **The author:** guidance text names a control in capitals, so the controls themselves should read the same; and for the top row, "make top row type and or padding round the text less".
+- BROWSE, CREATE, SPEAK, NEW, COPY LINK, SAVE IMAGE, DRIFT, RESPOND, BACK, VIEW, COLLAGE, DEVICE and View's own BACK / SPEAK / COPY are shown in capitals by `text-transform` (the markup and the scripts that rewrite labels are untouched).
+- Top row: the type stays 10px; the padding inside and between the two pills is less. Bottom row: 10px type and 5px side padding, and Save image and Drift moved left a few pixels.
+- Measured headless at 375, 390 and 1100 wide: SPEAK ends 21px before the code box on a 375-wide phone; the bottom three end at 215px, before the stepper column (about 227px). The buttons inside the response box are not changed.
+
 ## 2026-12-30 — The voice says "new" for NEW (build 2026-12-30f, GREEN)
 
 - **The author** chose to write button names in capitals in BD's guidance text, so a reader can match the words to the controls, and asked for the voice to be tested on them.

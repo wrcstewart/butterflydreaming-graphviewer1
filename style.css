@@ -17,7 +17,7 @@
      "css build (none — pre-marker)" while painting the NEW canary colour,
      which is a combination that cannot happen and so could only mean the
      property was not being read. The check caught its own installation.  */
-  --bd-css-build: "2026-12-30f";
+  --bd-css-build: "2026-12-30g";
   /* 2026-08-27 — BD's system gold, desaturated from #FFD700 (100 sat) to
      50. Designer feedback singled out the top-row buttons and the helper
      card header as the loudest thing on screen.
@@ -2243,7 +2243,7 @@ body.edit-active #sr-wrap-btn    { display: inline-block; }
   z-index: 10;
   background: rgba(0, 0, 0, 0.75);
   color: #fff;
-  border: 2px solid #27ae60;             /* CANARY — green (was red) */
+  border: 2px solid #2980b9;             /* CANARY — blue (was green) */
   border-radius: 0;
   font-family: sans-serif;
   font-size: 11px;
@@ -2325,6 +2325,17 @@ body.edit-active #sr-wrap-btn    { display: inline-block; }
 @media (max-width: 767px) {
   #snap-btn  { left: 83px; }
   #drift-btn { left: 163px; }
+}
+/* 2026-12-30 (build g) — the labels are in CAPITALS now (see CONTROL NAMES IN
+   CAPITALS), which is wider. The three of this row drop to 10px type and 5px
+   side padding so that all three still end before the stepper column on a
+   375-wide phone (the column starts at about 227px there). */
+#copy-link-btn, #drift-btn, #snap-btn { font-size: 10px; padding-left: 5px; padding-right: 5px; }
+#snap-btn  { left: calc(30% + 72px); }
+#drift-btn { left: calc(30% + 151px); min-width: 56px; }
+@media (max-width: 767px) {
+  #snap-btn  { left: 80px; }
+  #drift-btn { left: 159px; }
 }
 #drift-btn[aria-pressed="true"] { background: #ffffff; color: #000000; border-color: #ffffff; font-weight: 700; }
 #copy-link-btn:hover:not(:disabled) {
@@ -2581,13 +2592,29 @@ body.player-active #auto-echo { display: flex; }
   #view-mode-toggle { left: 10px; }
 }
 #view-mode-toggle { gap: 6px; }
+/* 2026-12-30 (build g) — CONTROL NAMES IN CAPITALS. Guidance text names a
+   control in capitals exactly as it appears ("press VIEW"), so the controls
+   themselves are shown in capitals. Done here with text-transform, not in the
+   markup, because several labels are rewritten by script (Drift, View, Back).
+   The top row pays for the wider letters with smaller type and less padding,
+   so BROWSE / CREATE / SPEAK still clear the code box on a 375-wide phone. */
+#view-mode-toggle,
+#chat-new-card-btn, #copy-link-btn, #drift-btn, #snap-btn,
+#respond-btn, #back-btn, #back2-btn, #jump-to-ext-btn, #collage-btn,
+#send-to-device-btn, #bd-view-exit, #bd-view-speak, #bd-view-copy {
+  text-transform: uppercase;
+}
+#view-mode-toggle { gap: 4px; }
+#view-mode-toggle #view-mode-pill,
+#view-mode-toggle #speak-control { padding: 2px 4px; gap: 3px; }
 #view-mode-toggle label {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   cursor: pointer;
   user-select: none;
-  padding: 2px 4px;                      /* tap-zone */
+  padding: 2px 2px;                      /* tap-zone */
+  gap: 3px;
   touch-action: manipulation;
   -webkit-tap-highlight-color: rgba(0, 0, 0, 0.15);
 }
@@ -3721,7 +3748,7 @@ body.view-active > #copy-link-fallback { z-index: 70; }
      button carries the same colour, to be checked without leaving View. It
      rotates WITH the #copy-link-btn border, same commit, same hex. 1px, not
      2px: the view bar is measured to the pixel (see the note below). */
-  border: 1px solid #27ae60;             /* CANARY — green (was red) */
+  border: 1px solid #2980b9;             /* CANARY — blue (was green) */
   color: #d8d8d0;
   /* TWO LINES AND SMALLER TYPE, so the full name costs LESS width than the
      one-word version did: "Copy" at 10px is ~24px of glyphs against ~32px at
