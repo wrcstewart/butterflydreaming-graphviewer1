@@ -6,6 +6,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-30 — The rest of the short buttons in CAPITALS (build 2026-12-30h, RED)
+
+- **The author** expected every button to be in capitals; the response box and the small dialogs had been left.
+- Now in capitals too: the response box's SEND, CLOSE, BRING IN FROM CARD and a draft's OPEN / DELETE; the Device sheet's buttons; the buttons of the small dialogs. Left as sentences: the notice's agreement button, "Go back to my response", and the microphone button, whose label is a running status.
+- BD's own messages that name a control now write it in capitals ("SEND will be ready…", "press BACK…").
+
 ## 2026-12-30 — Control names shown in CAPITALS (build 2026-12-30g, BLUE)
 
 - **The author:** guidance text names a control in capitals, so the controls themselves should read the same; and for the top row, "make top row type and or padding round the text less".

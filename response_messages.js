@@ -127,7 +127,7 @@
       draft_open:     'Open',
       draft_delete:   'Delete',
       draft_saved:    'Draft saved on this device.',
-      draft_empty:    'Nothing leaves this device until you press Send.',
+      draft_empty:    'Nothing leaves this device until you press SEND.',
       draft_unsaved:  'This window cannot save drafts. Copy your words if you want to keep them.',
       // The tools above the box.
       bring:          'Bring in from card',
@@ -140,7 +140,7 @@
       mic_processing: '🎤 Turning speech into words…',
       mic_error:      '🎤 Microphone not available. Press to try again',
       // Increment 3.
-      send_wait:      'Send will be ready when you have had a little longer with the text.',
+      send_wait:      'SEND will be ready when you have had a little longer with the text.',
       sending:        'Sending…',
       sends_left:     'Sends left this visit:',
       // The curator's debugging view: shown only with the curation code.
@@ -160,7 +160,7 @@
       trial_open:       'Curator: the response trial page is not open in this browser, or is not following BD. Nothing was sent to the server. Your words are waiting for it and will be tried when it opens:',
       trial_open_link:  'Open the response trial page',
       trial_settings:   'The settings now showing in the module went with it.',
-      trial_old:        'Curator: the response trial page took your words but NOT the settings, because it is an old copy of the page. Reload the response trial page, then press Send here again.',
+      trial_old:        'Curator: the response trial page took your words but NOT the settings, because it is an old copy of the page. Reload the response trial page, then press SEND here again.',
     },
 
     // WHAT THE CHECKS FOUND (increment 3, 2026-12-20). Shown under the box as
@@ -205,7 +205,7 @@
       could_not_send:   'This could not be sent. Your draft is saved on this device. Please try again later.',
       // Increment 3.
       received:           'Thank you. We have received your response.',
-      too_soon:           'Please take a little longer with the text. Send will be ready shortly.',
+      too_soon:           'Please take a little longer with the text. SEND will be ready shortly.',
       stripped_too_short: 'Once those parts are taken out, fewer than 20 characters are left. Please add to your response.',
       not_english:        'At present we can only accept responses in English. Your draft is saved on this device.',
       hidden_text:        'This contains characters or patterns we can\'t accept. Please retype it in plain words.',
