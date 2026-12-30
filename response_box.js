@@ -600,8 +600,11 @@ function paintFindsSoon() {
 }
 
 // ── The minimum time with the text ────────────────────────────────────────
-// Send is inactive, with the reason beside it, until the node has been open
-// for the time the server asks. The server keeps its own clock and decides.
+// Send is NOT SHOWN until the node has been open for the time the server asks
+// (the author, 2026-12-30: "Its better if the button just doesnt appear till
+// it usuable"; a greyed button with "please wait" read as authoritarian). It
+// keeps its place (visibility, not display) so the count beside it does not
+// jump when it appears. The server keeps its own clock and decides.
 let readyTimer = null;
 function waitLeft() {
   if (!state.info || !state.infoAt) return 0;
@@ -611,8 +614,9 @@ function paintSendReady() {
   clearTimeout(readyTimer);
   const left = waitLeft();
   els.send.disabled = left > 0;
-  els.wait.hidden = !(left > 0);
-  els.wait.textContent = left > 0 ? MSG.LABELS.send_wait : '';
+  els.send.style.visibility = left > 0 ? 'hidden' : '';
+  els.wait.hidden = true;
+  els.wait.textContent = '';
   if (left > 0) readyTimer = setTimeout(paintSendReady, Math.ceil(left * 1000) + 50);
 }
 

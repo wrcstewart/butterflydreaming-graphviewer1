@@ -6,6 +6,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-30 — SEND appears when it can be used (build 2026-12-30i, GREEN)
+
+- **The author:** "Its better if the button just doesnt appear till it usuable."
+- In the response box SEND was greyed, with a line asking the reader to wait, until the node had been open for the time the server asks. Now SEND is simply not shown until then, and the line is gone. It keeps its place, so the character count beside it does not move when it appears. The server's own clock is unchanged.
+- Checked headless: not visible on opening the box, visible after the minute.
+
 ## 2026-12-30 — The rest of the short buttons in CAPITALS (build 2026-12-30h, RED)
 
 - **The author** expected every button to be in capitals; the response box and the small dialogs had been left.
