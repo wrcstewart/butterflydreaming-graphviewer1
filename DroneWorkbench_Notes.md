@@ -15,7 +15,7 @@ take a sound for the drone".
 
 | piece | where | what |
 |---|---|---|
-| the synth | `~/DroneWorkbench/lush-pad-v8.pd` (copied from the Desktop) | vanilla Pd pad played from the MPK mini IV. DRONE_MODE, and RECORD (settle, then take) write `drone-take-NNNNN.wav` and then `drone-take-NNNNN.done` next to the patch |
+| the synth | `~/DroneWorkbench/lush-pad-v9.pd` (v9 since 2026-12-18: v8 plus a NOTE PLAYED readout; v8 is kept beside it) | vanilla Pd pad played from the MPK mini IV. DRONE_MODE, and RECORD (settle, then take) write `drone-take-NNNNN.wav` and then `drone-take-NNNNN.done` next to the patch |
 | the watcher | `M_DroneFrac/drone_ship.py` | sees each `.done`, checks the take, builds two pads, ships them into BD, commits and pushes |
 | the launcher | `~/DroneWorkbench/Start-drone-watcher.command` | double-click to start the watcher in a Terminal window |
 | the builder | `M_DroneFrac/make_sample_pads.py --wav … --name …` | the existing pad builder, given a one-take command-line form |
@@ -70,7 +70,7 @@ a clock mod 90000, so a recurrence is possible.
 
 1. Start the plugdata standalone. Settings (Cmd-,): Audio at **44100 Hz**,
    MIDI input = the MPK, with a User preset loaded on the MPK. Open
-   `~/DroneWorkbench/lush-pad-v8.pd`, with DSP on.
+   `~/DroneWorkbench/lush-pad-v9.pd`, with DSP on.
 2. Double-click `~/DroneWorkbench/Start-drone-watcher.command`.
 3. Play. For a drone: DRONE_MODE on, hold the chord, press RECORD, hands off
    for settle + take (10 + 75 s by default).
