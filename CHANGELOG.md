@@ -6,6 +6,15 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-31 — A day count of connection sessions (server only; canaries unchanged, BLUE, build 2026-12-31b)
+
+- **The author** asked for a file recording the number of connection sessions against the date, with no other detail, leaving out his own connections from the house.
+- **`session_count.js`** (new). Each fresh connection from a reader's page adds one to today's line in `session_counts.csv` in the private data folder: a date and a number, nothing else. A reconnection inside the recovery window is the same session; a reload is a new one, so the figure is sessions, not people.
+- **Left out:** this machine and the house network; the house's public address, which the server learns from Cloudflare and checks again every half hour; and any address in a private ignore list, read again whenever it changes.
+- A visitor's address is compared in memory and dropped: never written, never logged.
+- **Tests:** `response_tests/session_count.test.js` (5). Checked live: a connection from the house by the public address and one from this machine were not counted; a pretend outside address was (then cleared).
+- "How RESPOND works" (node text): the two sentences on the report notice removed from point 7 at his word; the notice on each card and "Getting more involved" already cover it.
+
 ## 2026-12-31 — The chosen mode is told by light and dark; a words-only collage empties the module frame (build 2026-12-31b, BLUE)
 
 - **The author** reported the drone's steppers showing at Settling Meditation after pressing Back from the drone node, and then found he had been in Create, not Browse: "its easy to confuse the buttons if your green vision is not good because the non selected button appears bigger".

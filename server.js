@@ -653,6 +653,15 @@ function networkOf(socket) {
   return fwd || (socket.handshake && socket.handshake.address) || 'unknown';
 }
 
+// The day's count of connection sessions (2026-12-31): a date and a number in
+// the private data folder, nothing else. The house and any listed address are
+// left out. See session_count.js.
+const sessionCount = require('./session_count').createSessionCount({
+  file:       path.join(path.dirname(privateFilePath()), 'session_counts.csv'),
+  ignoreFile: path.join(path.dirname(privateFilePath()), 'session_count_ignore.txt'),
+  log:        (m) => console.log('[BD] ' + m),
+});
+
 
 // The CURATION code — write access to the corpus.
 //
@@ -3181,6 +3190,9 @@ io.on('connection', async (socket) => {
     sessions.set(viewer_id, socket);
     broadcastReaderCount();
     console.log(`[BD] User created: ${viewer_id}`);
+    // One more session for today, unless it is the house or a listed address.
+    // A viewer tab (role 'module') belongs to a session already counted.
+    if (!(socket.data && socket.data.role === 'module')) sessionCount.count(networkOf(socket));
   }
 
   // Socket.IO handles heartbeat/keepalive at the protocol layer — no need
