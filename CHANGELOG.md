@@ -6,6 +6,13 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-31 — The chosen mode is told by light and dark; a words-only collage empties the module frame (build 2026-12-31b, BLUE)
+
+- **The author** reported the drone's steppers showing at Settling Meditation after pressing Back from the drone node, and then found he had been in Create, not Browse: "its easy to confuse the buttons if your green vision is not good because the non selected button appears bigger".
+- **The mode control.** The chosen radio was a green disc and the other a white one, and white is the brighter. Now the chosen mode is a dark chip with gold type and a filled dot; the other is plain type with a thin hollow ring. No hue is involved.
+- **The stale steppers.** Settling Meditation is a collage of words only. In Create, a collage with no picture loaded nothing into the module frame, so the frame went on showing the module of the node before. It is now emptied (which also stops that module's sound).
+- Checked headless: both modes photographed at 375 wide; after drone, Back, Back to Settling Meditation the frame is empty. The stepper fault itself was not reproduced on screen there (the frame stayed hidden in the test page), so the fix rests on the cause found in the code.
+
 ## 2026-12-31 — "Gateways" renamed "Quick Gateways" (build 2026-12-31a, GREEN)
 
 - **The author** asked for the node's title to be changed. Three places in `viewer.js` styled that node by its name; they now read the name from one constant, `GATEWAYS_NAME`, so the styling followed the rename. Database backed up first. Checked headless: the node keeps its circle and its look under the new name.

@@ -2610,7 +2610,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-31a' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2026-12-31b' };
 
 let bdViewTitleText = '';
 
@@ -12415,7 +12415,19 @@ async function init() {
         stopCollagePlaybar();
       }
 
-      if (slot) loadCollageVisual(slot.moduleId, slot.script);
+      if (slot) {
+        loadCollageVisual(slot.moduleId, slot.script);
+      } else if (currentModuleId || visualIframe.getAttribute('src')) {
+        // 2026-12-31 — A COLLAGE WITH NO PICTURE MUST EMPTY THE FRAME. The
+        // author, in Create: after the drone node, Back to Settling Meditation
+        // (a collage of words only) showed the DRONE's steppers. Nothing here
+        // loaded anything, so the frame went on showing the module of the node
+        // before, controls and all, under this collage's words. Emptying it
+        // also stops that module's sound. currentModuleId is cleared so the
+        // next module node takes the swap path and loads afresh.
+        currentModuleId = null;
+        try { visualIframe.setAttribute('src', 'about:blank'); } catch (_) {}
+      }
       // Re-stamp now the band has to be shared.
       try { positionCyEl(); } catch (_) {}
       return;
