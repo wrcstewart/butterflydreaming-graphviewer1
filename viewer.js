@@ -2610,7 +2610,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2026-12-30k' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2026-12-31a' };
 
 let bdViewTitleText = '';
 
@@ -3013,6 +3013,11 @@ function fitPadding(cy, maxPad) {
 //
 // The READERS accept both, so a block hand-written inline still works and
 // anything already stored keeps loading.
+// 2026-12-31 — the node the author renamed from "Gateways" to "Quick Gateways".
+// Three places style it BY NAME (its white body, its grey line from Paths, its
+// ink-mode label); they read the name from here, so the next rename is one edit.
+const GATEWAYS_NAME = 'Quick Gateways';
+
 const BOT_BLOCK_RE = /%%bd_ai_read[ \t]*\[[ \t]*\n?([\s\S]*?)\n?[ \t]*%%bd_\]/g;
 
 // What the curator TYPES: [[ … ]], doubled deliberately.
@@ -3408,7 +3413,7 @@ function computeBlendedColours(cy) {
     // 2026-11-14 — Conversations -> Gateways resolves to Gateways' own WHITE,
     // which at the families' 2.5px read as the thick line. A grey of about the
     // families' luminance (relative luminance ~0.25) makes all seven read equal.
-    const parentColour = topFamily.data('name') === 'Gateways' ? '#8c8c8c'
+    const parentColour = topFamily.data('name') === GATEWAYS_NAME ? '#8c8c8c'
                        : (topFamily.data('colour') || '#444444');
     edge.style('line-color', parentColour);
     // Recorded so a stylesheet arrowhead can match: this inline line-color is a
@@ -4872,7 +4877,7 @@ function inkModeOverrides() {
     // These carried literal fills rather than data(colour), so the old fill
     // becomes the label colour and their identity survives the change.
     { selector: 'node[type="root"]',                     style: { 'color': '#FFD700', 'background-opacity': INK_BODY_OPACITY } },
-    { selector: 'node[type="Entry"][name="Gateways"]',   style: { 'color': '#ffffff', 'background-opacity': INK_BODY_OPACITY } },
+    { selector: 'node[type="Entry"][name="' + GATEWAYS_NAME + '"]',   style: { 'color': '#ffffff', 'background-opacity': INK_BODY_OPACITY } },
     { selector: 'node[type="Cluster"]', style: { 'color': function(node) { return inkify(node.data('colour'), node.data('inkPurity')); } } },
   ];
 }
@@ -5223,7 +5228,7 @@ function buildStyle() {
       // White body and black type are what still distinguish it: every Family
       // carries a family colour, and Gateways is the one child that is a route
       // rather than a subject.
-      selector: 'node[type="Entry"][name="Gateways"]',
+      selector: 'node[type="Entry"][name="' + GATEWAYS_NAME + '"]',
       style: {
         'shape': 'ellipse',
         'width': 60,

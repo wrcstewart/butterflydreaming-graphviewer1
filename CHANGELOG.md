@@ -6,6 +6,10 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2026-12-31 — "Gateways" renamed "Quick Gateways" (build 2026-12-31a, GREEN)
+
+- **The author** asked for the node's title to be changed. Three places in `viewer.js` styled that node by its name; they now read the name from one constant, `GATEWAYS_NAME`, so the styling followed the rename. Database backed up first. Checked headless: the node keeps its circle and its look under the new name.
+
 ## 2026-12-30 — "Getting more involved" added beneath "How do I?" (content only, build unchanged)
 
 - **The author** wrote three further questions (reporting a fault or mistake, helping to design a media module, offering support) and wanted them marked as more advanced. A card has one size of type, so they went into a node of their own beneath "How do I?". Point 7 of "How do I?" now names "How RESPOND works", since two nodes hang beneath it. Database backed up first.
