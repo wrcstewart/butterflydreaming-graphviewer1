@@ -624,10 +624,11 @@ The only processing left is the level and the 5 ms end fades. The target is
 −3.4 dB). Finished pad: RMS −19.7 dB, peak −6.8 dB, 0 of 720 windows transient,
 centroid 151 Hz (the source's own), flux 0.391.
 
-## Workbench takes — lush-pad-v8 in the plugdata standalone
+## Workbench takes — the lush-pad patch in the plugdata standalone
 
-Made by the author, playing `lush-pad-v8.pd` (vanilla Pure Data, written with
-Claude) on the MPK mini IV in the plugdata standalone. Each take was shipped
+Made by the author, playing the lush-pad patch (vanilla Pure Data, written with
+Claude; the table at the top names the version each take was played on: v8 until
+2026-12-18, v9 since, which is v8 plus a NOTE PLAYED readout) on the MPK mini IV in the plugdata standalone. Each take was shipped
 automatically by `../drone_ship.py`. **CC0**: the patch is all oscillators,
 filters and reverb, computed, with no sound files loaded, so there is nothing
 upstream. Masters are gitignored. Their settings are in `../pads_auto.json`, and

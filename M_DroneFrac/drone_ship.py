@@ -5,7 +5,7 @@
 in ../DroneWorkbench_Notes.md.
 
 THE LOOP
-  1. William plays lush-pad-v8.pd in the plugdata standalone and presses RECORD.
+  1. William plays the lush-pad patch (PATCH below) in the plugdata standalone and presses RECORD.
      The patch writes drone-take-NNNNN.wav next to itself. When the take ends it
      writes drone-take-NNNNN.done, which is the signal that the take is complete.
   2. This script watches that folder (default ~/DroneWorkbench), polling every 2 s.
@@ -156,22 +156,29 @@ def free_name(base):
     raise SystemExit('no free name for ' + base)
 
 
+# The patch the takes are played on. It goes into each shipped take's provenance
+# line and commit message, so change it when the patch changes. v8 until
+# 2026-12-18; v9 (v8 plus a NOTE PLAYED readout) since. Takes already shipped
+# keep the name they were shipped under.
+PATCH = 'lush-pad-v9'
+
+
 def add_sources_rows(results, take, note):
     p = os.path.join(SOURCES, 'SOURCES.md')
     s = open(p).read()
     lines = s.split('\n')
     last = max(i for i, l in enumerate(lines[:60]) if l.startswith('| `'))   # end of the main table
-    rows = ['| `%s.mp3` | **CC0** | lush-pad-v8 workbench take %s (%s) — see below | **yes** |'
-            % (r['out'], take, r['variant']) for r in results]
+    rows = ['| `%s.mp3` | **CC0** | %s workbench take %s (%s) — see below | **yes** |'
+            % (r['out'], PATCH, take, r['variant']) for r in results]
     lines[last + 1:last + 1] = rows
     s = '\n'.join(lines)
-    head = '## Workbench takes — lush-pad-v8 in the plugdata standalone'
+    head = '## Workbench takes — the lush-pad patch in the plugdata standalone'
     if head not in s:
         anchor = '## Loop length is a musical choice, not a technical one'
         s = s.replace(anchor, head + '''
 
-Made by the author, playing `lush-pad-v8.pd` (vanilla Pure Data, written with
-Claude) on the MPK mini IV in the plugdata standalone. Each take was shipped
+Made by the author, playing the lush-pad patch (vanilla Pure Data, written with
+Claude; the table at the top names the version each take was played on) on the MPK mini IV in the plugdata standalone. Each take was shipped
 automatically by `../drone_ship.py`. **CC0**: the patch is all oscillators,
 filters and reverb, computed, with no sound files loaded, so there is nothing
 upstream. Masters are gitignored. Their settings are in `../pads_auto.json`, and
@@ -262,10 +269,10 @@ def process(wav, done, args):
     files = ['M_DroneFrac/sources/%s.mp3' % r['out'] for r in res] + [
         'M_DroneFrac/sources/manifest.json', 'M_DroneFrac/sources/SOURCES.md', 'M_DroneFrac/pads_auto.json']
     a = git('add', *files)
-    c = git('commit', '-q', '-m', 'DroneFrac: workbench take %s shipped as %s (lush-pad-v8, plugdata, CC0). '
+    c = git('commit', '-q', '-m', 'DroneFrac: workbench take %s shipped as %s (%s, plugdata, CC0). '
             'RMS %s dB. Shipped by drone_ship.py; data only, canaries unchanged\n\n'
             'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'
-            % (take, ', '.join(r['out'] for r in res), '/'.join(str(r['measured']['rms']) for r in res)))
+            % (take, ', '.join(r['out'] for r in res), PATCH, '/'.join(str(r['measured']['rms']) for r in res)))
     if a.returncode or c.returncode:
         say('  git commit FAILED: ' + (a.stderr + c.stderr).strip())
     elif args.no_push:
