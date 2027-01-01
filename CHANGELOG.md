@@ -6,6 +6,11 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-01 — The ring thickens once every 5 seconds (GREEN, build 2027-01-01h)
+
+- **The author:** "it needs to thicken less often, perhaps only once in every 5 seconds".
+- **`viewer.js`**: one swell and back lasting 1.6 seconds, then the ring at its ordinary width for the rest of each 5 seconds.
+
 ## 2027-01-01 — The flash is gentler and slower, and for now shows every time (RED, build 2027-01-01g)
 
 - **The author:** "make it more subtle and about every 3 seconds", and "for the time being every time".

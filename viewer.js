@@ -2610,7 +2610,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2027-01-01g' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2027-01-01h' };
 
 let bdViewTitleText = '';
 
@@ -7217,11 +7217,12 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
   //
   // What flashes is the white ring every node in view already wears
   // (renderMembership): its width swells from the ordinary HALO_THIN to
-  // FLASH_WIDE and back, one full swell every FLASH_PERIOD_MS. Width, not
+  // FLASH_WIDE and back (FLASH_SWELL_MS), once every FLASH_PERIOD_MS, at rest between. Width, not
   // colour. A reader who has asked their device for reduced motion gets a
   // steady wide ring and no movement. It stops by itself after FLASH_MAX_MS.
   const FLASH_WIDE      = 3.5;     // px, the ring at its widest (7 at first; the author: "more subtle")
-  const FLASH_PERIOD_MS = 3000;    // one swell and back (the author: "about every 3 seconds")
+  const FLASH_PERIOD_MS = 5000;    // one swell in every 5 seconds (the author: "only once in every 5 seconds")
+  const FLASH_SWELL_MS  = 1600;    // the swell and back; the ring rests for the remainder
   const FLASH_MAX_MS    = 120000;
   let flash = null;                // { node, timer, began }
   window.BD_FLASH_STOP = () => {
@@ -7244,7 +7245,8 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
       const t = Date.now() - flash.began;
       if (t > FLASH_MAX_MS || node.removed() || !node.visible()) { window.BD_FLASH_STOP(); return; }
       // 0 .. 1 .. 0, smoothly.
-      const k = still ? 1 : (1 - Math.cos(2 * Math.PI * t / FLASH_PERIOD_MS)) / 2;
+      const u = t % FLASH_PERIOD_MS;
+      const k = still ? 1 : (u < FLASH_SWELL_MS ? (1 - Math.cos(2 * Math.PI * u / FLASH_SWELL_MS)) / 2 : 0);
       node.style({ 'outline-width': HALO_THIN + (FLASH_WIDE - HALO_THIN) * k,
                    'outline-color': MARK_RING, 'outline-opacity': RING_LOCAL + (1 - RING_LOCAL) * k });
     };
