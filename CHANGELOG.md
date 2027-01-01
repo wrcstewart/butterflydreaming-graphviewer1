@@ -6,6 +6,11 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-01 — The heading's name dims three times; its colour is left alone (RED, build 2027-01-01m)
+
+- **The author:** "3 seconds will do ie 3 flashes", and "just dim the text that is there as then it remains the same colour as the node title text on the graph".
+- **`style.css`**, **`next_step_hints.js`**: the name fades to a fifth of its strength and back, once a second, three times. The strip no longer lightens and the name no longer turns white.
+
 ## 2027-01-01 — The card's heading flashes when the node is opened (GREEN, build 2027-01-01k)
 
 - **The author:** "to further guide the reader ... flash the headings in the Script Panels ... once per second for 5 seconds".

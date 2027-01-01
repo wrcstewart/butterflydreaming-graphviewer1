@@ -68,10 +68,12 @@ function forgetAll() {
 
 // THE HEADING FIRST (the author, 2027-01-01: "to further guide the reader
 // ... flash the headings in the Script Panels ... once per second for 5
-// seconds"). When a node in the table is opened, the heading of its card
-// flashes (style.css, .head-flash), showing where the reading is; the ring
+// seconds"; then "3 seconds will do ... just dim the text that is there as
+// then it remains the same colour as the node title text on the graph").
+// When a node in the table is opened, the NAME in its card's heading dims and
+// comes back (style.css, .head-flash), showing where the reading is; the ring
 // of the next node follows once the text has had time to be read.
-const HEAD_FLASH_MS = 5000;      // five flashes of one second (the CSS says the same)
+const HEAD_FLASH_MS = 3000;      // three flashes of one second (the CSS says the same)
 function flashHeading() {
   const head = document.querySelector('#current-stack .card .card-head');
   if (!head) return;
