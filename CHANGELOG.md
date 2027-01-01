@@ -6,6 +6,10 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-01 — Reading rate for the flash's wait raised to 300 words a minute (RED, build 2027-01-01j)
+
+- **The author:** "to be sure it starts flashing before reader finishes - try 300 words per minute". `next_step_hints.js`: 0.2 seconds a word (was 0.3). About 65 seconds for the ButterflyDreaming text.
+
 ## 2027-01-01 — The flash waits about as long as the text takes to read (BLUE, build 2027-01-01i)
 
 - **The author:** "delay the onset of the first flash by a very approx estimate of the time taken to read the text in the node".

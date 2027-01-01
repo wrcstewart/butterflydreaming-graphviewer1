@@ -35,10 +35,10 @@ const TIMES   = Infinity;   // how many times each suggestion is made, per brows
 // WHEN IT STARTS (the author, 2027-01-01): "delay the onset of the first
 // flash by a very approx estimate of the time taken to read the text in the
 // node". viewer.js gives the number of words (`words` in the event); a
-// reader is taken to manage about 200 a minute. Never sooner than DELAY_S
+// reader is taken to manage 300 a minute. Never sooner than DELAY_S
 // (a node with little or no text), never later than DELAY_MAX_S.
 const DELAY_S      = 5;      // seconds after the node is opened, at the least
-const S_PER_WORD   = 0.3;    // about 200 words a minute
+const S_PER_WORD   = 0.2;    // 300 words a minute (200 at first; the author: be sure it starts before the reader finishes)
 const DELAY_MAX_S  = 180;
 
 const NEXT = {
