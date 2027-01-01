@@ -1,31 +1,44 @@
-// WHAT TO DO NEXT: the suggested next node flashes slowly (2027-01-01).
+// WHAT TO DO NEXT: two quiet flashes on every node (2027-01-01).
 //
 // The author: the interface "may seem too technical for some". The first
 // trial was a box of words under the Back row; the author, the same day:
 // the hint boxes "don't really work very well. Please take them away.
 // Instead let's try a slow flash of the border of the suggested next node
-// or button". The boxes are gone; this is the flash.
+// or button". Tried on ButterflyDreaming -> Arriving, then, at the author's
+// word, "on every node".
 //
-// WHAT IT IS. Once a reader has had time to read a node listed in NEXT, the
-// ring of the node suggested for it swells and thins slowly, until the
-// reader moves on (or presses VIEW, or starts a response). No words. Each
-// suggestion is made TIMES times per browser and then no more.
+// WHAT IT IS, on every node a reader opens:
+//   1. THE HEADING. The name in the card's heading dims and comes back, once
+//      a second for three seconds: here is the reading. (The author: "just
+//      dim the text that is there as then it remains the same colour as the
+//      node title text on the graph".)
+//   2. WHAT TO PRESS NEXT. Once the text has had time to be read, the ring
+//      of the suggested next node swells and thins, once every five
+//      seconds, until the reader moves on, presses VIEW or starts a
+//      response. Where the suggestion is a control (VIEW), its edge does the
+//      same. A node with nothing to suggest gets the heading only.
+// No words. Each node's suggestion is made TIMES times per browser.
 //
-// THE SCRIPT IS THE TABLE BELOW: a node's name, and the name of the node to
-// press next, both as the graph has them. A node that is not in the table
-// has no suggestion. ON TRIAL: only the first step, at the author's word
-// ("you could try on the Arriving node from ButterflyDreaming first").
+// WHAT IS SUGGESTED. viewer.js works it out (window.BD_FLASH_NEXT):
+//   - the node NEXT names below, for the first path (the author's script);
+//   - else the authored thick arrow leaving the node, if there is one;
+//   - else by the sort of node: at a cluster, its Gateways; at a gateway,
+//     the title nodes; at a title, the first section; at a section, where
+//     the dotted arrow leads.
+// CONTROLS below names the nodes whose suggestion is a control, not a node.
+// Names are as the graph has them: a renamed node needs its line changed.
 //
 // ROOT AT ARRIVAL. BD makes Root ready when the page opens and reports it as
-// read (`primed` in the event). Nothing is suggested for that: the reader
-// has not pressed anything yet, and Arriving is not on the screen.
+// read (`primed` in the event). Nothing is done for that: the reader has not
+// pressed anything yet.
 //
 // HOW IT MEETS THE REST OF BD:
 //   bd:node-read        (document event, raised by viewer.js)
 //                       { uuid, name, primed, kind, words }
-//   window.BD_FLASH_NODE(name)   viewer.js: start the slow flash on the
-//                           visible node of that name; true if it found one.
+//   window.BD_FLASH_NEXT({ name, kind })   viewer.js: start the slow flash
+//                           on what is suggested; true if there was something.
 //   window.BD_FLASH_STOP()       viewer.js: stop it.
+//   .hint-flash  (style.css)     the same slow swell on a control's edge.
 //   ?hints=1 in the address   forget what this browser has been shown, so
 //                             every suggestion is made again (for looking).
 
@@ -41,19 +54,31 @@ const DELAY_S      = 5;      // seconds after the node is opened, at the least
 const S_PER_WORD   = 0.2;    // 300 words a minute (200 at first; the author: be sure it starts before the reader finishes)
 const DELAY_MAX_S  = 180;
 
+// The author's script for the first path: node -> the node to press next.
 const NEXT = {
   'ButterflyDreaming': 'Arriving',
+  'Arriving':          'Settling',
+  'Settling':          'Settling Meditation',
+  'Information':       'Aims',
+  'Aims':              'Methods',
+  'Methods':           'Transpersonal Experience',
+};
+// Node -> the id of the CONTROL to press next.
+const CONTROLS = {
+  'Settling Meditation': 'jump-to-ext-btn',      // VIEW
 };
 
-const SEEN_PREFIX = 'bd_hint_seen:';     // + the node's name -> times shown
-const state = { id: '', timer: null, wait: 0 };
+const SEEN_PREFIX = 'bd_hint_seen:';     // + the node's name or sort -> times shown
+const state = { id: '', timer: null, pending: null, wait: 0, control: null };
 window.BD_HINT_WAIT_S = () => state.wait;      // for looking: the wait last chosen, in seconds
+// For looking: make the suggestion that is waiting now, without the wait.
+window.BD_HINT_NOW = () => { if (state.timer && state.pending) { clearTimeout(state.timer); state.pending(); } };
 
-function timesShown(name) {
-  try { return parseInt(localStorage.getItem(SEEN_PREFIX + name), 10) || 0; } catch (_) { return 0; }
+function timesShown(key) {
+  try { return parseInt(localStorage.getItem(SEEN_PREFIX + key), 10) || 0; } catch (_) { return 0; }
 }
-function countShown(name) {
-  try { localStorage.setItem(SEEN_PREFIX + name, String(timesShown(name) + 1)); } catch (_) { /* made again next time */ }
+function countShown(key) {
+  try { localStorage.setItem(SEEN_PREFIX + key, String(timesShown(key) + 1)); } catch (_) { /* made again next time */ }
 }
 function forgetAll() {
   try {
@@ -66,13 +91,7 @@ function forgetAll() {
   } catch (_) { /* nothing to forget */ }
 }
 
-// THE HEADING FIRST (the author, 2027-01-01: "to further guide the reader
-// ... flash the headings in the Script Panels ... once per second for 5
-// seconds"; then "3 seconds will do ... just dim the text that is there as
-// then it remains the same colour as the node title text on the graph").
-// When a node in the table is opened, the NAME in its card's heading dims and
-// comes back (style.css, .head-flash), showing where the reading is; the ring
-// of the next node follows once the text has had time to be read.
+// 1. THE HEADING.
 const HEAD_FLASH_MS = 3000;      // three flashes of one second (the CSS says the same)
 function flashHeading() {
   const head = document.querySelector('#current-stack .card .card-head');
@@ -86,31 +105,55 @@ function flashHeading() {
 function stop() {
   clearTimeout(state.timer);
   state.timer = null;
+  if (state.control) { state.control.classList.remove('hint-flash'); state.control = null; }
   if (typeof window.BD_FLASH_STOP === 'function') window.BD_FLASH_STOP();
 }
 
-function begin(name) {
+// 2. WHAT TO PRESS NEXT. `d` is the event's detail; `key` what it is counted under.
+const RETRIES = 20;
+const RETRY_S = 3;
+function begin(d, key, tries = 0) {
   state.timer = null;
   const b = document.body.classList;
   if (b.contains('response-open') || b.contains('view-active')) return;
-  if (typeof window.BD_FLASH_NODE !== 'function') return;
-  // Counted only when the node was there to flash.
-  if (window.BD_FLASH_NODE(NEXT[name])) countShown(name);
+  const name = String(d.name || '');
+  let made = false;
+  if (Object.prototype.hasOwnProperty.call(CONTROLS, name)) {
+    const c = document.getElementById(CONTROLS[name]);
+    if (c && c.getBoundingClientRect().width > 0) { c.classList.add('hint-flash'); state.control = c; made = true; }
+  } else if (typeof window.BD_FLASH_NEXT === 'function') {
+    const named = Object.prototype.hasOwnProperty.call(NEXT, name) ? NEXT[name] : '';
+    made = window.BD_FLASH_NEXT({ name: named, kind: d.kind || '' });
+    // The script's node is not on the screen: fall back to the arrows and the sort.
+    if (!made && named) made = window.BD_FLASH_NEXT({ kind: d.kind || '' });
+  }
+  if (made) { countShown(key); return; }       // counted only when something flashed
+  // Nothing to flash YET: the next nodes come on screen only once a
+  // first-visit notice has been answered. Look again shortly, a few times.
+  if (tries < RETRIES) {
+    state.pending = () => begin(d, key, tries + 1);
+    state.timer = setTimeout(state.pending, RETRY_S * 1000);
+  }
 }
 
 function onNodeRead(e) {
   const d = (e && e.detail) || {};
   if (d.primed) return;                                   // Root made ready at arrival
   const id = String(d.uuid || '');
-  if (id && id === state.id) return;                      // the same node again
+  if (!id) { stop(); state.id = ''; return; }             // no node is being read
+  if (id === state.id) return;                            // the same node again
   stop();
   state.id = id;
-  const name = String(d.name || '');
-  if (!Object.prototype.hasOwnProperty.call(NEXT, name) || timesShown(name) >= TIMES) return;
   setTimeout(flashHeading, 400);                          // once the card is up
+  // Counted by name on the first path, else by the sort of node, else by name.
+  const name = String(d.name || '');
+  const scripted = Object.prototype.hasOwnProperty.call(NEXT, name) || Object.prototype.hasOwnProperty.call(CONTROLS, name);
+  const key = scripted ? name : (d.kind ? 'kind:' + d.kind : name);
+  if (timesShown(key) >= TIMES) return;
   const wait = Math.min(DELAY_MAX_S, Math.max(DELAY_S, (Number(d.words) || 0) * S_PER_WORD));
   state.wait = wait;
-  state.timer = setTimeout(() => begin(name), wait * 1000);
+  state.pending = () => begin(d, key);
+  state.timer = setTimeout(state.pending, wait * 1000);
 }
 
 function start() {

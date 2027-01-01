@@ -6,6 +6,18 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-01 — The two flashes on every node (GREEN, build 2027-01-01n)
+
+The state before this is tagged `before-flash-on-every-node`.
+
+- **The author:** "let's implement that flashing scheme on every node now".
+- **Heading.** On every node a reader opens, the name in the card's heading dims and returns three times.
+- **What to press next.** After the reading-time wait, the ring of the suggested node swells once every five seconds. `viewer.js` works out the suggestion (`window.BD_FLASH_NEXT`, replacing `BD_FLASH_NODE`): the author's script for the first path (table `NEXT` in `next_step_hints.js`), else the authored thick arrow, else by the sort of node: a cluster's Gateways, a gateway's title node, a title's first section, a section's dotted arrow. Several nodes can flash together.
+- **A control as the suggestion.** At Settling Meditation the edge of VIEW swells the same way (`.hint-flash` in `style.css`, table `CONTROLS`).
+- **Not on screen yet.** If the suggested node is hidden behind a first-visit notice, it is looked for again every 3 seconds, 20 times.
+- A node with no script, arrow or sort (Paths, the families) gets the heading only.
+- **Checked** in a headless browser at phone size by walking ButterflyDreaming, Arriving, Settling, Settling Meditation (VIEW's edge 0 to 3 px and back; off once VIEW is pressed), Information, Aims, Methods, then Paths, Spirit, Elements, Water/Reflection (three Gateways flashed), the Tao Te Ching gateway (its title node), the title (section 1), sections 1 and 2 (sections 2 and 3). Not tried on a real phone.
+
 ## 2027-01-01 — The heading's name dims three times; its colour is left alone (RED, build 2027-01-01m)
 
 - **The author:** "3 seconds will do ie 3 flashes", and "just dim the text that is there as then it remains the same colour as the node title text on the graph".

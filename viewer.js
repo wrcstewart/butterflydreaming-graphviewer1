@@ -2610,7 +2610,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2027-01-01m' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2027-01-01n' };
 
 let bdViewTitleText = '';
 
@@ -7219,9 +7219,6 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
   // well ... let's try a slow flash of the border of the suggested next
   // node"). next_step_hints.js says which node and when; this draws it.
   //
-  // BD_FLASH_NODE(name): name = the node's name as the graph has it. Starts
-  //   the flash on the visible node of that name; returns true if it found
-  //   one. Only one node flashes at a time.
   // BD_FLASH_STOP(): stops it and repaints the ordinary rings.
   //
   // What flashes is the white ring every node in view already wears
@@ -7233,33 +7230,75 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
   const FLASH_PERIOD_MS = 5000;    // one swell in every 5 seconds (the author: "only once in every 5 seconds")
   const FLASH_SWELL_MS  = 1600;    // the swell and back; the ring rests for the remainder
   const FLASH_MAX_MS    = 120000;
-  let flash = null;                // { node, timer, began }
+  let flash = null;                // { nodes, timer, began }
   window.BD_FLASH_STOP = () => {
     if (!flash) return;
     clearInterval(flash.timer);
     flash = null;
     try { renderMarks(); } catch (_) { /* the next view change repaints */ }
   };
-  window.BD_FLASH_NODE = (name) => {
+  // BD_FLASH_NEXT({ name, kind }): works out what to suggest from the node
+  //   being read, and starts the flash on it. Returns true if it found
+  //   something. In order:
+  //   1. `name` (optional): the visible node of that name, as the graph has
+  //      it. The author's own script for the first path (next_step_hints.js).
+  //   2. The authored thick arrow leaving the node being read: an out-edge
+  //      carrying `reader_route` (class .reader-route while its source is
+  //      centred) or `route_strong`, on screen. The author: "the suggestion
+  //      will be the thick arrow if there is one".
+  //   3. By `kind`, the sort of node being read (as in the bd:node-read
+  //      event), following the author's script of 2027-01-01:
+  //        'cluster' -> every Gateway on screen ("press a Gateway to seek a text")
+  //        'gateway' -> every title node on screen (the octagons)
+  //        'title'   -> the lowest-numbered section on screen
+  //        'section' -> where the dotted arrow (edge.seq-edge) leads
+  //   Several nodes may flash together (the gateways of a cluster).
+  const flashTargets = (want) => {
+    const none = cy.collection();
+    if (lastReadNodeCy !== cy || !lastReadNodeId) return none;
+    const here = cy.getElementById(lastReadNodeId);
+    if (!here || !here.length) return none;
+    const shown = cy.nodes(':visible').filter(n => n.id() !== here.id());
+    const nameOf = (n) => String(n.data('name') || n.data('title') || '').replace(/\s+/g, ' ').trim();
+    if (want && want.name) return shown.filter(n => nameOf(n) === want.name).first();
+    const thick = here.connectedEdges('edge[type="CONTAINS"]').filter(x =>
+      x.source().id() === here.id() && x.visible() && x.target().visible() &&
+      (x.hasClass('reader-route') || !!x.data('route_strong'))).first();
+    if (thick && thick.length) return thick.target();
+    const seed = (n) => n.data('type') === 'TextNode' && n.data('source') === 'seed' && !n.data('hasModuleScript');
+    const kind = (want && want.kind) || '';
+    if (kind === 'cluster') return shown.filter(n => seed(n) && !!n.data('gateway'));
+    if (kind === 'gateway') return shown.filter(n => seed(n) && !!n.data('section_title'));
+    if (kind === 'title') {
+      const parts = shown.filter(n => seed(n) && !n.data('gateway') && !n.data('section_title') &&
+        typeof n.data('seq') === 'number' && n.data('seq') >= 0);
+      return parts.length ? parts.min(n => n.data('seq')).ele : none;
+    }
+    if (kind === 'section') {
+      const on = here.connectedEdges('edge.seq-edge').filter(x =>
+        x.source().id() === here.id() && x.visible() && x.target().visible()).first();
+      return (on && on.length) ? on.target() : none;
+    }
+    return none;
+  };
+  window.BD_FLASH_NEXT = (want) => {
     window.BD_FLASH_STOP();
-    let node = null;
-    try {
-      node = cy.nodes(':visible').filter(n =>
-        String(n.data('name') || n.data('title') || '').replace(/\s+/g, ' ').trim() === name).first();
-    } catch (_) { node = null; }
-    if (!node || !node.length) return false;
+    let nodes = null;
+    try { nodes = flashTargets(want || {}); } catch (_) { nodes = null; }
+    if (!nodes || !nodes.length) return false;
     const still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const paint = () => {
       if (!flash) return;
       const t = Date.now() - flash.began;
-      if (t > FLASH_MAX_MS || node.removed() || !node.visible()) { window.BD_FLASH_STOP(); return; }
-      // 0 .. 1 .. 0, smoothly.
+      const live = nodes.filter(n => !n.removed() && n.visible());
+      if (t > FLASH_MAX_MS || !live.length) { window.BD_FLASH_STOP(); return; }
+      // 0 .. 1 .. 0, smoothly, then at rest for the remainder of the period.
       const u = t % FLASH_PERIOD_MS;
       const k = still ? 1 : (u < FLASH_SWELL_MS ? (1 - Math.cos(2 * Math.PI * u / FLASH_SWELL_MS)) / 2 : 0);
-      node.style({ 'outline-width': HALO_THIN + (FLASH_WIDE - HALO_THIN) * k,
-                   'outline-color': MARK_RING, 'outline-opacity': RING_LOCAL + (1 - RING_LOCAL) * k });
+      cy.batch(() => live.style({ 'outline-width': HALO_THIN + (FLASH_WIDE - HALO_THIN) * k,
+                   'outline-color': MARK_RING, 'outline-opacity': RING_LOCAL + (1 - RING_LOCAL) * k }));
     };
-    flash = { node, began: Date.now(), timer: setInterval(paint, still ? 1000 : 50) };
+    flash = { nodes, began: Date.now(), timer: setInterval(paint, still ? 1000 : 50) };
     paint();
     return true;
   };
