@@ -2610,7 +2610,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2027-01-01b' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2027-01-01c' };
 
 let bdViewTitleText = '';
 
@@ -6908,8 +6908,22 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
         } catch (_) { /* the bare name will do */ }
         // `primed`: this is Root being made ready at arrival, not a reader
         // pressing it (next_step_hints.js says nothing until they press).
+        // `kind`: what sort of node it is, for the hints that go by sort and
+        // not by name: a cluster, a work's gateway, its title node, or one
+        // of its numbered sections. '' for anything else (a module's node,
+        // a response, an information page).
+        let kind = '';
+        try {
+          const d = cytoNode.data();
+          if (d.type === 'Cluster') kind = 'cluster';
+          else if (d.type === 'TextNode' && d.source === 'seed' && !d.hasModuleScript) {
+            if (d.gateway) kind = 'gateway';
+            else if (d.section_title) kind = 'title';
+            else if (typeof d.seq === 'number' && d.seq >= 0) kind = 'section';
+          }
+        } catch (_) { kind = ''; }
         document.dispatchEvent(new CustomEvent('bd:node-read', {
-          detail: { uuid: nodeUuid(cytoNode), name: readName, primed: bootPriming === true } }));
+          detail: { uuid: nodeUuid(cytoNode), name: readName, primed: bootPriming === true, kind } }));
       } catch (_) { /* the box is an extra; reading never depends on it */ }
     }
     if (central) {

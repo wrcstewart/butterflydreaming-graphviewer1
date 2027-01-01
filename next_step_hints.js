@@ -48,13 +48,31 @@ const HINTS = {
   'Methods':             { line: 'Press Transpersonal Experience, or any other Method that takes your interest.',
                            also: ['Aims', 'Information'] },
 };
+// BY SORT OF NODE (the author, 2027-01-01): "once the user has selected a
+// path they can probably manage until they click a Cluster - at that point
+// they need help". These go by what the node IS (viewer.js says, as `kind`
+// in the event), since there are hundreds of them. Each is shown TIMES times
+// per browser for the sort, not for each node. In the table they are keyed
+// 'kind:...', which no node's name can be.
+HINTS['kind:cluster'] = 'Press a Gateway to seek a text.';
+HINTS['kind:gateway'] = 'Press a title node. These are the octagons with the title of a work.';
+HINTS['kind:title']   = 'Press a section number to begin reading.';
+HINTS['kind:section'] = 'Read the text, then follow the dotted arrow and press the next number.';
 const lineOf = (name) => (typeof HINTS[name] === 'string' ? HINTS[name] : (HINTS[name] || {}).line);
+// The table's key for a node: its own name if the script has a line for it,
+// else its sort.
+function keyFor(detail) {
+  const name = String((detail && detail.name) || '');
+  if (name && name.indexOf('kind:') !== 0 && lineOf(name)) return name;
+  const kind = String((detail && detail.kind) || '');
+  return (kind && lineOf('kind:' + kind)) ? 'kind:' + kind : name;
+}
 // On every box, in smaller type: where help is. Pressing one opens it.
 const ALSO = ['Information', 'How do I?'];
 const TEXT = { or: 'Or:', back: 'Go back', close: 'Close' };
 
 const SEEN_PREFIX = 'bd_hint_seen:';     // + the node's name -> times shown
-const state = { name: null, timer: null };
+const state = { name: null, id: '', timer: null };
 let els = null;
 
 function el(tag, attrs, text) {
@@ -119,7 +137,7 @@ function show(name) {
   const own = (typeof HINTS[name] === 'object') ? HINTS[name] : {};
   els.line.textContent = lineOf(name);
   els.also.replaceChildren(document.createTextNode(TEXT.or + ' '));
-  (own.also || ALSO).filter((n) => n !== name).forEach((n, i) => {
+  (own.also || ALSO).filter((n) => n !== name).forEach((n, i) => {   // (a sort's key is never one of these)
     if (i) els.also.appendChild(document.createTextNode(' · '));
     const a = el('button', { type: 'button', class: 'nh-link' }, n);
     a.addEventListener('click', () => {
@@ -150,9 +168,13 @@ function place() {
 
 function onNodeRead(e) {
   if (e && e.detail && e.detail.primed) return;             // Root made ready at arrival
-  const name = String((e && e.detail && e.detail.name) || '');
-  if (name === state.name && (state.timer || (els && !els.box.hidden))) return;   // the same node again
+  const name = keyFor(e && e.detail);
+  // The same NODE again (by address: two sections share one key, and moving
+  // from one to the next is moving on).
+  const id = String((e && e.detail && e.detail.uuid) || '');
+  if (id && id === state.id && (state.timer || (els && !els.box.hidden))) return;
   hide();
+  state.id = id;
   state.name = name || null;
   if (!name || !lineOf(name) || timesShown(name) >= TIMES) return;
   state.timer = setTimeout(() => show(name), DELAY_S * 1000);

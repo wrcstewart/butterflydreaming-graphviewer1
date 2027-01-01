@@ -6,6 +6,14 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-01 — Hints by sort of node: cluster, gateway, title node, section (BLUE, build 2027-01-01c)
+
+- **The author:** once a reader has chosen a path they can manage until they press a cluster; from there they need help down to the text.
+- **`next_step_hints.js`**: four hints that go by what a node is, not by its name: a cluster ("Press a Gateway to seek a text."), a work's gateway, its title node, and a numbered section. Each is shown once per browser for the sort, so the second section read has none. `viewer.js` says what sort a node is (`kind` in the `bd:node-read` event); only seed texts count, so a module's node or a response gets no hint.
+- **Checked** in a headless browser with real presses: cluster, gateway, title node, first section (each hint), second section (none).
+
+---
+
 ## 2027-01-01 — What to do next: hint boxes on the first path; a FEEDBACK button (GREEN, build 2027-01-01b)
 
 - **The author** asked for hand-holding sooner: a box that appears a few seconds after a reader opens a node, the first time, saying what to press next; and gave the script for Root, Arriving, Settling, Settling Meditation, Information, Aims and Methods.
