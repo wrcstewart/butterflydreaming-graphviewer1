@@ -66,6 +66,21 @@ function forgetAll() {
   } catch (_) { /* nothing to forget */ }
 }
 
+// THE HEADING FIRST (the author, 2027-01-01: "to further guide the reader
+// ... flash the headings in the Script Panels ... once per second for 5
+// seconds"). When a node in the table is opened, the heading of its card
+// flashes (style.css, .head-flash), showing where the reading is; the ring
+// of the next node follows once the text has had time to be read.
+const HEAD_FLASH_MS = 5000;      // five flashes of one second (the CSS says the same)
+function flashHeading() {
+  const head = document.querySelector('#current-stack .card .card-head');
+  if (!head) return;
+  head.classList.remove('head-flash');
+  void head.offsetWidth;                       // so a second flash starts afresh
+  head.classList.add('head-flash');
+  setTimeout(() => head.classList.remove('head-flash'), HEAD_FLASH_MS + 200);
+}
+
 function stop() {
   clearTimeout(state.timer);
   state.timer = null;
@@ -90,6 +105,7 @@ function onNodeRead(e) {
   state.id = id;
   const name = String(d.name || '');
   if (!Object.prototype.hasOwnProperty.call(NEXT, name) || timesShown(name) >= TIMES) return;
+  setTimeout(flashHeading, 400);                          // once the card is up
   const wait = Math.min(DELAY_MAX_S, Math.max(DELAY_S, (Number(d.words) || 0) * S_PER_WORD));
   state.wait = wait;
   state.timer = setTimeout(() => begin(name), wait * 1000);

@@ -6,6 +6,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-01 — The card's heading flashes when the node is opened (GREEN, build 2027-01-01k)
+
+- **The author:** "to further guide the reader ... flash the headings in the Script Panels ... once per second for 5 seconds".
+- **`next_step_hints.js`**, **`style.css`**: when a node in the table is opened (ButterflyDreaming, for now), the heading strip of its card lightens and darkens once a second for five seconds, with the name in white meanwhile. Brightness, not hue; no movement under reduced motion.
+- **Checked** in a headless browser at phone size: the strip's shade moved between dark and light at quarter-second samples, and was as before after 6.5 seconds.
+
 ## 2027-01-01 — Reading rate for the flash's wait raised to 300 words a minute (RED, build 2027-01-01j)
 
 - **The author:** "to be sure it starts flashing before reader finishes - try 300 words per minute". `next_step_hints.js`: 0.2 seconds a word (was 0.3). About 65 seconds for the ButterflyDreaming text.
