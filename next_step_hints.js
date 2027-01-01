@@ -29,7 +29,9 @@
 //   ?hints=1 in the address   forget what this browser has been shown, so
 //                             every suggestion is made again (for looking).
 
-const TIMES   = 1;      // how many times each suggestion is made, per browser
+// FOR THE TIME BEING (the author, 2027-01-01): every time, so it can be
+// looked at. 1 = once per browser, which is what readers are meant to get.
+const TIMES   = Infinity;   // how many times each suggestion is made, per browser
 const DELAY_S = 5;      // seconds after the node is opened
 
 const NEXT = {

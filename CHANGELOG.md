@@ -6,6 +6,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-01 — The flash is gentler and slower, and for now shows every time (RED, build 2027-01-01g)
+
+- **The author:** "make it more subtle and about every 3 seconds", and "for the time being every time".
+- **`viewer.js`**: the ring swells to 3.5 px (was 7) once every 3 seconds (was 2.2).
+- **`next_step_hints.js`**: `TIMES` is `Infinity` for the time being, so the flash is there on every visit; 1 is once per browser.
+
 ## 2027-01-01 — The hint boxes are gone; the suggested next node flashes slowly (BLUE, build 2027-01-01f)
 
 - **The author:** the hint boxes "don't really work very well. Please take them away. Instead let's try a slow flash of the border of the suggested next node or button". On trial at the first step only: Arriving, after ButterflyDreaming is pressed.

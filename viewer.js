@@ -2610,7 +2610,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2027-01-01f' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2027-01-01g' };
 
 let bdViewTitleText = '';
 
@@ -7220,8 +7220,8 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
   // FLASH_WIDE and back, one full swell every FLASH_PERIOD_MS. Width, not
   // colour. A reader who has asked their device for reduced motion gets a
   // steady wide ring and no movement. It stops by itself after FLASH_MAX_MS.
-  const FLASH_WIDE      = 7;       // px, the ring at its widest
-  const FLASH_PERIOD_MS = 2200;    // one swell and back: under half a flash a second
+  const FLASH_WIDE      = 3.5;     // px, the ring at its widest (7 at first; the author: "more subtle")
+  const FLASH_PERIOD_MS = 3000;    // one swell and back (the author: "about every 3 seconds")
   const FLASH_MAX_MS    = 120000;
   let flash = null;                // { node, timer, began }
   window.BD_FLASH_STOP = () => {
