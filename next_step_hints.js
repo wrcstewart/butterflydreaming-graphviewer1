@@ -4,18 +4,28 @@
 // n times (default 1) and after t seconds (default 5) a user clicks a node a
 // box pops up telling them what sort of thing to do next".
 //
-// WHAT IT IS. A small box at the foot of the screen, shown a few seconds
-// after a reader opens one of the nodes listed in HINTS, saying what to press
-// next. Under it, in smaller type on every box: the two places help is to be
-// found (Information, How do I?), which open when pressed, and a small GO
-// BACK button. Each node's hint is shown TIMES times per browser and then no
-// more. It goes when the reader moves on, presses VIEW, or closes it.
+// WHAT IT IS. A small box directly under the Back row, shown a few seconds
+// after a reader opens one of the nodes listed in HINTS, offering ONE
+// suggestion of what to press next. Under it, in smaller type on every box,
+// one line: any other node on the screen will do, or BACK 1 or BACK 2. Each
+// hint is shown TIMES times per browser and then no more. It goes when the
+// reader moves on, presses VIEW, or closes it. The box has no buttons of its
+// own but the cross that closes it (the author, 2027-01-01: "don't have an
+// actual Back button on the hint window").
+//
+// THE ONE SUGGESTION (the author: "the suggestion will be the thick arrow if
+// there is one"). For a node the table names, if a thick arrow leaves it on
+// the screen, the box says "Press <the node it points to>." and the table's
+// own line is not used. viewer.js says where the arrow points
+// (window.BD_THICK_ARROW_TARGET). With no thick arrow, the table's line is
+// shown. An entry marked { fixed: true } keeps its own line whatever the
+// arrows say (Settling Meditation: the thing to press is VIEW, a control).
+// The hints that go by SORT of node always show their own line: they say
+// what sort of thing to press, which an arrow cannot.
 //
 // THE SCRIPT IS THE TABLE BELOW: a node's name, and the line shown for it.
 // Names of controls are in CAPITALS; names of nodes are as the graph has
-// them. A node that is not in the table has no hint. An entry may be a
-// line alone, or { line, also, where }: `also` replaces the usual two
-// places named in the smaller type, and `where` is a few words after them.
+// them. A node that is not in the table has no hint.
 //
 // WHERE THE BOX IS. Directly under the Back row, over the top edge of the
 // graph. Not at the foot of the screen: there it covered the very nodes a
@@ -26,10 +36,10 @@
 // not pressed anything yet, and Arriving is not on the screen.
 //
 // HOW IT MEETS THE REST OF BD:
-//   bd:node-read        (document event, raised by viewer.js) { uuid, name }
-//   bd:open-node-named  (document event, raised HERE)         { name }
-//                       ask viewer.js to open the node of that name.
-//   #back-btn           GO BACK presses BD's own BACK.
+//   bd:node-read        (document event, raised by viewer.js)
+//                       { uuid, name, primed, kind }
+//   window.BD_THICK_ARROW_TARGET()   the name of the node the thick arrow
+//                           from the node being read points to, or ''.
 //   window.BD_HINT_BUSY()   true while a hint is showing or about to: the
 //                           feedback card waits for it (feedback_card.js).
 //   ?hints=1 in the address   forget what this browser has been shown, so
@@ -40,13 +50,12 @@ const DELAY_S = 5;      // seconds after the node is opened
 
 const HINTS = {
   'ButterflyDreaming':   'Press Arriving to continue.',
-  'Arriving':            'Press either Settling or Paths.',
+  'Arriving':            'Press Settling.',
   'Settling':            'Press Settling Meditation.',
-  'Settling Meditation': 'Press VIEW.',
-  'Information':         'Press Aims or one of the other round nodes.',
-  'Aims':                'After reading the Aims, press Methods.',
-  'Methods':             { line: 'Press Transpersonal Experience, or any other Method that takes your interest.',
-                           also: ['Aims', 'Information'] },
+  'Settling Meditation': { line: 'Press VIEW.', fixed: true },
+  'Information':         'Press Aims.',
+  'Aims':                'Press Methods.',
+  'Methods':             'Press Transpersonal Experience.',
 };
 // BY SORT OF NODE (the author, 2027-01-01): "once the user has selected a
 // path they can probably manage until they click a Cluster - at that point
@@ -67,9 +76,8 @@ function keyFor(detail) {
   const kind = String((detail && detail.kind) || '');
   return (kind && lineOf('kind:' + kind)) ? 'kind:' + kind : name;
 }
-// On every box, in smaller type: where help is. Pressing one opens it.
-const ALSO = ['Information', 'How do I?'];
-const TEXT = { or: 'Or:', back: 'Go back', close: 'Close' };
+// On every box, in smaller type.
+const TEXT = { or: 'Or any other visible node, or BACK 1 or BACK 2.', press: 'Press ', close: 'Close' };
 
 const SEEN_PREFIX = 'bd_hint_seen:';     // + the node's name -> times shown
 const state = { name: null, id: '', timer: null };
@@ -103,20 +111,12 @@ function build() {
   const box = el('div', { id: 'next-hint', hidden: '', role: 'status', 'aria-live': 'polite' });
   const line = el('p', { class: 'nh-line' });
   const close = el('button', { type: 'button', class: 'nh-close', 'aria-label': TEXT.close }, '×');
-  const foot = el('div', { class: 'nh-foot' });
-  const also = el('span', { class: 'nh-also' });
-  const back = el('button', { type: 'button', class: 'nh-back' }, TEXT.back);
-  foot.append(also, back);
+  const foot = el('p', { class: 'nh-foot' }, TEXT.or);
   box.append(close, line, foot);
   document.body.appendChild(box);
-  els = { box, line, also, back };
+  els = { box, line };
 
   close.addEventListener('click', hide);
-  back.addEventListener('click', () => {
-    hide();
-    const b = document.getElementById('back-btn');
-    if (b) b.click();
-  });
 }
 
 function hide() {
@@ -134,24 +134,14 @@ function show(name) {
   const card = document.getElementById('feedback-card');
   if (card && !card.hidden) return;
 
+  // The one suggestion: the thick arrow's node if there is one, else the
+  // table's line. A sort's hint and a fixed entry keep their own line.
   const own = (typeof HINTS[name] === 'object') ? HINTS[name] : {};
-  els.line.textContent = lineOf(name);
-  els.also.replaceChildren(document.createTextNode(TEXT.or + ' '));
-  (own.also || ALSO).filter((n) => n !== name).forEach((n, i) => {   // (a sort's key is never one of these)
-    if (i) els.also.appendChild(document.createTextNode(' · '));
-    const a = el('button', { type: 'button', class: 'nh-link' }, n);
-    a.addEventListener('click', () => {
-      hide();
-      document.dispatchEvent(new CustomEvent('bd:open-node-named', { detail: { name: n } }));
-    });
-    els.also.appendChild(a);
-  });
-  if (own.where) els.also.appendChild(document.createTextNode(', ' + own.where));
-  // GO BACK only where BD's own BACK can be pressed.
-  const bk = document.getElementById('back-btn');
-  // BD dims BACK (opacity 0.2) when there is nowhere to go back to.
-  els.back.hidden = !bk || bk.disabled || bk.hidden || bk.offsetParent === null ||
-                    parseFloat(getComputedStyle(bk).opacity) < 0.5;
+  let arrow = '';
+  if (!own.fixed && name.indexOf('kind:') !== 0 && typeof window.BD_THICK_ARROW_TARGET === 'function') {
+    try { arrow = String(window.BD_THICK_ARROW_TARGET() || ''); } catch (_) { arrow = ''; }
+  }
+  els.line.textContent = arrow ? TEXT.press + arrow + '.' : lineOf(name);
   els.box.hidden = false;
   place();
   countShown(name);

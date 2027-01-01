@@ -2610,7 +2610,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2027-01-01c' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2027-01-01d' };
 
 let bdViewTitleText = '';
 
@@ -7205,16 +7205,26 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     openNodeAsTap(target, { fresh: true });
   });
 
-  // WHAT TO DO NEXT (2027-01-01) — a hint box names where help is to be found
-  // ("Information", "How do I?") and asks for that node to be opened, by its
-  // NAME: next_step_hints.js knows names, not addresses. Silent if the graph
-  // holds no node of that name.
-  document.addEventListener('bd:open-node-named', (e) => {
-    const name = e && e.detail && e.detail.name;
-    if (typeof name !== 'string' || !name) return;
-    const target = cy.nodes().filter(n => n.data('name') === name).first();
-    if (target && target.length) openNodeAsTap(target, { fresh: true });
-  });
+  // WHAT TO DO NEXT (2027-01-01) — the hint box (next_step_hints.js) suggests
+  // ONE thing to press, and the author's rule is "the suggestion will be the
+  // thick arrow if there is one". This answers with the NAME of the node the
+  // thick arrow from the node being read points to, or '' when there is none.
+  // A thick arrow is an authored route: an out-edge carrying `reader_route`
+  // (drawn thick while its source is centred, class .reader-route) or
+  // `route_strong` (thick in every view). Only one that is on screen counts.
+  window.BD_THICK_ARROW_TARGET = () => {
+    try {
+      if (lastReadNodeCy !== cy || !lastReadNodeId) return '';
+      const here = cy.getElementById(lastReadNodeId);
+      if (!here || !here.length) return '';
+      const e = here.connectedEdges('edge[type="CONTAINS"]').filter(x =>
+        x.source().id() === here.id() && x.visible() && x.target().visible() &&
+        (x.hasClass('reader-route') || !!x.data('route_strong'))).first();
+      if (!e || !e.length) return '';
+      const t = e.target();
+      return String(t.data('name') || t.data('title') || '').replace(/\s+/g, ' ').trim();
+    } catch (_) { return ''; }
+  };
 
 
 

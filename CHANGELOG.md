@@ -6,6 +6,15 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-01 — The hint box offers one suggestion, and has no buttons (RED, build 2027-01-01d)
+
+- **The author:** no Back button on the hint box; one suggestion only; beneath it, that any other visible node or BACK 1 or BACK 2 will do; and "the suggestion will be the thick arrow if there is one".
+- **`next_step_hints.js`**: the box is one line and, in smaller type, "Or any other visible node, or BACK 1 or BACK 2." The links to Information and "How do I?" and the GO BACK button are gone. For a node the table names, a thick arrow leaving it on the screen decides the line ("Press Methods." at Aims); with none, the table's line is used, and each is now a single suggestion. Settling Meditation keeps "Press VIEW." whatever the arrows say, and the hints by sort of node keep their own lines.
+- **`viewer.js`**: `window.BD_THICK_ARROW_TARGET()` names the node an authored thick arrow (`reader_route` or `route_strong`) points to from the node being read. The open-a-node-by-name event added for the links is removed.
+- **Checked** in a headless browser with real presses along both paths and at a cluster.
+
+---
+
 ## 2027-01-01 — Hints by sort of node: cluster, gateway, title node, section (BLUE, build 2027-01-01c)
 
 - **The author:** once a reader has chosen a path they can manage until they press a cluster; from there they need help down to the text.
