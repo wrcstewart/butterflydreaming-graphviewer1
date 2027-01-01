@@ -6,6 +6,13 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-01 — The flash waits about as long as the text takes to read (BLUE, build 2027-01-01i)
+
+- **The author:** "delay the onset of the first flash by a very approx estimate of the time taken to read the text in the node".
+- **`viewer.js`**: the `bd:node-read` event carries `words`, the number of words of prose in the node's text (link marks and directive lines left out).
+- **`next_step_hints.js`**: the wait is 0.3 seconds a word (about 200 words a minute), never under 5 seconds nor over 3 minutes. For the ButterflyDreaming text that is about 97 seconds.
+- **Checked** in a headless browser: ring still at 7 s and at 95 s, thickening at 98 s.
+
 ## 2027-01-01 — The ring thickens once every 5 seconds (GREEN, build 2027-01-01h)
 
 - **The author:** "it needs to thicken less often, perhaps only once in every 5 seconds".

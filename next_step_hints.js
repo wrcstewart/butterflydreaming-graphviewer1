@@ -6,7 +6,7 @@
 // Instead let's try a slow flash of the border of the suggested next node
 // or button". The boxes are gone; this is the flash.
 //
-// WHAT IT IS. A few seconds after a reader opens a node listed in NEXT, the
+// WHAT IT IS. Once a reader has had time to read a node listed in NEXT, the
 // ring of the node suggested for it swells and thins slowly, until the
 // reader moves on (or presses VIEW, or starts a response). No words. Each
 // suggestion is made TIMES times per browser and then no more.
@@ -22,7 +22,7 @@
 //
 // HOW IT MEETS THE REST OF BD:
 //   bd:node-read        (document event, raised by viewer.js)
-//                       { uuid, name, primed, kind }
+//                       { uuid, name, primed, kind, words }
 //   window.BD_FLASH_NODE(name)   viewer.js: start the slow flash on the
 //                           visible node of that name; true if it found one.
 //   window.BD_FLASH_STOP()       viewer.js: stop it.
@@ -32,14 +32,22 @@
 // FOR THE TIME BEING (the author, 2027-01-01): every time, so it can be
 // looked at. 1 = once per browser, which is what readers are meant to get.
 const TIMES   = Infinity;   // how many times each suggestion is made, per browser
-const DELAY_S = 5;      // seconds after the node is opened
+// WHEN IT STARTS (the author, 2027-01-01): "delay the onset of the first
+// flash by a very approx estimate of the time taken to read the text in the
+// node". viewer.js gives the number of words (`words` in the event); a
+// reader is taken to manage about 200 a minute. Never sooner than DELAY_S
+// (a node with little or no text), never later than DELAY_MAX_S.
+const DELAY_S      = 5;      // seconds after the node is opened, at the least
+const S_PER_WORD   = 0.3;    // about 200 words a minute
+const DELAY_MAX_S  = 180;
 
 const NEXT = {
   'ButterflyDreaming': 'Arriving',
 };
 
 const SEEN_PREFIX = 'bd_hint_seen:';     // + the node's name -> times shown
-const state = { id: '', timer: null };
+const state = { id: '', timer: null, wait: 0 };
+window.BD_HINT_WAIT_S = () => state.wait;      // for looking: the wait last chosen, in seconds
 
 function timesShown(name) {
   try { return parseInt(localStorage.getItem(SEEN_PREFIX + name), 10) || 0; } catch (_) { return 0; }
@@ -82,7 +90,9 @@ function onNodeRead(e) {
   state.id = id;
   const name = String(d.name || '');
   if (!Object.prototype.hasOwnProperty.call(NEXT, name) || timesShown(name) >= TIMES) return;
-  state.timer = setTimeout(() => begin(name), DELAY_S * 1000);
+  const wait = Math.min(DELAY_MAX_S, Math.max(DELAY_S, (Number(d.words) || 0) * S_PER_WORD));
+  state.wait = wait;
+  state.timer = setTimeout(() => begin(name), wait * 1000);
 }
 
 function start() {

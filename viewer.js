@@ -2610,7 +2610,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2027-01-01h' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2027-01-01i' };
 
 let bdViewTitleText = '';
 
@@ -6922,8 +6922,17 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
             else if (typeof d.seq === 'number' && d.seq >= 0) kind = 'section';
           }
         } catch (_) { kind = ''; }
+        // `words`: how many words of prose the node's text has (link marks
+        // and %%directive lines left out), so a suggestion of what to press
+        // next can wait about as long as the text takes to read.
+        let words = 0;
+        try {
+          const prose = String(cytoNode.data('text') || '')
+            .replace(/^\s*%%.*$/gm, ' ').replace(/<<[^>]*>>/g, ' ').trim();
+          words = prose ? prose.split(/\s+/).length : 0;
+        } catch (_) { words = 0; }
         document.dispatchEvent(new CustomEvent('bd:node-read', {
-          detail: { uuid: nodeUuid(cytoNode), name: readName, primed: bootPriming === true, kind } }));
+          detail: { uuid: nodeUuid(cytoNode), name: readName, primed: bootPriming === true, kind, words } }));
       } catch (_) { /* the box is an extra; reading never depends on it */ }
     }
     if (central) {
