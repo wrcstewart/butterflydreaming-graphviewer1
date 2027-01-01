@@ -2610,7 +2610,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2027-01-01d' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2027-01-01e' };
 
 let bdViewTitleText = '';
 
@@ -5941,7 +5941,7 @@ function buildStyle() {
 // ── THE RETRACE REMINDER (2026-11-14) ─────────────────────────────────────
 // Author: at Conversations, "a little reminder to appear about 10 seconds
 // after arriving there ... in the buttons bar to the right of the Local
-// button": #retrace-hint, "◀ Hint: Press here to retrace your steps."
+// button": #retrace-hint, "◀ Hint: Press here if you want to retrace your steps."
 //   Called from applySeqSignals with every view's centre. Only a CHANGE of
 //   centre counts as arriving, because a re-layout of the same view also
 //   passes through there and must not restart the ten seconds.
