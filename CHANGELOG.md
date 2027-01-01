@@ -6,6 +6,17 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-01 — Anonymous feedback about the site, and how far sessions get (RED, build 2027-01-01a)
+
+- **The author** wants to know whether the interface is too forbidding for a new reader, and asked for a way for readers to send feedback or suggestions.
+- **`feedback_card.js`** (new). A small card asks one question, once per browser, after a reader has opened four different texts: "Finding your way around?" with EASY / SOME TROUBLE / LOST. One tap sends the answer. The card then offers a box for a line of words, which is optional, with the button "Send anonymous feedback". It is not offered to a browser holding the curation code; `?feedback=1` shows it at once.
+- **Feedback is not a response.** It is a private note to the author and nothing is published, so it has its own card and is not sent through RESPOND. A quiet line at the foot of the response sheet opens the card at any time; no button was added to the main screen.
+- **Words** are stripped on the page by the checks, and again on the server by server model 1, before they are kept (private folder) and emailed to the author. If the removers cannot finish, the words are not kept.
+- **How far sessions get** (`session_count.js`): a second private file, one line per day, numbers only: sessions that opened a second text, five texts, ten texts, pressed VIEW, pressed RESPOND, and the three answers. Each step once per session, and only for sessions the day count counted.
+- **Checked:** 171 tests pass (one new). In a headless browser: the card on desktop and phone sizes, the tap, and a send carrying a made-up name and email address, which arrived stripped. A pretend outside visitor over the polling transport gave the expected numbers, each step counted once. Test lines were removed afterwards. **Not checked:** a real phone.
+
+---
+
 ## 2027-01-01 — The landing page can tell when BD is unreachable (server only; canaries unchanged, BLUE, build 2026-12-31b)
 
 - **The author** asked whether the .org page could check BD and say so when it is offline, without overriding a planned-maintenance note.

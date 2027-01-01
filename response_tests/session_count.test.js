@@ -55,3 +55,20 @@ test('the network part of an IPv6 address', () => {
   assert.strictEqual(_test.net6('2001:0db8:0000:0002:1:2:3:4'), '2001:db8:0:2');
   assert.strictEqual(_test.net6('203.0.113.7'), '');
 });
+
+test('how far they got: known steps are added to the day line, numbers only; an unknown step is not', () => {
+  const { dir, sc } = fresh({ progressFile: undefined });
+  assert.strictEqual(sc.mark('went_on'), false);                   // no progress file: nothing kept
+  const file = path.join(dir, 'p.csv');
+  const a = fresh({ progressFile: file }).sc;
+  assert.strictEqual(a.mark('went_on'), true);
+  assert.strictEqual(a.mark('went_on'), true);
+  assert.strictEqual(a.mark('way_lost'), true);
+  assert.strictEqual(a.mark('anything else'), false);
+  assert.strictEqual(fs.readFileSync(file, 'utf8'),
+    'date,went_on,opened_5,opened_10,used_view,used_respond,way_easy,way_some,way_lost\n2026-12-31,2,0,0,0,0,0,0,1\n');
+  // Read back by a new counter (a restart), and carried on.
+  const b = fresh({ progressFile: file }).sc;
+  assert.strictEqual(b.mark('used_view'), true);
+  assert.strictEqual(fs.readFileSync(file, 'utf8').trim().split('\n')[1], '2026-12-31,2,0,0,1,0,0,0,1');
+});

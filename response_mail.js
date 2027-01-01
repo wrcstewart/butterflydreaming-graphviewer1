@@ -36,6 +36,7 @@
 
 const SUBJECT = 'ButterflyDreaming: a response is waiting for your decision';
 const SUBJECT_PUBLISHED = "ButterflyDreaming: a reader's response has been published";
+const SUBJECT_FEEDBACK = 'ButterflyDreaming: anonymous feedback about the site';
 
 // sentLine(when): the "Sent:" line of the message, e.g.
 // "Sent: 21 December 2026, 14:58 (UK time)". Added 2026-12-21 at the author's
@@ -193,7 +194,36 @@ function createMailer(mail, opts) {
     }
   }
 
-  return { enabled: on, notify, published, notPublished };
+  // feedback(info): "a reader sent anonymous feedback about the site"
+  // (2027-01-01). Feedback is a private note to the author: nothing is
+  // published and nothing rewords it.
+  //   info.ease   'easy', 'some', 'lost' or null: the answer tapped to
+  //               "Finding your way around?".
+  //   info.text   what they wrote, stripped by server model 1, or null.
+  async function feedback(info) {
+    if (!on) return false;
+    const i = info || {};
+    const way = { easy: 'easy', some: 'some trouble', lost: 'lost' }[i.ease] || 'not answered';
+    try {
+      await getTransport().sendMail({
+        from: mail.user, to: mail.to, subject: SUBJECT_FEEDBACK,
+        text: [
+          'A reader sent anonymous feedback about the site.',
+          '',
+          sentLine(o.now ? o.now() : new Date()),
+          'Finding their way around: ' + way,
+          '',
+        ].concat((typeof i.text === 'string' && i.text.trim())
+          ? quoted('What they wrote, with identifying details removed:', i.text)
+          : ['What they wrote is not shown and was not kept: its identifying details could not be removed.', '']).join('\n') });
+      return true;
+    } catch (err) {
+      console.warn('[feedback] the feedback email could not be sent (' + (err && (err.code || err.name) || 'error') + ')');
+      return false;
+    }
+  }
+
+  return { enabled: on, notify, published, notPublished, feedback };
 }
 
 module.exports = { createMailer, bodyFor, sentLine, SUBJECT, SUBJECT_PUBLISHED };

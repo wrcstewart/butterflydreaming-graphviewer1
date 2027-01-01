@@ -27,7 +27,20 @@
 //                 address for family 4 or 6, or '' when unknown. Optional: the
 //                 built-in one asks Cloudflare. Pass a stub in tests.
 //     log         a function given a short fixed message. Optional.
-//   returns { count(address) -> true if counted, today() -> number, refreshHome() }
+//     progressFile  where the "how far did they get" counts are kept. Optional.
+//   returns { count(address) -> true if counted, today() -> number, refreshHome(),
+//             mark(step) -> true if a known step was added to today's line }
+//
+// HOW FAR THEY GOT (2027-01-01). A second file, one line per day, of numbers
+// only: how many of the day's counted sessions reached each step in STEPS.
+// The caller marks a step at most once per session, and only for a session
+// that count() counted. No address, node or time is kept here either.
+//   went_on       opened a second text (one beyond the text it arrived at)
+//   opened_5      opened five different texts
+//   opened_10     opened ten
+//   used_view     pressed VIEW
+//   used_respond  pressed RESPOND
+//   way_easy / way_some / way_lost   the answer tapped on the feedback card
 
 const fs = require('fs');
 const https = require('https');
@@ -87,6 +100,8 @@ function askCloudflare(family) {
     req.on('error', () => resolve(''));
   });
 }
+
+const STEPS = ['went_on', 'opened_5', 'opened_10', 'used_view', 'used_respond', 'way_easy', 'way_some', 'way_lost'];
 
 function dayOf(d) {
   const p = (n) => String(n).padStart(2, '0');
@@ -156,12 +171,45 @@ function createSessionCount(opts) {
     } catch (_) { return false; }
   }
 
+  // ── How far they got ──
+  const progressFile = opts.progressFile || '';
+  const progress = new Map();          // 'YYYY-MM-DD' -> { step: count }
+  if (progressFile) {
+    try {
+      const rows = fs.readFileSync(progressFile, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean);
+      const head = (rows.shift() || '').split(',');
+      rows.forEach((row) => {
+        const cells = row.split(',');
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(cells[0])) return;
+        const o = {};
+        head.forEach((name, i) => { if (i && STEPS.includes(name) && /^\d+$/.test(cells[i] || '')) o[name] = +cells[i]; });
+        progress.set(cells[0], o);
+      });
+    } catch (_) { /* no file yet */ }
+  }
+
+  function mark(step) {
+    try {
+      if (!progressFile || !STEPS.includes(step)) return false;
+      const d = dayOf(now());
+      const o = progress.get(d) || {};
+      o[step] = (o[step] || 0) + 1;
+      progress.set(d, o);
+      const lines = Array.from(progress.keys()).sort()
+        .map((k) => k + ',' + STEPS.map((st) => progress.get(k)[st] || 0).join(','));
+      const tmp = progressFile + '.tmp';
+      fs.writeFileSync(tmp, 'date,' + STEPS.join(',') + '\n' + lines.join('\n') + '\n', { mode: 0o600 });
+      fs.renameSync(tmp, progressFile);
+      return true;
+    } catch (_) { log('session count: could not write the progress file'); return false; }
+  }
+
   if (!opts.lookupHome) {
     refreshHome().then((ok) => log(ok ? 'session count: the house address is known' : 'session count: the house address is NOT known yet'));
     setInterval(refreshHome, HOME_REFRESH_MS).unref();
   }
 
-  return { count, today: () => days.get(dayOf(now())) || 0, refreshHome };
+  return { count, today: () => days.get(dayOf(now())) || 0, refreshHome, mark };
 }
 
-module.exports = { createSessionCount, _test: { clean, isPrivate, net6, sameNetwork, dayOf } };
+module.exports = { createSessionCount, STEPS, _test: { clean, isPrivate, net6, sameNetwork, dayOf } };

@@ -17,7 +17,7 @@
      "css build (none — pre-marker)" while painting the NEW canary colour,
      which is a combination that cannot happen and so could only mean the
      property was not being read. The check caught its own installation.  */
-  --bd-css-build: "2026-12-31b";
+  --bd-css-build: "2027-01-01a";
   /* 2026-08-27 — BD's system gold, desaturated from #FFD700 (100 sat) to
      50. Designer feedback singled out the top-row buttons and the helper
      card header as the loudest thing on screen.
@@ -2281,7 +2281,7 @@ body.edit-active #sr-wrap-btn    { display: inline-block; }
   z-index: 10;
   background: rgba(0, 0, 0, 0.75);
   color: #fff;
-  border: 2px solid #2980b9;             /* CANARY — blue (was green) */
+  border: 2px solid #c0392b;             /* CANARY — red (was blue) */
   border-radius: 0;
   font-family: sans-serif;
   font-size: 11px;
@@ -3815,7 +3815,7 @@ body.view-active > #copy-link-fallback { z-index: 70; }
      button carries the same colour, to be checked without leaving View. It
      rotates WITH the #copy-link-btn border, same commit, same hex. 1px, not
      2px: the view bar is measured to the pixel (see the note below). */
-  border: 1px solid #2980b9;             /* CANARY — blue (was green) */
+  border: 1px solid #c0392b;             /* CANARY — red (was blue) */
   color: #d8d8d0;
   /* TWO LINES AND SMALLER TYPE, so the full name costs LESS width than the
      one-word version did: "Copy" at 10px is ~24px of glyphs against ~32px at
@@ -4220,3 +4220,79 @@ body.text-node #send-to-device-btn { display: inline-block; }
    border than Sv / Wr / Re so that it is noticed without relying on colour. */
 #dev-referrals { border-width: 2px; font-weight: 700; }
 #dev-referrals[hidden] { display: none; }
+
+/* THE FEEDBACK CARD (2027-01-01) — feedback_card.js. A small card at the foot
+   of the screen asking one question, once; white on near-black like the
+   response sheet. The three answers and Send are controls, so they are shown
+   in capitals like every other control. Hidden under VIEW. */
+#feedback-card {
+  position: fixed;
+  z-index: 45;                           /* over the response sheet (40) */
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: min(360px, calc(100vw - 20px));
+  padding: 10px 12px 12px;
+  background: #101014;
+  border: 2px solid #ffffff;
+  border-radius: 8px;
+  color: #ffffff;
+  font-family: sans-serif;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+}
+#feedback-card[hidden], #feedback-card [hidden] { display: none; }
+body.view-active #feedback-card { display: none; }
+#feedback-card .fc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+#feedback-card .fc-kind { font-size: 12px; letter-spacing: 0.06em; color: #d0d0d8; }
+#feedback-card .fc-question { margin: 0 0 10px; font-size: 16px; font-weight: bold; line-height: 1.3; }
+#feedback-card button {
+  min-height: 36px;
+  padding: 0 12px;
+  background: #101014;
+  color: #ffffff;
+  border: 1px solid #9a9aa6;
+  border-radius: 4px;
+  font-family: sans-serif;
+  font-size: 13px;
+  font-weight: bold;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+#feedback-card button:hover { filter: brightness(1.3); }
+#feedback-card .fc-answers { display: flex; gap: 8px; }
+#feedback-card .fc-answer { flex: 1 1 0; min-height: 44px; padding: 0 6px; border: 2px solid #ffffff; }
+#feedback-text {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px;
+  resize: vertical;
+  background: #000000;
+  color: #ffffff;
+  border: 1px solid #9a9aa6;
+  border-radius: 4px;
+  font-family: sans-serif;
+  font-size: 16px;                       /* 16px or iOS zooms the page on focus */
+  line-height: 1.4;
+}
+#feedback-text:focus { outline: 2px solid #ffffff; outline-offset: 1px; }
+#feedback-card .fc-note { margin: 6px 0 8px; font-size: 12px; color: #d0d0d8; }
+#feedback-card .fc-send { min-height: 44px; width: 100%; background: #ffffff; color: #000000; border-color: #ffffff; }
+#feedback-card .fc-send:disabled { background: #1a1a20; color: #8a8a94; border-color: #5a5a64; cursor: default; filter: none; }
+#feedback-card .fc-status { margin: 8px 0 0; min-height: 16px; font-size: 13px; }
+/* The standing line at the foot of the response sheet: a quiet text link. */
+#response-sheet .rs-feedback-link {
+  display: block;
+  margin: 14px 0 0;
+  padding: 0;
+  min-height: 0;
+  background: none;
+  border: 0;
+  color: #d0d0d8;
+  font-size: 13px;
+  font-weight: normal;
+  text-transform: none;
+  text-decoration: underline;
+  cursor: pointer;
+}

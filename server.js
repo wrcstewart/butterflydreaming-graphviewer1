@@ -432,6 +432,62 @@ async function textForEmail(out, prose) {
     });
   } catch (_) { return null; }
 }
+// ── ANONYMOUS FEEDBACK ABOUT THE SITE (2027-01-01) ───────────────────────
+//
+// markOnce(socket, step): add one to a step of today's progress line, once
+// per session and only for a session the day count counted (so the house is
+// left out of these numbers too). See session_count.js STEPS.
+function markOnce(socket, step) {
+  if (!socket || !socket.data || !socket.data.counted) return;
+  const done = socket.data.marks = socket.data.marks || {};
+  if (done[step]) return;
+  done[step] = true;
+  sessionCount.mark(step);
+}
+// keepFeedback(ease, words): a reader's words from the feedback card.
+//   ease   'easy', 'some', 'lost' or null.
+//   words  what they typed (the page has stripped it once already).
+// The words are stripped by server model 1 (both removers), exactly as a
+// response is before an email may carry it. If the removers cannot finish,
+// the words are NOT kept and the email says so: fail closed. What is kept:
+// one line in feedback.jsonl in the private folder (the day, the answer,
+// the stripped words) and an email to the author. No address, no node.
+// At most FEEDBACK_EMAILS_PER_DAY emails a day; the file is still written.
+const FEEDBACK_MAX_CHARS = 600;
+const FEEDBACK_EMAILS_PER_DAY = 30;
+const FEEDBACK_FILE = path.join(RESPONSE_DATA_DIR, 'feedback.jsonl');
+const feedbackMail = { day: '', sent: 0 };
+async function feedbackStripped(words) {
+  try {
+    if (!responseEntityStage || !responseLocalStage) return null;
+    const text = responseChecks.normalise(words).slice(0, FEEDBACK_MAX_CHARS);
+    const one = responseChecks.check(text, RESPONSE_ALLOW.words, { labels: true, minChars: 0 });
+    if (one.refuse) return null;
+    return await inTurn(async () => {
+      const two = await responseEntityStage.run(text, RESPONSE_ALLOW.words, one.finds);
+      if (two.verdict !== 'pass') return null;
+      const three = await responseLocalStage.run(text, one.finds.concat(two.finds), RESPONSE_ALLOW.words);
+      return (three.verdict === 'pass' && typeof three.stripped === 'string') ? three.stripped : null;
+    });
+  } catch (_) { return null; }
+}
+async function keepFeedback(ease, words) {
+  try {
+    await refreshResponseAllow();
+    const text = await feedbackStripped(words);
+    const d = new Date();
+    const day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    fs.mkdirSync(RESPONSE_DATA_DIR, { recursive: true, mode: 0o700 });
+    fs.appendFileSync(FEEDBACK_FILE, JSON.stringify({ day, ease: ease || null, text }) + '\n', { mode: 0o600 });
+    console.log('[feedback] a feedback note was received (words kept: ' + (text === null ? 'no' : 'yes') + ')');
+    if (feedbackMail.day !== day) { feedbackMail.day = day; feedbackMail.sent = 0; }
+    if (feedbackMail.sent >= FEEDBACK_EMAILS_PER_DAY) return;
+    feedbackMail.sent += 1;
+    responseMailer.feedback({ ease, text });
+  } catch (err) {
+    console.warn('[feedback] a feedback note could not be kept (' + (err && err.name || 'error') + ')');
+  }
+}
 function referToCurator(item, reason, seen) {
   try {
     responseReferrals.add({ node: item.node, text: item.prose, reason,
@@ -659,6 +715,7 @@ function networkOf(socket) {
 const sessionCount = require('./session_count').createSessionCount({
   file:       path.join(path.dirname(privateFilePath()), 'session_counts.csv'),
   ignoreFile: path.join(path.dirname(privateFilePath()), 'session_count_ignore.txt'),
+  progressFile: path.join(path.dirname(privateFilePath()), 'session_progress.csv'),
   log:        (m) => console.log('[BD] ' + m),
 });
 
@@ -3205,7 +3262,9 @@ io.on('connection', async (socket) => {
     console.log(`[BD] User created: ${viewer_id}`);
     // One more session for today, unless it is the house or a listed address.
     // A viewer tab (role 'module') belongs to a session already counted.
-    if (!(socket.data && socket.data.role === 'module')) sessionCount.count(networkOf(socket));
+    // `counted` is remembered so that the session's steps (how far it got)
+    // are marked only for a session that was counted.
+    if (!(socket.data && socket.data.role === 'module')) socket.data.counted = sessionCount.count(networkOf(socket));
   }
 
   // Socket.IO handles heartbeat/keepalive at the protocol layer — no need
@@ -3247,6 +3306,34 @@ io.on('connection', async (socket) => {
       // (2026-11-02, at the author's request). It carries nothing and is
       // deliberately NOT `client_log`, which is excluded from the clock.
       if (type === 'curating') return;
+      // ── HOW FAR A SESSION GOT, and ANONYMOUS FEEDBACK (2027-01-01) ────────
+      // `used`: the page says VIEW or RESPOND was pressed. A number in the
+      // day's progress line, once per session; nothing about which node.
+      if (type === 'used') {
+        if (msg.what === 'view' || msg.what === 'respond') markOnce(socket, 'used_' + msg.what);
+        return;
+      }
+      // `feedback`: the feedback card. A tap on EASY / SOME TROUBLE / LOST
+      // arrives with no text and is a number in the day's progress line.
+      // Words, if the reader adds any, are a PRIVATE NOTE to the author:
+      // stripped by server model 1, kept in the private folder and emailed.
+      // Never published, never logged. The reply is a fixed code.
+      if (type === 'feedback') {
+        const fb = socket.data.feedback = socket.data.feedback || { n: 0, last: 0 };
+        const t = Date.now();
+        if (fb.n >= 6 || t - fb.last < 1500) return;          // a flood guard
+        fb.n += 1; fb.last = t;
+        const ease = (msg.ease === 'easy' || msg.ease === 'some' || msg.ease === 'lost') ? msg.ease : null;
+        const words = (typeof msg.text === 'string') ? msg.text.trim() : '';
+        if (!words) { if (ease) markOnce(socket, 'way_' + ease); return; }
+        if (words.length > FEEDBACK_MAX_CHARS * 2) {
+          socket.emit('msg', { type: 'feedback_result', code: 'could_not_send' });
+          return;
+        }
+        keepFeedback(ease, words);                            // not awaited: the models take a while
+        socket.emit('msg', { type: 'feedback_result', code: 'received' });
+        return;
+      }
       // Client → server log forwarding. Every client's console.log /
       // .info / .warn / .error, plus its uncaught errors and unhandled
       // promise rejections, arrive as these records. Print them here so
@@ -3307,6 +3394,16 @@ io.on('connection', async (socket) => {
       if (msg.type === 'node_opened') {
         const uuid = responseNodeInfo.isUuid(msg.node) ? msg.node.toLowerCase() : null;
         if (!uuid) return;                       // not an address: say nothing
+        // How far this session has got: how many DIFFERENT texts it has
+        // opened (the one it arrived at included). Held in memory for the
+        // connection, and only the day's numbers are written.
+        if (socket.data.counted) {
+          const seen = socket.data.seenNodes = socket.data.seenNodes || new Set();
+          if (seen.size < 12) seen.add(uuid);
+          if (seen.size >= 2)  markOnce(socket, 'went_on');
+          if (seen.size >= 5)  markOnce(socket, 'opened_5');
+          if (seen.size >= 10) markOnce(socket, 'opened_10');
+        }
         // At most one lookup every 150 ms per connection. The page waits 300 ms
         // for a reader's opens to settle before asking, so anything faster
         // than this is not a reader.
