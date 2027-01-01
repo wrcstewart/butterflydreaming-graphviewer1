@@ -30,11 +30,12 @@
 //   window.BD_READER_SOCKET()   the live connection, or null
 //   window.BD_RESPONSE_CHECKS   the cheap checks
 //   /api/response-allowed       BD's own capitalised words, left in
-// It also adds one quiet line, "Send anonymous feedback", at the foot of the
-// response sheet, so the card can be opened at any time without a new
-// button on the main screen.
+// It also adds a small FEEDBACK button to the bottom row of the screen,
+// beside COPY LINK, which opens the card at any time (the author,
+// 2027-01-01: RESPOND and feedback are kept apart). The response sheet
+// carries one line pointing to that button, and no way in of its own.
 //
-//   window.BD_FEEDBACK_OPEN()   open the card now (used by that line).
+//   window.BD_FEEDBACK_OPEN()   open the card now.
 //   ?feedback=1 in the address  show the card at once, for looking at it.
 //
 // NEVER LOG THE WORDS: the page's console is forwarded to the server's log.
@@ -60,7 +61,9 @@ const TEXT = {
   close:     'Close',
   sent:      'Sent. Thank you.',
   failed:    'It could not be sent. Try again later.',
-  link:      'Send anonymous feedback about the site',
+  button:    'Feedback',
+  button_title: 'Send anonymous feedback about the site',
+  in_respond: 'For feedback about the site itself, use FEEDBACK at the foot of the screen.',
 };
 
 const state = { ease: null, allow: null, seen: new Set(), timer: null, used: {}, closeTimer: null };
@@ -205,6 +208,8 @@ function onNodeRead(e) {
 function offer() {
   state.timer = null;
   if (isDone() || curating() || !els.card.hidden) return;
+  // A hint about what to press next comes first (next_step_hints.js).
+  if (typeof window.BD_HINT_BUSY === 'function' && window.BD_HINT_BUSY()) return;
   const b = document.body.classList;
   if (b.contains('response-open') || b.contains('view-active')) return;
   openCard();
@@ -221,14 +226,19 @@ function watchButton(id, what) {
   });
 }
 
-// ── The standing line at the foot of the response sheet ────────────────────
+// ── The FEEDBACK button in the bottom row, and the line in the response sheet ──
 
-function addLink() {
+function addButton() {
+  if (document.getElementById('feedback-btn')) return;
+  const b = el('button', { type: 'button', id: 'feedback-btn', title: TEXT.button_title }, TEXT.button);
+  b.addEventListener('click', () => (els.card.hidden ? openCard() : closeCard()));
+  document.body.appendChild(b);
+}
+
+function addRespondLine() {
   const compose = document.querySelector('#response-sheet .rs-compose');
-  if (!compose || compose.querySelector('.rs-feedback-link')) return;
-  const link = el('button', { type: 'button', class: 'rs-feedback-link' }, TEXT.link);
-  link.addEventListener('click', openCard);
-  compose.appendChild(link);
+  if (!compose || compose.querySelector('.rs-feedback-note')) return;
+  compose.appendChild(el('p', { class: 'rs-feedback-note' }, TEXT.in_respond));
 }
 
 function start() {
@@ -237,7 +247,8 @@ function start() {
   document.addEventListener('bd:node-read', onNodeRead);
   watchButton('jump-to-ext-btn', 'view');
   watchButton('respond-btn', 'respond');
-  addLink();
+  addButton();
+  addRespondLine();
   if (/[?&]feedback=1\b/.test(location.search)) openCard();
 }
 

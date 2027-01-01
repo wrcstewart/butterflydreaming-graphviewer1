@@ -2610,7 +2610,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2027-01-01a' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2027-01-01b' };
 
 let bdViewTitleText = '';
 
@@ -6906,8 +6906,10 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
           const part = textNodePartNumber(cytoNode);
           if (part != null && !/\(\s*part\b/i.test(readName)) readName += ' (part ' + part + ')';
         } catch (_) { /* the bare name will do */ }
+        // `primed`: this is Root being made ready at arrival, not a reader
+        // pressing it (next_step_hints.js says nothing until they press).
         document.dispatchEvent(new CustomEvent('bd:node-read', {
-          detail: { uuid: nodeUuid(cytoNode), name: readName } }));
+          detail: { uuid: nodeUuid(cytoNode), name: readName, primed: bootPriming === true } }));
       } catch (_) { /* the box is an extra; reading never depends on it */ }
     }
     if (central) {
@@ -7187,6 +7189,17 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
       return;
     }
     openNodeAsTap(target, { fresh: true });
+  });
+
+  // WHAT TO DO NEXT (2027-01-01) — a hint box names where help is to be found
+  // ("Information", "How do I?") and asks for that node to be opened, by its
+  // NAME: next_step_hints.js knows names, not addresses. Silent if the graph
+  // holds no node of that name.
+  document.addEventListener('bd:open-node-named', (e) => {
+    const name = e && e.detail && e.detail.name;
+    if (typeof name !== 'string' || !name) return;
+    const target = cy.nodes().filter(n => n.data('name') === name).first();
+    if (target && target.length) openNodeAsTap(target, { fresh: true });
   });
 
 
@@ -8396,7 +8409,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
       if (!lastReadNodeId) {
         try {
           document.dispatchEvent(new CustomEvent('bd:node-read', {
-            detail: { uuid: nodeUuid(rootNode), name: rootNode.data('name') || '' } }));
+            detail: { uuid: nodeUuid(rootNode), name: rootNode.data('name') || '', primed: true } }));
         } catch (_) {}
       }
     }

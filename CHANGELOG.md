@@ -6,6 +6,17 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-01 — What to do next: hint boxes on the first path; a FEEDBACK button (GREEN, build 2027-01-01b)
+
+- **The author** asked for hand-holding sooner: a box that appears a few seconds after a reader opens a node, the first time, saying what to press next; and gave the script for Root, Arriving, Settling, Settling Meditation, Information, Aims and Methods.
+- **`next_step_hints.js`** (new). The script is one table: a node's name and its line. Each hint shows 5 seconds after the node is opened, once per browser per node (two constants, `TIMES` and `DELAY_S`). Under the line, in smaller type, the places help is to be found (Information and "How do I?"; Aims and Information on Methods), which open when pressed, and a small GO BACK that presses BD's own BACK and is left out where BACK has nowhere to go. `?hints=1` shows them all again.
+- **Where the box is:** directly under the Back row. At the foot of the screen it covered the nodes a hint names (seen on a phone in the Methods view).
+- **Nothing at arrival:** Root is reported as read when the page opens, before the reader has pressed anything. That report now carries `primed`, and the hint waits for a real press.
+- **FEEDBACK** is now a small button in the bottom row, fourth after COPY LINK, SAVE IMAGE and DRIFT. The way in from the response sheet is gone: the sheet carries one line pointing to the button. The feedback card waits while a hint is showing.
+- **Checked** in a headless browser at phone and desktop sizes: silent at arrival; each line of the script after a press; once only; the links and GO BACK; the FEEDBACK button. 171 tests pass. **Not checked:** a real phone.
+
+---
+
 ## 2027-01-01 — Anonymous feedback about the site, and how far sessions get (RED, build 2027-01-01a)
 
 - **The author** wants to know whether the interface is too forbidding for a new reader, and asked for a way for readers to send feedback or suggestions.
