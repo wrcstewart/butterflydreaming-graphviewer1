@@ -2610,7 +2610,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2027-01-01e' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2027-01-01f' };
 
 let bdViewTitleText = '';
 
@@ -6907,7 +6907,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
           if (part != null && !/\(\s*part\b/i.test(readName)) readName += ' (part ' + part + ')';
         } catch (_) { /* the bare name will do */ }
         // `primed`: this is Root being made ready at arrival, not a reader
-        // pressing it (next_step_hints.js says nothing until they press).
+        // pressing it (next_step_hints.js suggests nothing until they press).
         // `kind`: what sort of node it is, for the hints that go by sort and
         // not by name: a cluster, a work's gateway, its title node, or one
         // of its numbered sections. '' for anything else (a module's node,
@@ -7205,25 +7205,52 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     openNodeAsTap(target, { fresh: true });
   });
 
-  // WHAT TO DO NEXT (2027-01-01) — the hint box (next_step_hints.js) suggests
-  // ONE thing to press, and the author's rule is "the suggestion will be the
-  // thick arrow if there is one". This answers with the NAME of the node the
-  // thick arrow from the node being read points to, or '' when there is none.
-  // A thick arrow is an authored route: an out-edge carrying `reader_route`
-  // (drawn thick while its source is centred, class .reader-route) or
-  // `route_strong` (thick in every view). Only one that is on screen counts.
-  window.BD_THICK_ARROW_TARGET = () => {
+  // WHAT TO DO NEXT (2027-01-01) — the suggested next node is shown by a SLOW
+  // FLASH of its ring (the author: the hint boxes "don't really work very
+  // well ... let's try a slow flash of the border of the suggested next
+  // node"). next_step_hints.js says which node and when; this draws it.
+  //
+  // BD_FLASH_NODE(name): name = the node's name as the graph has it. Starts
+  //   the flash on the visible node of that name; returns true if it found
+  //   one. Only one node flashes at a time.
+  // BD_FLASH_STOP(): stops it and repaints the ordinary rings.
+  //
+  // What flashes is the white ring every node in view already wears
+  // (renderMembership): its width swells from the ordinary HALO_THIN to
+  // FLASH_WIDE and back, one full swell every FLASH_PERIOD_MS. Width, not
+  // colour. A reader who has asked their device for reduced motion gets a
+  // steady wide ring and no movement. It stops by itself after FLASH_MAX_MS.
+  const FLASH_WIDE      = 7;       // px, the ring at its widest
+  const FLASH_PERIOD_MS = 2200;    // one swell and back: under half a flash a second
+  const FLASH_MAX_MS    = 120000;
+  let flash = null;                // { node, timer, began }
+  window.BD_FLASH_STOP = () => {
+    if (!flash) return;
+    clearInterval(flash.timer);
+    flash = null;
+    try { renderMarks(); } catch (_) { /* the next view change repaints */ }
+  };
+  window.BD_FLASH_NODE = (name) => {
+    window.BD_FLASH_STOP();
+    let node = null;
     try {
-      if (lastReadNodeCy !== cy || !lastReadNodeId) return '';
-      const here = cy.getElementById(lastReadNodeId);
-      if (!here || !here.length) return '';
-      const e = here.connectedEdges('edge[type="CONTAINS"]').filter(x =>
-        x.source().id() === here.id() && x.visible() && x.target().visible() &&
-        (x.hasClass('reader-route') || !!x.data('route_strong'))).first();
-      if (!e || !e.length) return '';
-      const t = e.target();
-      return String(t.data('name') || t.data('title') || '').replace(/\s+/g, ' ').trim();
-    } catch (_) { return ''; }
+      node = cy.nodes(':visible').filter(n =>
+        String(n.data('name') || n.data('title') || '').replace(/\s+/g, ' ').trim() === name).first();
+    } catch (_) { node = null; }
+    if (!node || !node.length) return false;
+    const still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const paint = () => {
+      if (!flash) return;
+      const t = Date.now() - flash.began;
+      if (t > FLASH_MAX_MS || node.removed() || !node.visible()) { window.BD_FLASH_STOP(); return; }
+      // 0 .. 1 .. 0, smoothly.
+      const k = still ? 1 : (1 - Math.cos(2 * Math.PI * t / FLASH_PERIOD_MS)) / 2;
+      node.style({ 'outline-width': HALO_THIN + (FLASH_WIDE - HALO_THIN) * k,
+                   'outline-color': MARK_RING, 'outline-opacity': RING_LOCAL + (1 - RING_LOCAL) * k });
+    };
+    flash = { node, began: Date.now(), timer: setInterval(paint, still ? 1000 : 50) };
+    paint();
+    return true;
   };
 
 

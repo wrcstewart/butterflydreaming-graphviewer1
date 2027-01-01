@@ -208,8 +208,6 @@ function onNodeRead(e) {
 function offer() {
   state.timer = null;
   if (isDone() || curating() || !els.card.hidden) return;
-  // A hint about what to press next comes first (next_step_hints.js).
-  if (typeof window.BD_HINT_BUSY === 'function' && window.BD_HINT_BUSY()) return;
   const b = document.body.classList;
   if (b.contains('response-open') || b.contains('view-active')) return;
   openCard();

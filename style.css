@@ -17,7 +17,7 @@
      "css build (none — pre-marker)" while painting the NEW canary colour,
      which is a combination that cannot happen and so could only mean the
      property was not being read. The check caught its own installation.  */
-  --bd-css-build: "2027-01-01e";
+  --bd-css-build: "2027-01-01f";
   /* 2026-08-27 — BD's system gold, desaturated from #FFD700 (100 sat) to
      50. Designer feedback singled out the top-row buttons and the helper
      card header as the loudest thing on screen.
@@ -2281,7 +2281,7 @@ body.edit-active #sr-wrap-btn    { display: inline-block; }
   z-index: 10;
   background: rgba(0, 0, 0, 0.75);
   color: #fff;
-  border: 2px solid #27ae60;             /* CANARY — green (was red) */
+  border: 2px solid #2980b9;             /* CANARY — blue (was green) */
   border-radius: 0;
   font-family: sans-serif;
   font-size: 11px;
@@ -3815,7 +3815,7 @@ body.view-active > #copy-link-fallback { z-index: 70; }
      button carries the same colour, to be checked without leaving View. It
      rotates WITH the #copy-link-btn border, same commit, same hex. 1px, not
      2px: the view bar is measured to the pixel (see the note below). */
-  border: 1px solid #27ae60;             /* CANARY — green (was red) */
+  border: 1px solid #2980b9;             /* CANARY — blue (was green) */
   color: #d8d8d0;
   /* TWO LINES AND SMALLER TYPE, so the full name costs LESS width than the
      one-word version did: "Copy" at 10px is ~24px of glyphs against ~32px at
@@ -4308,34 +4308,3 @@ body.view-active #feedback-card { display: none; }
 #feedback-btn::before { content: ''; position: absolute; top: -10px; left: -3px; right: -3px; bottom: -8px; }
 @media (max-width: 767px) { #feedback-btn { left: 223px; } }
 body.view-active #feedback-btn { display: none; }
-
-/* WHAT TO DO NEXT — the hint box (next_step_hints.js). Directly under the
-   Back row (its `top` is set by the script from that row), over the top edge
-   of the graph; the one suggestion in full size, and under it one line
-   in smaller type. No buttons but the cross. */
-#next-hint {
-  position: fixed;
-  z-index: 44;
-  left: 50%;
-  top: 380px;
-  transform: translateX(-50%);
-  box-sizing: border-box;
-  width: min(360px, calc(100vw - 20px));
-  padding: 10px 34px 8px 12px;
-  background: #101014;
-  border: 2px solid #ffffff;
-  border-radius: 8px;
-  color: #ffffff;
-  font-family: sans-serif;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.8);
-}
-#next-hint[hidden], #next-hint [hidden] { display: none; }
-body.view-active #next-hint, body.response-open #next-hint { display: none; }
-#next-hint .nh-line { margin: 0 0 8px; font-size: 16px; font-weight: bold; line-height: 1.3; }
-#next-hint .nh-close {
-  position: absolute; top: 2px; right: 2px;
-  width: 30px; height: 30px; padding: 0;
-  background: none; border: 0; color: #ffffff;
-  font-size: 20px; line-height: 1; cursor: pointer;
-}
-#next-hint .nh-foot { margin: 0; font-size: 12px; line-height: 1.35; color: #d0d0d8; }

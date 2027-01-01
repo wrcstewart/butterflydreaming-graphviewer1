@@ -6,6 +6,14 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-01 — The hint boxes are gone; the suggested next node flashes slowly (BLUE, build 2027-01-01f)
+
+- **The author:** the hint boxes "don't really work very well. Please take them away. Instead let's try a slow flash of the border of the suggested next node or button". On trial at the first step only: Arriving, after ButterflyDreaming is pressed.
+- **`next_step_hints.js`**: the box and its lines are removed. What is left is a table of node to next node (one entry) and the timing: 5 seconds after the node is opened, once per browser. `?hints=1` still forgets what was shown.
+- **`viewer.js`**: `window.BD_FLASH_NODE(name)` and `window.BD_FLASH_STOP()`. The white ring the node already wears swells from 0.8 px to 7 px and back every 2.2 seconds. Width, not colour; a steady wide ring for a reader who has asked for reduced motion. `BD_THICK_ARROW_TARGET` is removed with the box.
+- **`style.css`**, **`feedback_card.js`**: the box's styles and the card's wait for it are removed.
+- **Checked** in a headless browser at phone size: ring ordinary at 3 s, swelling and thinning from 5 s (4.8, 7.0, 3.9, 0.8, 3.0 px at half-second steps), ordinary rings back once Arriving is pressed; seen in a picture near its widest. Not tried on a real phone.
+
 ## 2027-01-01 — The hint box offers one suggestion, and has no buttons (RED, build 2027-01-01d)
 
 - **The author:** no Back button on the hint box; one suggestion only; beneath it, that any other visible node or BACK 1 or BACK 2 will do; and "the suggestion will be the thick arrow if there is one".
