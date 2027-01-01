@@ -765,6 +765,19 @@ app.get('/x', (req, res) => {
   res.sendFile(require('path').join(__dirname, 'x.html'));
 });
 
+// /alive — the one-word answer the .org landing page asks for (2027-01-01).
+// That page is served by GitHub, not by this Mac, so it can tell a visitor
+// when BD is unreachable: its script fetches this and, on failure, shows
+// "Short maintenance disconnection". The CORS header is what makes the test
+// honest: when this server or the tunnel is down, Cloudflare answers with its
+// own error page, which carries no such header, so the page's fetch FAILS
+// instead of mistaking an error page for BD. Nothing is read or written here.
+app.get('/alive', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.type('text/plain').send('ok');
+});
+
 // /qr — a QR code for any BD URL, defaulting to the headset check. Opened on a
 // Mac or a phone and LOOKED AT through a headset's passthrough, which on a
 // Quest is the quickest way to get a page open. See qr.html for why that is

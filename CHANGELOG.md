@@ -6,6 +6,15 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-01 — The landing page can tell when BD is unreachable (server only; canaries unchanged, BLUE, build 2026-12-31b)
+
+- **The author** asked whether the .org page could check BD and say so when it is offline, without overriding a planned-maintenance note.
+- **`server.js`**: a new route `/alive` answers `ok` with a CORS header and no caching. It reads and writes nothing.
+- **The landing page** (its own repository) asks that route when it opens, twice before deciding. If BD cannot be reached, the connection line reads "Short maintenance disconnection. Please try again soon." and the dot changes state. The check runs only while the line is in its normal state, so a note written by hand stays.
+- **Checked:** the route through the public address; the page in three cases on a local copy (BD up, route unreachable, a planned note showing). **Not checked:** a real outage.
+
+---
+
 ## 2026-12-31 — A day count of connection sessions (server only; canaries unchanged, BLUE, build 2026-12-31b)
 
 - **The author** asked for a file recording the number of connection sessions against the date, with no other detail, leaving out his own connections from the house.
