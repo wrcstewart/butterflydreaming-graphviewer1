@@ -2615,7 +2615,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2027-01-02h' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2027-01-02i' };
 
 let bdViewTitleText = '';
 
@@ -9017,12 +9017,22 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     const ids = new Set(state.ids);
     lastParentNode = state.parent;
     activeNodeId = null;
-    cy.elements().hide();
-    scheduleMarkRepaint();   // §5 — survive this view change
-    cy.elements().filter(el => ids.has(el.id())).show();
-    runLayout(cy, lastParentNode);
-    updateBackBtn();
     const dest = state.chipNode || state.parent;
+    // 2027-01-02 — A TITLE VIEW IS REBUILT, not replayed (see
+    // handleTitlePageTap): a title page that was the focus of the saved view
+    // and has parts was showing its whole work in the grid.
+    const titleView = !!(dest && dest.length && dest.data('type') === 'TextNode' &&
+      dest.data('section_title') && ids.has(dest.id()) &&
+      dest.connectedEdges('[type="PART_OF"]').length > 0);
+    if (titleView) {
+      handleTitlePageTap(dest, { restoring: true });
+    } else {
+      cy.elements().hide();
+      scheduleMarkRepaint();   // §5 — survive this view change
+      cy.elements().filter(el => ids.has(el.id())).show();
+      runLayout(cy, lastParentNode);
+    }
+    updateBackBtn();
     if (dest && dest.length) {
       const ptype = dest.data('type');
       if (ptype === 'Entry' || ptype === 'Family' || ptype === 'Cluster' || ptype === 'TextNode') addYouChip(dest);
@@ -9265,6 +9275,12 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
           .some(c => c.id() === lastClusterNode.id()));
 
     if (!ctxValid) {
+      // 2027-01-02 — AND THE CLUSTER IS CANCELLED, not merely left out (the
+      // author's decision): "the cluster lasts until you open something that
+      // is not in it". Left remembered, it came back at the next work that
+      // did have parts in it, a theme the reader had long since left.
+      lastClusterNode = null;
+      currentClusterColour = null;
       // 2026-08-31 — no cluster context, so this is someone ENTERING THE WORK
       // (from the Gateways hub, typically). Show the way IN: the gateway and its
       // title page, which is its single CHILD.
@@ -9653,7 +9669,13 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     updateEditorBar();
   }
 
-  function handleTitlePageTap(titlePage) {
+  // `opts.restoring` (2027-01-02): BACK is returning to this view. The view is
+  // rebuilt here, not replayed from the saved list of what was visible: the
+  // replay put the parts back without their grid, their sizes or the
+  // cluster's colouring (exitSnakeView strips those, and the list holds only
+  // ids). Nothing is pushed on the history, since this is a step back.
+  function handleTitlePageTap(titlePage, opts) {
+    const restoring = !!(opts && opts.restoring);
     // 2027-01-02 — THE GATEWAY VIEW'S TOP PAIR MUST NOT LEAK IN HERE. This
     // view builder was the one that did not clear it ("cleared by every
     // other view builder", at the declaration). So a title pressed STRAIGHT
@@ -9692,11 +9714,12 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
       const cid = clusterNode.id();
       const any = parts.some(n => n.outgoers('edge[type="CLUSTER_REL"]')
         .some(e => e.target().id() === cid));
-      if (!any) clusterNode = null;
+      // Cancelled, not merely left out: see handleGatewayClick.
+      if (!any) { clusterNode = null; lastClusterNode = null; currentClusterColour = null; }
     }
 
     exitSnakeView();
-    saveState();
+    if (!restoring) saveState();
     activeNodeId = titlePage.id();
     cy.elements().hide();
     scheduleMarkRepaint();   // §5 — survive this view change

@@ -6,6 +6,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-02 — The dominant cluster: cancelled when a work outside it is opened; BACK rebuilds the title view (GREEN, build 2027-01-02i)
+
+- **The rule, agreed with the author:** the cluster a reader pressed lasts through gateway, title and sections, and is cancelled when they open something that is not in it. Until now a gateway or title with nothing in the cluster only left it out of the picture; it was still remembered and came back at the next work that had parts in it. `handleGatewayClick` and `handleTitlePageTap` now clear it.
+- **BACK to a title view** put the parts back without their grid, sizes or the cluster's colouring, because the saved view is a list of ids and leaving the view strips the styling. `restoreState` now rebuilds the view through `handleTitlePageTap(dest, { restoring: true })`, which pushes nothing on the history.
+- **Checked** at desktop size: title, section 8, BACK gives 81 parts in 10 rows with 11 coloured and the cluster in the row; opening Leaves of Grass (nothing in Water/Reflection) and then the Tao Te Ching again gives the plain gateway view and a title view with no cluster.
+
 ## 2027-01-02 — The remembered cluster is forgotten on leaving the cluster-to-work chain (RED, build 2027-01-02h)
 
 - **Reported by the author:** a work reached through a cluster, then Quick Gateways, then a work again "still remembers the former cluster".
