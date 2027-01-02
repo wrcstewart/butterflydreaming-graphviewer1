@@ -6,6 +6,15 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-02 — A gateway shows titles only; the row of a work is joined by brighter straight lines (GREEN, build 2027-01-02l)
+
+- **The author's decision, for clarity of operation:** a cluster shows gateways, a gateway shows titles, a title shows the parts. A gateway opened through a cluster no longer shows the work's passages in that cluster; they are found in the title's tableau, coloured. It shows the cluster, the gateway and only the titles that have a part in the cluster (his choice). A module gateway, which has no titles, shows its own nodes as before.
+- **One row:** cluster, gateway, title, as in the title view; several titles stand in a column where the one would be. `handleGatewayClick` now builds this from the graph in the page (the database query it made is gone) with a preset layout. `gatewayTopPair` is no longer set by anything.
+- **The lines** (`edge.row-edge`, `markRowEdges`): gateway to cluster and gateway to each title, straight, light grey, opacity 0.9, in the gateway view (with or without a cluster) and the title view. The gateway-to-cluster link is otherwise drawn invisible; in the title view it is what shows why the cluster is there, since no title is itself joined to a cluster. Kept bright against the word-cloud look by a rule placed after it.
+- **BACK to a gateway view** rebuilds it through `handleGatewayClick(dest, { restoring: true })`, as a title view already was.
+- **The first-time Helper card** lost its last sentence ("Or click the black text node directly ..."), which described the passages this view no longer shows.
+- **Checked** at desktop and phone size: Tao Te Ching through Water/Reflection (cluster, gateway, one title in a row; title view with both lines; BACK returns the row), Thomas Hardy through Impermanence (four titles in a column), Kolam (module: its two nodes), Thomas Hardy from Quick Gateways (gateway and four titles, no cluster). Nothing off screen in any.
+
 ## 2027-01-02 — The cluster help line: one wording for every cluster (RED, build 2027-01-02k)
 
 - **The author's word:** no special cases. Every cluster's card opens "Any diamonds below are gateways to works reflecting the topic <cluster name>.", whether it has many gateways, one or none. The singular form and the no-line case of build j are gone.

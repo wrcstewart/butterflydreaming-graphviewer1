@@ -2615,7 +2615,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2027-01-02k' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2027-01-02l' };
 
 let bdViewTitleText = '';
 
@@ -5699,6 +5699,27 @@ function buildStyle() {
       }
     },
     {
+      // 2027-01-02 — THE ROW OF A WORK: cluster, gateway, title. The lines
+      // that join them in the gateway view and the title view, a little
+      // brighter than other lines and straight (the author: "show an edge
+      // from the gateway to the cluster ... make the edges a bit brighter, at
+      // least they are in a straight line"). The gateway-to-cluster link
+      // (CONTAINS_CLUSTER) is otherwise drawn invisible; this class is what
+      // shows it. Put on by markRowEdges(), taken off by exitSnakeView().
+      selector: 'edge.row-edge',
+      style: {
+        'opacity': 0.9,
+        'width': 1.5,
+        'line-style': 'solid',
+        'line-color': '#d0d4da',
+        'curve-style': 'straight',
+        'target-arrow-shape': 'none',
+        'source-arrow-shape': 'none',
+        'events': 'no',
+        'z-index': 26,
+      }
+    },
+    {
       selector: 'node[type="TextNode"][?section_title]',
       style: {
         // 2026-08-31 — an OCTAGON. cut-rectangle was too close to the passages:
@@ -5929,6 +5950,8 @@ function buildStyle() {
   const cloud = [{ selector: 'node.pred-node', style: { 'text-opacity': 0.4 } },   // the part before: see edge.pred-edge
                  { selector: 'edge.title-twin', style: { 'opacity': 0.01 } },   // see applySeqSignals
                  { selector: 'edge.cloud-hidden', style: { 'opacity': CLOUD_LINE_OPACITY } },
+                 // The row of a work keeps its brighter line to the cluster (see 'edge.row-edge').
+                 { selector: 'edge.row-edge.cloud-hidden', style: { 'opacity': 0.9 } },
                  // Beside a passage the cluster last entered is drawn like any other cluster.
                  { selector: 'node[type="Cluster"].active-cluster.active-cluster-quiet',
                    style: { 'width': 70, 'height': 34, 'text-max-width': '63px', 'font-size': '10px' } }];
@@ -9042,8 +9065,14 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     const titleView = !!(dest && dest.length && dest.data('type') === 'TextNode' &&
       dest.data('section_title') && ids.has(dest.id()) &&
       dest.connectedEdges('[type="PART_OF"]').length > 0);
+    // And a gateway view likewise (2027-01-02): its row and its lines are
+    // built by handleGatewayClick, not held in the list of ids.
+    const gatewayView = !!(dest && dest.length && dest.data('type') === 'TextNode' &&
+      dest.data('gateway') && ids.has(dest.id()));
     if (titleView) {
       handleTitlePageTap(dest, { restoring: true });
+    } else if (gatewayView) {
+      handleGatewayClick(dest, { restoring: true });
     } else {
       cy.elements().hide();
       scheduleMarkRepaint();   // §5 — survive this view change
@@ -9268,7 +9297,8 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     cluster.position({ x: midX + 105, y });   // the theme, right
   }
 
-  async function handleGatewayClick(node) {
+  async function handleGatewayClick(node, opts) {
+    const restoring = !!(opts && opts.restoring);   // a BACK: push nothing on the history
     gatewayTopPair = null;
     // 2026-08-27 — this used to read `if (!lastClusterNode)`, and that one
     // condition carried two faults the user found as "sometimes clicking a
@@ -9314,7 +9344,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
       // passages into the spine (handleTitlePageTap) — so gateway -> title ->
       // passages is the path, and this shows the first step of it.
       exitSnakeView();
-      saveState();
+      if (!restoring) saveState();
       activeNodeId = node.id();
       lastParentNode = node;
       cy.elements().hide();
@@ -9364,139 +9394,120 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
       // that are not in this view, and inventing a line to them would be a claim
       // the graph does not make.
       node.edgesWith(shown).show();
+      markRowEdges(node, null, shown);   // the same brighter line as with a cluster
       runLayout(cy, node);
       markReadNode(node, cy);
       return;
     }
 
+    // 2027-01-02 — THROUGH A CLUSTER, THE GATEWAY SHOWS TITLES ONLY (the
+    // author's decision, for "clarity of operation": a cluster shows
+    // gateways, a gateway shows titles, a title shows the parts). Until now
+    // this view also showed every passage of the work that belongs to the
+    // cluster; those are found in the title's tableau, coloured.
+    //
+    // WHICH titles: only those with a part in the cluster (his choice), so a
+    // reader who picked a theme is not shown every title of a collection.
+    // A module gateway has no titles: its own nodes in the cluster are shown,
+    // as before. Worked out from the graph in the page; the database query
+    // this used to make is gone, so the view is built at once.
+    const cluster = lastClusterNode;
     const work = node.data('source_text');
-    const clusterName = lastClusterNode.data('name');
-    let records;
-    try {
-      records = await safeQuery('gwClick',
-        'MATCH (n:TextNode {source_text: $work, gateway: false})-[r]->(c:Cluster {name: $clusterName}) ' +
-        'RETURN n, r',
-        { work, clusterName }
-      );
-    } catch (err) {
-      if (err.message === 'session_expired') showSessionExpired();
-      else console.error('[BD] Gateway click error:', err);
-      return;
-    }
-
-    const showIds = new Set([lastClusterNode.id(), node.id()]);
-    for (const rec of records) {
-      if (!rec.n) continue;
-      // stable_id_spec.md §6 — THE site the July 2026 attempt got wrong. It
-      // canonicalised at load time only, leaving this follow-up query speaking
-      // elementIds, so the two sources stopped agreeing. Using nodeId() here
-      // means load and follow-up mint the same identifier by construction.
-      const id = nodeId(rec.n);
-      showIds.add(id);
-      // Also include the title page (section_title node) connected via PART_OF
-      // so the user can tap it to enter snake view
-      const contentNode = cy.getElementById(id);
-      if (contentNode.length) {
-        contentNode.connectedEdges('[type="PART_OF"]').targets().forEach(tp => showIds.add(tp.id()));
-      }
-    }
+    const inCluster = work
+      ? cy.nodes('node[type="TextNode"]').filter(n =>
+          !n.data('gateway') && n.data('source_text') === work &&
+          n.edgesWith(cluster).length > 0)
+      : cy.collection();
+    let titles = cy.collection();
+    inCluster.forEach(n => {
+      titles = titles.union(n.data('section_title')
+        ? n
+        : n.connectedEdges('[type="PART_OF"]').targets());
+    });
+    let shown = titles.length ? titles : inCluster;
+    if (!shown.length) shown = node.outgoers('edge[type="CONTAINS_SECTION"]').targets();
+    shown = shown.sort((x, y) => (x.data('seq') || 0) - (y.data('seq') || 0));
 
     exitSnakeView();
-    saveState();
+    if (!restoring) saveState();
     activeNodeId = node.id();
     cy.elements().hide();
     scheduleMarkRepaint();   // §5 — survive this view change
-    showIds.forEach(id => { const el = cy.getElementById(id); if (el.length) el.show(); });
-    // Show every edge whose both endpoints are visible. Previously excluded
-    // CHILD explicitly — that created the "click gateway shows no arrow to
-    // its TextNodes but click a TextNode shows the arrow to its gateway"
-    // asymmetry. Consistent rule: if the relationship exists, show it.
-    //
-    // 2026-08-31 — WITH TWO EXCEPTIONS, because "show every relationship that
-    // exists" produced a moire of lines here rather than information.
-    //
-    // Every passage in this view links to the SAME cluster and to its own title
-    // page, so those two relationships are true of everything on screen: N
-    // passages give 2N lines converging on two points. A fact that holds for
-    // every node distinguishes none of them, and it is not what someone opening
-    // Thomas Hardy is prepared to look at.
-    //
-    // What survives is what varies: the gateway's link to the cluster, and to
-    // its sections. The passages sit as a field to browse.
-    //
-    // KEPT DELIBERATELY: all the passages, not only the titles. Showing titles
-    // alone would be tidier and is the obvious alternative — but then reading
-    // any passage means entering the spine and expanding one at a time, which
-    // is cumbersome, and you lose the ability to scan the set for content and
-    // for OTHER clusters at a glance. The field is worth the untidiness.
-    const HIDE_IN_GATEWAY_VIEW = new Set(['PART_OF', 'CLUSTER_REL']);
-    cy.edges().filter(e => {
-      if (!e.source().visible() || !e.target().visible()) return false;
-      const ty = e.data('type');
-      if (HIDE_IN_GATEWAY_VIEW.has(ty)) return false;
-      // 2026-08-31 — and no CHILD edge that TOUCHES a title.
-      //
-      // A title sits IN the sequence (Hardy's at seq 0, 5, 10, 13), so it has
-      // spine edges to the passages either side of it. Hiding those breaks the
-      // chain at each section boundary — and the BREAK is the signal. A gap
-      // where a title stands says "this section starts here" more plainly than a
-      // line into the title would, and costs nothing on screen.
-      //
-      // The seq arrows BETWEEN passages stay: they are the reading order, and
-      // their discontinuity is what makes the boundary legible.
-      if (ty === 'CHILD' &&
-          (e.source().data('section_title') || e.target().data('section_title'))) return false;
-      return true;
-    }).show();
-    lastParentNode = lastClusterNode;
+    cluster.show();
+    node.show();
+    shown.show();
+    // The lines: gateway to cluster, gateway to each title. Both are links
+    // the graph holds, so every node here is joined to the gateway pressed.
+    markRowEdges(node, cluster, shown);
+    lastParentNode = cluster;
 
-    // 2026-08-31 — put the GATEWAY and the CLUSTER above everything else, so the
-    // view reads downward: the work and the theme at the top, their sections and
-    // passages beneath.
-    //
-    // Done AFTER layoutstop rather than by constraining the layout. fcose's
-    // relativePlacementConstraint pins an exact offset and flattens every node
-    // sharing an anchor into one row — the fault that took two days over the
-    // gateway row — and a preset only moves what it is given, leaving everything
-    // else where it was. Laying out normally and then shifting two nodes is both
-    // simpler and immune to that.
-    //
-    // Positioned against the CONTENT's bounding box, not the canvas: a view laid
-    // out to the panel width sits in the middle of a wide window, and using
-    // cy.extent() would strand these two at the top corners.
-    // 2026-08-31 — remembered, and re-applied on EVERY layoutstop while this
-    // view stands, rather than once.
-    //
-    // cy.one() was racy: a layout already in flight when this view is built
-    // fires its own layoutstop first and consumes the handler, so the placement
-    // ran against the OLD arrangement and the real layout then moved everything
-    // on top of it. That is "whatever runs last decides" again, and registering
-    // once cannot win it. Re-applying is immune to how many layouts run, and in
-    // what order.
-    gatewayTopPair = { gw: node, cluster: lastClusterNode };
-    STAR_FOR = node;                 // the gateway's star, not the cluster's
-    runLayout(cy, lastClusterNode);
+    // ONE ROW, the same as the title view's: cluster, gateway, title. With
+    // several titles they stand in a column (six to a column) where the one
+    // title would be, so the row still reads left to right.
+    const positions = {};
+    const STEP_X = 215, STEP_Y = 50, PER_COL = 6;
+    positions[cluster.id()] = { x: 0, y: 0 };
+    positions[node.id()]    = { x: STEP_X, y: 0 };
+    shown.forEach((t, i) => {
+      const col = Math.floor(i / PER_COL), row = i % PER_COL;
+      const inThisCol = Math.min(PER_COL, shown.length - col * PER_COL);
+      positions[t.id()] = { x: STEP_X * 2 + col * 140,
+                            y: (row - (inThisCol - 1) / 2) * STEP_Y };
+    });
+    // The gateway's responses star, if it has one: above the gateway.
+    showResponsesStar(node).forEach((star, i) => {
+      positions[star.id()] = { x: STEP_X - i * 64, y: -70 };
+    });
+    cy.layout({
+      name: 'preset',
+      positions,
+      animate: true,
+      animationDuration: 400,
+      fit: true,
+      padding: fitPadding(cy, 50),
+    }).run();
 
-    // 2026-07-31 — first-time helper: user just arrived at the title-node
-    // + text-node layout for the first time this session; orient them.
+    // 2026-07-31 — first-time helper: user just arrived at a view with a
+    // title node for the first time this session; orient them.
     //
     // 2026-11-12 — ONLY when this view actually holds a grey title node. A
     // module gateway (ShanShui, Kolam3D…) has none, so the card described
     // nodes that were not there — and was spoken. Not shown there, the flag
     // stays false, so the first real text work still gets it.
+    // 2027-01-02 — its last sentence ("Or click the black text node
+    // directly ...") went with the passages this view no longer shows.
     const viewHasTitle = cy.nodes(':visible').some(n => n.data('section_title') === true);
-    if (!gatewayHelperShown && viewHasTitle) {
+    if (!gatewayHelperShown && viewHasTitle && !restoring) {
       prependSystemCard(
         'The grey nodes are title nodes — click once to see any ' +
         'comments on the particular work and again to see the complete ' +
-        'work divided into parts. Or click the black text node directly ' +
-        'to view a particularly relevant section.'
+        'work divided into parts.'
       );
       gatewayHelperShown = true;
     }
   }
 
+  // The lines of a work's row (see the 'edge.row-edge' style): the gateway's
+  // link to the cluster, when there is one, and one link to each title (or
+  // other node) given. `gw`: the gateway node. `cluster`: the cluster node
+  // or null. `others`: a collection of nodes shown with the gateway.
+  function markRowEdges(gw, cluster, others) {
+    if (!gw || !gw.length) return;
+    let es = cy.collection();
+    if (cluster && cluster.length) {
+      es = es.union(gw.edgesWith(cluster).filter('[type="CONTAINS_CLUSTER"]').first());
+    }
+    if (others && others.length) others.forEach(t => {
+      const all = gw.edgesWith(t);
+      const sec = all.filter('[type="CONTAINS_SECTION"]');
+      es = es.union((sec.length ? sec : all).first());   // one line, not two
+    });
+    es.addClass('row-edge');
+    es.show();
+  }
+
   function exitSnakeView() {
+    cy.$('edge.row-edge').removeClass('row-edge');
     cy.$('.snake-section').forEach(n => {
       n.removeClass('snake-section');
       n.removeStyle('background-color background-opacity width height font-size text-valign text-margin-y border-width border-color border-opacity');
@@ -9753,6 +9764,11 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
       ? cy.nodes('[type="TextNode"][?gateway]').filter(n => n.data('source_text') === workText).first()
       : null;
     if (gatewayNode && gatewayNode.length) gatewayNode.show();
+    // 2027-01-02 — the row's lines: gateway to cluster and gateway to title.
+    // The cluster is not joined to the title itself, so the line through the
+    // gateway is what shows why it is here (the author's decision). Not while
+    // the curator is assigning parts: that layout has no row.
+    if (!clusterEditActive()) markRowEdges(gatewayNode, clusterNode, titlePage);
 
     const count    = parts.length;
     const cols     = Math.min(15, Math.max(5, Math.round(Math.sqrt(count))));
