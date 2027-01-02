@@ -6,6 +6,15 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-02 — Arrows on the first path; no flashing borders; reading-time wait restored (RED, build 2027-01-02e)
+
+- **The author:** the arrow is "much better so remove all flashing borders and put in the flashing suggestion arrow on the earlier nodes ie up as far as Paths where there are too many choices to make an arrow sensible - revert the timing to the read estimate value as before".
+- **`viewer.js`**: `BD_FLASH_NEXT({ name })` flashes only the arrow from the node being read to the named node. The ring flash and the working-out by sort of node are removed.
+- **`next_step_hints.js`**: the table is ButterflyDreaming, Arriving, Settling, Settling Meditation (to Paths), Information, Aims, Methods. Other nodes get the heading flash only. `TEST_WAIT_S` is null again, so the wait is the reading time.
+- **`style.css`**: the flash on a control's edge (VIEW) is removed.
+- An already thick arrow gains at most 4 px (three times its width was 10.8 px at Aims).
+- **Checked** in a headless browser at phone size on both routes: an arrow flashed at each of the seven nodes; none from Paths down to a section; no ring and no VIEW edge flashed anywhere. Not tried on a real phone.
+
 ## 2027-01-02 — For testing: the suggestion starts 5 seconds after a node is opened (BLUE, build 2027-01-02d)
 
 - `next_step_hints.js`: `TEST_WAIT_S = 5` bypasses the reading-time wait. `null` restores it.

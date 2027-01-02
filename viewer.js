@@ -2615,7 +2615,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2027-01-02d' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2027-01-02e' };
 
 let bdViewTitleText = '';
 
@@ -7219,117 +7219,71 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     openNodeAsTap(target, { fresh: true });
   });
 
-  // WHAT TO DO NEXT (2027-01-01) — the suggested next node is shown by a SLOW
-  // FLASH of its ring (the author: the hint boxes "don't really work very
-  // well ... let's try a slow flash of the border of the suggested next
-  // node"). next_step_hints.js says which node and when; this draws it.
+  // WHAT TO DO NEXT — the suggested next node is shown by a SLOW FLASH OF THE
+  // ARROW that leads to it. next_step_hints.js says which node and when;
+  // this draws it.
   //
-  // BD_FLASH_STOP(): stops it and repaints the ordinary rings.
+  // How it came to be the arrow (the author, 2027-01-01 and 02): first boxes
+  // of words ("don't really work very well"), then the RING of the suggested
+  // node swelling. The ring worked "less well" than the heading's flash and
+  // the two did "not work well together: the first says you are here, the
+  // second this might be where you wish to go ... try flashing the actual
+  // arrow to it". The arrow was "much better": "remove all flashing
+  // borders". So no node's ring and no control's edge flashes now.
   //
-  // What flashes is the white ring every node in view already wears
-  // (renderMembership): its width swells from the ordinary HALO_THIN to
-  // FLASH_WIDE and back (FLASH_SWELL_MS), once every FLASH_PERIOD_MS, at rest between. Width, not
-  // colour. A reader who has asked their device for reduced motion gets a
-  // steady wide ring and no movement. It stops by itself after FLASH_MAX_MS.
-  const FLASH_WIDE      = 3.5;     // px, the ring at its widest (7 at first; the author: "more subtle")
+  // BD_FLASH_NEXT({ name }): name = the suggested node's name, as the graph
+  //   has it. If that node is on screen and a line on screen joins it to the
+  //   node being read, the line swells: FLASH_ARROW_MUL times its own width
+  //   (at most FLASH_ARROW_ADD wider), and fully opaque, at the peak; FLASH_SWELL_MS up and back, once every
+  //   FLASH_PERIOD_MS, at rest between. Returns true if it started. A reader
+  //   who has asked their device for reduced motion gets a steady wide line.
+  //   It stops by itself after FLASH_MAX_MS. One suggestion at a time.
+  // BD_FLASH_STOP(): stops it and gives the line back its own width.
+  const FLASH_ARROW_MUL = 3;       // the arrow at its widest: this many times its own width
+  const FLASH_ARROW_ADD = 4;       // px; and never more than this much wider
   const FLASH_PERIOD_MS = 5000;    // one swell in every 5 seconds (the author: "only once in every 5 seconds")
-  const FLASH_SWELL_MS  = 1600;    // the swell and back; the ring rests for the remainder
+  const FLASH_SWELL_MS  = 1600;    // the swell and back; the line rests for the remainder
   const FLASH_MAX_MS    = 120000;
-  const FLASH_ARROW_MUL = 3;       // an arrow at its widest: this many times its own width
-  let flash = null;                // { nodes, edges, timer, began }
+  let flash = null;                // { edges, timer, began }
   window.BD_FLASH_STOP = () => {
     if (!flash) return;
     clearInterval(flash.timer);
-    try { if (flash.edges) flash.edges.removeStyle('width opacity'); } catch (_) {}
+    try { flash.edges.removeStyle('width opacity'); } catch (_) {}
     flash = null;
-    try { renderMarks(); } catch (_) { /* the next view change repaints */ }
-  };
-  // BD_FLASH_NEXT({ name, kind }): works out what to suggest from the node
-  //   being read, and starts the flash on it. Returns true if it found
-  //   something. In order:
-  //   1. `name` (optional): the visible node of that name, as the graph has
-  //      it. The author's own script for the first path (next_step_hints.js).
-  //   2. The authored thick arrow leaving the node being read: an out-edge
-  //      carrying `reader_route` (class .reader-route while its source is
-  //      centred) or `route_strong`, on screen. The author: "the suggestion
-  //      will be the thick arrow if there is one".
-  //   3. By `kind`, the sort of node being read (as in the bd:node-read
-  //      event), following the author's script of 2027-01-01:
-  //        'cluster' -> every Gateway on screen ("press a Gateway to seek a text")
-  //        'gateway' -> every title node on screen (the octagons)
-  //        'title'   -> the lowest-numbered section on screen
-  //        'section' -> where the dotted arrow (edge.seq-edge) leads
-  //   Several nodes may flash together (the gateways of a cluster).
-  const flashTargets = (want) => {
-    const none = cy.collection();
-    if (lastReadNodeCy !== cy || !lastReadNodeId) return none;
-    const here = cy.getElementById(lastReadNodeId);
-    if (!here || !here.length) return none;
-    const shown = cy.nodes(':visible').filter(n => n.id() !== here.id());
-    const nameOf = (n) => String(n.data('name') || n.data('title') || '').replace(/\s+/g, ' ').trim();
-    if (want && want.name) return shown.filter(n => nameOf(n) === want.name).first();
-    const thick = here.connectedEdges('edge[type="CONTAINS"]').filter(x =>
-      x.source().id() === here.id() && x.visible() && x.target().visible() &&
-      (x.hasClass('reader-route') || !!x.data('route_strong'))).first();
-    if (thick && thick.length) return thick.target();
-    const seed = (n) => n.data('type') === 'TextNode' && n.data('source') === 'seed' && !n.data('hasModuleScript');
-    const kind = (want && want.kind) || '';
-    if (kind === 'cluster') return shown.filter(n => seed(n) && !!n.data('gateway'));
-    if (kind === 'gateway') return shown.filter(n => seed(n) && !!n.data('section_title'));
-    if (kind === 'title') {
-      const parts = shown.filter(n => seed(n) && !n.data('gateway') && !n.data('section_title') &&
-        typeof n.data('seq') === 'number' && n.data('seq') >= 0);
-      return parts.length ? parts.min(n => n.data('seq')).ele : none;
-    }
-    if (kind === 'section') {
-      const on = here.connectedEdges('edge.seq-edge').filter(x =>
-        x.source().id() === here.id() && x.visible() && x.target().visible()).first();
-      return (on && on.length) ? on.target() : none;
-    }
-    return none;
   };
   window.BD_FLASH_NEXT = (want) => {
     window.BD_FLASH_STOP();
-    let nodes = null;
-    try { nodes = flashTargets(want || {}); } catch (_) { nodes = null; }
-    if (!nodes || !nodes.length) return false;
-    // THE ARROW, NOT THE NODE (`want.arrow`; the author, 2027-01-02: the
-    // heading says "you are here", the ring "this might be where you wish
-    // to go", and the two "do not work well together ... try flashing the
-    // actual arrow to it"). The line from the node being read to the
-    // suggested node swells instead of that node's ring: FLASH_ARROW_MUL
-    // times its own width, and fully opaque, at the peak. Where no line on
-    // screen joins the two, the ring is used as before.
-    let edges = null, edgeW = 0, edgeO = 1;
-    if (want && want.arrow) {
-      try {
-        const here = cy.getElementById(lastReadNodeId);
-        edges = here.edgesWith(nodes).filter(x => x.visible());
-        if (edges.length) {
-          edgeW = parseFloat(edges.first().style('width')) || 1;
-          edgeO = parseFloat(edges.first().style('opacity'));
-          if (!(edgeO >= 0)) edgeO = 1;
-        } else edges = null;
-      } catch (_) { edges = null; }
-    }
+    let edges = null, edgeW = 1, edgeO = 1;
+    try {
+      const name = String((want && want.name) || '');
+      if (!name || lastReadNodeCy !== cy || !lastReadNodeId) return false;
+      const here = cy.getElementById(lastReadNodeId);
+      if (!here || !here.length) return false;
+      const target = cy.nodes(':visible').filter(n => n.id() !== here.id() &&
+        String(n.data('name') || n.data('title') || '').replace(/\s+/g, ' ').trim() === name).first();
+      if (!target || !target.length) return false;
+      edges = here.edgesWith(target).filter(x => x.visible());
+      if (!edges.length) return false;
+      edgeW = parseFloat(edges.first().style('width')) || 1;
+      edgeO = parseFloat(edges.first().style('opacity'));
+      if (!(edgeO >= 0)) edgeO = 1;
+    } catch (_) { return false; }
+    // An arrow that is already thick (an authored route) gains no more than
+    // FLASH_ARROW_ADD: three times its width was very fat (10.8 px at Aims).
+    const peakW = Math.min(edgeW * FLASH_ARROW_MUL, edgeW + FLASH_ARROW_ADD);
     const still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const paint = () => {
       if (!flash) return;
       const t = Date.now() - flash.began;
-      const live = nodes.filter(n => !n.removed() && n.visible());
+      const live = edges.filter(x => !x.removed() && x.visible());
       if (t > FLASH_MAX_MS || !live.length) { window.BD_FLASH_STOP(); return; }
       // 0 .. 1 .. 0, smoothly, then at rest for the remainder of the period.
       const u = t % FLASH_PERIOD_MS;
       const k = still ? 1 : (u < FLASH_SWELL_MS ? (1 - Math.cos(2 * Math.PI * u / FLASH_SWELL_MS)) / 2 : 0);
-      if (edges) {
-        cy.batch(() => edges.style({ 'width': edgeW * (1 + (FLASH_ARROW_MUL - 1) * k),
-                                     'opacity': edgeO + (1 - edgeO) * k }));
-        return;
-      }
-      cy.batch(() => live.style({ 'outline-width': HALO_THIN + (FLASH_WIDE - HALO_THIN) * k,
-                   'outline-color': MARK_RING, 'outline-opacity': RING_LOCAL + (1 - RING_LOCAL) * k }));
+      cy.batch(() => live.style({ 'width': edgeW + (peakW - edgeW) * k,
+                                  'opacity': edgeO + (1 - edgeO) * k }));
     };
-    flash = { nodes, edges, began: Date.now(), timer: setInterval(paint, still ? 1000 : 50) };
+    flash = { edges, began: Date.now(), timer: setInterval(paint, still ? 1000 : 50) };
     paint();
     return true;
   };
