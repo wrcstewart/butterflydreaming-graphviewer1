@@ -35,7 +35,7 @@
 // HOW IT MEETS THE REST OF BD:
 //   bd:node-read        (document event, raised by viewer.js)
 //                       { uuid, name, primed, kind, words }
-//   window.BD_FLASH_NEXT({ name, kind })   viewer.js: start the slow flash
+//   window.BD_FLASH_NEXT({ name, kind, arrow })   viewer.js: start the slow flash
 //                           on what is suggested; true if there was something.
 //   window.BD_FLASH_STOP()       viewer.js: stop it.
 //   .hint-flash  (style.css)     the same slow swell on a control's edge.
@@ -62,6 +62,14 @@ const NEXT = {
   'Information':       'Aims',
   'Aims':              'Methods',
   'Methods':           'Transpersonal Experience',
+};
+// ON TRIAL (the author, 2027-01-02): the ring of the suggested node works
+// "less well" than the heading, and the two "do not work well together ...
+// try flashing the actual arrow to it. Try on Arriving to start with". At
+// the nodes listed here the ARROW to the suggested node swells, not that
+// node's ring.
+const ARROWS = {
+  'ButterflyDreaming': true,
 };
 // Node -> the id of the CONTROL to press next.
 const CONTROLS = {
@@ -123,7 +131,8 @@ function begin(d, key, tries = 0) {
     if (c && c.getBoundingClientRect().width > 0) { c.classList.add('hint-flash'); state.control = c; made = true; }
   } else if (typeof window.BD_FLASH_NEXT === 'function') {
     const named = Object.prototype.hasOwnProperty.call(NEXT, name) ? NEXT[name] : '';
-    made = window.BD_FLASH_NEXT({ name: named, kind: d.kind || '' });
+    const arrow = Object.prototype.hasOwnProperty.call(ARROWS, name);
+    made = window.BD_FLASH_NEXT({ name: named, kind: d.kind || '', arrow });
     // The script's node is not on the screen: fall back to the arrows and the sort.
     if (!made && named) made = window.BD_FLASH_NEXT({ kind: d.kind || '' });
   }

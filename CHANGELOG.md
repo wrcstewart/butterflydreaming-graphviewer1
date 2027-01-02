@@ -6,6 +6,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-02 — On trial: the arrow to Arriving swells, not Arriving's ring (GREEN, build 2027-01-02c)
+
+- **The author:** the heading flash "works well", the flashing next node "less well", and "they do not work well together: the first says you are here, the second this might be where you wish to go ... try flashing the actual arrow to it. Try on Arriving to start with".
+- **`viewer.js`**: `BD_FLASH_NEXT` takes `arrow`; the line from the node being read to the suggested node swells to three times its width, on the same timing as the ring. **`next_step_hints.js`**: table `ARROWS`, holding ButterflyDreaming only. Every other node is unchanged.
+- **Checked** in a headless browser at phone size: arrow 1.8 px at rest, 5.3 px at the peak, back to 1.8 px; Arriving's ring unchanged throughout; seen in a picture near the peak.
+
 ## 2027-01-02 — Development notice: "if you wish" added (RED, build 2027-01-02b)
 
 - Now: "Please use the FEEDBACK button at the bottom of the main window if you wish to anonymously send us some feedback."

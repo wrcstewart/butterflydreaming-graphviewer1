@@ -2615,7 +2615,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2027-01-02b' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2027-01-02c' };
 
 let bdViewTitleText = '';
 
@@ -7235,10 +7235,12 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
   const FLASH_PERIOD_MS = 5000;    // one swell in every 5 seconds (the author: "only once in every 5 seconds")
   const FLASH_SWELL_MS  = 1600;    // the swell and back; the ring rests for the remainder
   const FLASH_MAX_MS    = 120000;
-  let flash = null;                // { nodes, timer, began }
+  const FLASH_ARROW_MUL = 3;       // an arrow at its widest: this many times its own width
+  let flash = null;                // { nodes, edges, timer, began }
   window.BD_FLASH_STOP = () => {
     if (!flash) return;
     clearInterval(flash.timer);
+    try { if (flash.edges) flash.edges.removeStyle('width opacity'); } catch (_) {}
     flash = null;
     try { renderMarks(); } catch (_) { /* the next view change repaints */ }
   };
@@ -7291,6 +7293,25 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     let nodes = null;
     try { nodes = flashTargets(want || {}); } catch (_) { nodes = null; }
     if (!nodes || !nodes.length) return false;
+    // THE ARROW, NOT THE NODE (`want.arrow`; the author, 2027-01-02: the
+    // heading says "you are here", the ring "this might be where you wish
+    // to go", and the two "do not work well together ... try flashing the
+    // actual arrow to it"). The line from the node being read to the
+    // suggested node swells instead of that node's ring: FLASH_ARROW_MUL
+    // times its own width, and fully opaque, at the peak. Where no line on
+    // screen joins the two, the ring is used as before.
+    let edges = null, edgeW = 0, edgeO = 1;
+    if (want && want.arrow) {
+      try {
+        const here = cy.getElementById(lastReadNodeId);
+        edges = here.edgesWith(nodes).filter(x => x.visible());
+        if (edges.length) {
+          edgeW = parseFloat(edges.first().style('width')) || 1;
+          edgeO = parseFloat(edges.first().style('opacity'));
+          if (!(edgeO >= 0)) edgeO = 1;
+        } else edges = null;
+      } catch (_) { edges = null; }
+    }
     const still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const paint = () => {
       if (!flash) return;
@@ -7300,10 +7321,15 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
       // 0 .. 1 .. 0, smoothly, then at rest for the remainder of the period.
       const u = t % FLASH_PERIOD_MS;
       const k = still ? 1 : (u < FLASH_SWELL_MS ? (1 - Math.cos(2 * Math.PI * u / FLASH_SWELL_MS)) / 2 : 0);
+      if (edges) {
+        cy.batch(() => edges.style({ 'width': edgeW * (1 + (FLASH_ARROW_MUL - 1) * k),
+                                     'opacity': edgeO + (1 - edgeO) * k }));
+        return;
+      }
       cy.batch(() => live.style({ 'outline-width': HALO_THIN + (FLASH_WIDE - HALO_THIN) * k,
                    'outline-color': MARK_RING, 'outline-opacity': RING_LOCAL + (1 - RING_LOCAL) * k }));
     };
-    flash = { nodes, began: Date.now(), timer: setInterval(paint, still ? 1000 : 50) };
+    flash = { nodes, edges, began: Date.now(), timer: setInterval(paint, still ? 1000 : 50) };
     paint();
     return true;
   };
