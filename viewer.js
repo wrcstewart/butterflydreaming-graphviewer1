@@ -2615,7 +2615,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2027-01-02i' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2027-01-02j' };
 
 let bdViewTitleText = '';
 
@@ -7958,10 +7958,31 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
       // it beside the response. So a hub has no text, does not fall back to
       // its name, and the empty branch below inserts nothing for it.
       const isHub = !!node.data('hub_kind');
+      // 2027-01-02 — A CLUSTER'S CARD OPENS WITH A LINE OF HELP (the author:
+      // "the first line of the script should say for every cluster ..."). It
+      // says what the diamonds under the cluster are, by the cluster's own
+      // name. Made here and not stored: a new or renamed cluster has it at
+      // once, and the stored text stays the cluster's own description, which
+      // follows on the next line. Browse only: Create shows the script as it
+      // is stored. A cluster with no gateway gets no line (nothing is below).
+      // Not added twice if a stored text already opens with it.
+      let clusterHelp = '';
+      if (type === 'Cluster' && bdViewMode !== 'create') {
+        const nGw = node.incomers('edge[type="CONTAINS_CLUSTER"]').length;
+        const cName = String(node.data('name') || node.data('label') || '').replace(/\s+/g, ' ').trim();
+        if (nGw > 0 && cName) {
+          clusterHelp = (nGw === 1
+            ? 'The diamond below is the gateway to a work reflecting the topic '
+            : 'The diamonds below are the gateways to works reflecting the topic ') + cName + '.';
+        }
+      }
+      const ownProse = nodeProse(fullText) || '';
       const rawText  = isHub ? ''
         : (bdViewMode === 'create')
         ? fullText
-        : (nodeProse(fullText) || node.data('name') || node.data('label') || '');
+        : clusterHelp
+        ? (ownProse.startsWith(clusterHelp) ? ownProse : clusterHelp + (ownProse ? '\n' + ownProse : ''))
+        : (ownProse || node.data('name') || node.data('label') || '');
       const chunks = splitNodeChunks(rawText);   // → [{body, hint}, …]
       const desc   = hasNavDescendants(node);
       // `nav` drives the tap AND the hint together, so a childless cluster

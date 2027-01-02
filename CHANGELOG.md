@@ -6,6 +6,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-02 — A cluster's card opens with a line of help (BLUE, build 2027-01-02j)
+
+- **Asked for by the author:** the first line of every cluster's script says what the diamonds under it are: "The diamonds below are the gateways to works reflecting the topic <cluster name>." Any description of the cluster follows on the next line.
+- **`viewer.js`**, where a node's text is made into its card: the line is made there from the cluster's name and is not stored, so a new or renamed cluster has it at once. Singular wording for a cluster with one gateway; no line for a cluster with none (21 of 129 today), which shows its name as before. Browse only: Create shows the stored script.
+- **Checked** in a headless browser at desktop size: Water/Reflection and The Liminal (plural), Snow (singular), Stars (no gateway, name only); the gateways sit below the cluster in each.
+
 ## 2027-01-02 — The dominant cluster: cancelled when a work outside it is opened; BACK rebuilds the title view (GREEN, build 2027-01-02i)
 
 - **The rule, agreed with the author:** the cluster a reader pressed lasts through gateway, title and sections, and is cancelled when they open something that is not in it. Until now a gateway or title with nothing in the cluster only left it out of the picture; it was still remembered and came back at the next work that had parts in it. `handleGatewayClick` and `handleTitlePageTap` now clear it.
