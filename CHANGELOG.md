@@ -6,6 +6,11 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-02 — The cluster help line: one wording for every cluster (RED, build 2027-01-02k)
+
+- **The author's word:** no special cases. Every cluster's card opens "Any diamonds below are gateways to works reflecting the topic <cluster name>.", whether it has many gateways, one or none. The singular form and the no-line case of build j are gone.
+- **Checked** in a headless browser at desktop size: Water/Reflection, Snow (one gateway), Stars (none) and The Liminal all carry the same line.
+
 ## 2027-01-02 — A cluster's card opens with a line of help (BLUE, build 2027-01-02j)
 
 - **Asked for by the author:** the first line of every cluster's script says what the diamonds under it are: "The diamonds below are the gateways to works reflecting the topic <cluster name>." Any description of the cluster follows on the next line.

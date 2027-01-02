@@ -2615,7 +2615,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2027-01-02j' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2027-01-02k' };
 
 let bdViewTitleText = '';
 
@@ -7964,17 +7964,14 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
       // name. Made here and not stored: a new or renamed cluster has it at
       // once, and the stored text stays the cluster's own description, which
       // follows on the next line. Browse only: Create shows the script as it
-      // is stored. A cluster with no gateway gets no line (nothing is below).
+      // is stored. ONE wording for every cluster, whether it has many gateways,
+      // one or none (the author: "no need to consider the 0 and 1 gateway
+      // cases as special").
       // Not added twice if a stored text already opens with it.
       let clusterHelp = '';
       if (type === 'Cluster' && bdViewMode !== 'create') {
-        const nGw = node.incomers('edge[type="CONTAINS_CLUSTER"]').length;
         const cName = String(node.data('name') || node.data('label') || '').replace(/\s+/g, ' ').trim();
-        if (nGw > 0 && cName) {
-          clusterHelp = (nGw === 1
-            ? 'The diamond below is the gateway to a work reflecting the topic '
-            : 'The diamonds below are the gateways to works reflecting the topic ') + cName + '.';
-        }
+        if (cName) clusterHelp = 'Any diamonds below are gateways to works reflecting the topic ' + cName + '.';
       }
       const ownProse = nodeProse(fullText) || '';
       const rawText  = isHub ? ''
