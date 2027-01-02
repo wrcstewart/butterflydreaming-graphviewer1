@@ -2615,7 +2615,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2027-01-02g' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2027-01-02h' };
 
 let bdViewTitleText = '';
 
@@ -7918,6 +7918,22 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
       // always the node in front of them. This is the fresh-open branch, which
       // a Back reaches too (textOnly), so one call covers both routes in.
       syncAddressBar(node);
+      // 2027-01-02 — THE REMEMBERED CLUSTER IS FORGOTTEN WHEN THE READER
+      // LEAVES THE CLUSTER-TO-WORK CHAIN (the author's decision). It was
+      // never cleared, so a reader who had reached a work through a cluster,
+      // gone back up to Quick Gateways and chosen a work there got that old
+      // cluster in the gateway and title views, a theme they had not picked
+      // this time, and only when the work happened to have parts in it. The
+      // chain is a cluster and any text node (gateway, title, section, and
+      // what hangs off them); opening anything else (Quick Gateways, Paths,
+      // a family, an information page) ends it. A Back reaches here too.
+      {
+        const t = node.data('type');
+        if (t !== 'Cluster' && t !== 'TextNode') {
+          lastClusterNode = null;
+          currentClusterColour = null;
+        }
+      }
       // A copy-scope notice names the node it was copied from, so it cannot
       // survive moving to a different one.
       dismissCopyScopeNotice();

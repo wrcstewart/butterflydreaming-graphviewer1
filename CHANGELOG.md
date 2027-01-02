@@ -6,6 +6,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-02 — The remembered cluster is forgotten on leaving the cluster-to-work chain (RED, build 2027-01-02h)
+
+- **Reported by the author:** a work reached through a cluster, then Quick Gateways, then a work again "still remembers the former cluster".
+- **`viewer.js`**, fresh-open branch of `advanceOrNavigate`: opening a node that is neither a cluster nor a text node (Quick Gateways, Paths, a family, an information page) clears `lastClusterNode` and `currentClusterColour`. Inside the chain (cluster, gateway, title, section) the cluster is kept.
+- **Checked** at desktop size: through Water/Reflection the gateway and title views of the Tao Te Ching show the cluster; after opening Quick Gateways the same gateway shows gateway and title only, and its title view has no cluster and nothing coloured, also when reached again from a section.
+
 ## 2027-01-02 — Title view: the cluster is shown only when the work's parts belong to it (BLUE, build 2027-01-02g)
 
 - **The author's decision.** The title view showed whichever cluster was visited last, even beside a work with nothing in it. Now, as the gateway view already does, it shows the cluster only when at least one of that title's parts is in it; otherwise the row is gateway and title. Unchanged while the curator is assigning parts to clusters.
