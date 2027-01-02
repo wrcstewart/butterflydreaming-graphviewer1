@@ -53,6 +53,11 @@ const TIMES   = Infinity;   // how many times each suggestion is made, per brows
 const DELAY_S      = 5;      // seconds after the node is opened, at the least
 const S_PER_WORD   = 0.2;    // 300 words a minute (200 at first; the author: be sure it starts before the reader finishes)
 const DELAY_MAX_S  = 180;
+// FOR TESTING (the author, 2027-01-02: "make it so it starts after 5 seconds
+// for testing purposes"). While this is a number, every suggestion starts
+// that many seconds after the node is opened, whatever the length of its
+// text. Set it to null to go back to the reading-time wait above.
+const TEST_WAIT_S  = 5;
 
 // The author's script for the first path: node -> the node to press next.
 const NEXT = {
@@ -159,7 +164,8 @@ function onNodeRead(e) {
   const scripted = Object.prototype.hasOwnProperty.call(NEXT, name) || Object.prototype.hasOwnProperty.call(CONTROLS, name);
   const key = scripted ? name : (d.kind ? 'kind:' + d.kind : name);
   if (timesShown(key) >= TIMES) return;
-  const wait = Math.min(DELAY_MAX_S, Math.max(DELAY_S, (Number(d.words) || 0) * S_PER_WORD));
+  const wait = (TEST_WAIT_S != null) ? TEST_WAIT_S
+    : Math.min(DELAY_MAX_S, Math.max(DELAY_S, (Number(d.words) || 0) * S_PER_WORD));
   state.wait = wait;
   state.pending = () => begin(d, key);
   state.timer = setTimeout(state.pending, wait * 1000);

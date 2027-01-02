@@ -6,6 +6,10 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-02 — For testing: the suggestion starts 5 seconds after a node is opened (BLUE, build 2027-01-02d)
+
+- `next_step_hints.js`: `TEST_WAIT_S = 5` bypasses the reading-time wait. `null` restores it.
+
 ## 2027-01-02 — On trial: the arrow to Arriving swells, not Arriving's ring (GREEN, build 2027-01-02c)
 
 - **The author:** the heading flash "works well", the flashing next node "less well", and "they do not work well together: the first says you are here, the second this might be where you wish to go ... try flashing the actual arrow to it. Try on Arriving to start with".
