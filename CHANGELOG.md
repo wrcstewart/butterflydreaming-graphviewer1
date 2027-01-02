@@ -6,6 +6,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-02 — Title view: the gateway and cluster no longer vanish off the top (GREEN, build 2027-01-02f)
+
+- **Reported by the author:** pressing a title node sometimes shows the gateway and the cluster, and sometimes ("I think immediately from a gateway") only the title and the sections, with the cluster's sections still coloured.
+- **Cause.** The gateway view, when it has a cluster, sets a rule that holds the gateway and cluster above the content after every layout (`gatewayTopPair`). Every view builder clears it but one: `handleTitlePageTap`. So a title pressed straight from such a gateway view had its own row (cluster, gateway, title) overridden after the fit had framed it, and the two were moved above the frame. On a wide screen that is off the canvas; on a phone they stayed in sight, in a row of their own. Reached from a section the rule had already been cleared, so the view was right.
+- **Fix.** `handleTitlePageTap` clears `gatewayTopPair`. Checked at desktop and phone size: cluster, gateway and title in one row above the sections, by either route.
+
 ## 2027-01-02 — Arrows on the first path; no flashing borders; reading-time wait restored (RED, build 2027-01-02e)
 
 - **The author:** the arrow is "much better so remove all flashing borders and put in the flashing suggestion arrow on the earlier nodes ie up as far as Paths where there are too many choices to make an arrow sensible - revert the timing to the read estimate value as before".
