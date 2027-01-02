@@ -2616,7 +2616,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2027-01-02m' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2027-01-02n' };
 
 let bdViewTitleText = '';
 
@@ -7858,7 +7858,11 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
       if (lbl && node && node.data) {
         const isPlainPassage = node.data('type') === 'TextNode' &&
                                !node.data('gateway') && !node.data('section_title');
-        lbl.style.color = isPlainPassage
+        // 2027-01-02 — a gateway's and a title's heading are white too (the
+        // author: "as it is I cannot read it"; their own colour came out a
+        // dark red on the dark strip). White is neutral for anything that
+        // derives from a cluster, and on the graph neither wears a colour.
+        lbl.style.color = (isPlainPassage || node.data('type') === 'TextNode')
           ? '#ffffff'
           : inkify(node.data('colour'), node.data('inkPurity'));
       }
@@ -9514,6 +9518,10 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
 
   function exitSnakeView() {
     cy.$('edge.row-edge').removeClass('row-edge');
+    cy.$('node.row-node').forEach(n => {      // the title view's enlarged row
+      n.removeClass('row-node');
+      n.removeStyle('width height font-size text-max-width');
+    });
     cy.$('.snake-section').forEach(n => {
       n.removeClass('snake-section');
       n.removeStyle('background-color background-opacity width height font-size text-valign text-margin-y border-width border-color border-opacity');
@@ -9842,9 +9850,39 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
       // two-node distribution (Cluster left, Title right).
       // Node dimensions used are the CSS defaults from the style block:
       //   active-cluster: 98 × 48; TextNode (gateway/title): 120 × 34.
-      const CLUSTER_W = 98,  CLUSTER_H = 48;
-      const NODE_W    = 120, NODE_H    = 34;
-      const rowH      = Math.max(CLUSTER_H, NODE_H);
+      // 2027-01-02 — THE ROW IS ENLARGED WHEN THE GRID IS DRAWN SMALL (the
+      // author: "the gateway, title and cluster nodes are very small in title
+      // view ... there is plenty of room on desktop"). A long work's grid is
+      // fitted to the canvas by shrinking the whole picture, and the three
+      // row nodes, a fixed size, shrank with it (the Tao Te Ching on a
+      // desktop: about half size). `rowScale` undoes that shrink for the row
+      // alone, so the three are drawn at about their ordinary size: at most
+      // 2.2 times, and never wider together than the grid. 1 for a short
+      // work, and close to 1 on a phone, where the grid is barely shrunk.
+      const gridW   = dispCols * stepX - gapX;
+      const gridH   = Math.ceil(count / dispCols) * stepY - gapY;
+      const fitZoom = Math.min((canvasW - 2 * layoutPad) / gridW,
+                               (canvasH - 2 * layoutPad) / (gridH + 60));
+      const rowScale = Math.max(1, Math.min(2.2, 1 / fitZoom, gridW / 470));
+      const rowNodes = [clusterNode, gatewayNode, titlePage].filter(n => n && n.length);
+      const rowSize = {};
+      rowNodes.forEach(n => {
+        n.removeStyle('width height font-size text-max-width');
+        const w = n.numericStyle('width'), h = n.numericStyle('height');
+        rowSize[n.id()] = { w: w * rowScale, h: h * rowScale };
+        if (rowScale > 1.01) {
+          n.addClass('row-node');
+          n.style({
+            'width': w * rowScale, 'height': h * rowScale,
+            'font-size': (n.numericStyle('font-size') * rowScale) + 'px',
+            'text-max-width': (parseFloat(n.style('text-max-width')) * rowScale) + 'px',
+          });
+        }
+      });
+      const sizeOf = (n, dw, dh) => (n && n.length && rowSize[n.id()]) || { w: dw, h: dh };
+      const CLUSTER_W = sizeOf(clusterNode, 98, 48).w, CLUSTER_H = sizeOf(clusterNode, 98, 48).h;
+      const NODE_W    = sizeOf(titlePage, 120, 34).w,  NODE_H    = sizeOf(titlePage, 120, 34).h;
+      const rowH      = Math.max(CLUSTER_H, NODE_H, sizeOf(gatewayNode, 170, 38).h);
       const HEADER_GAP = 5;
 
       const gridLeftEdge  = originX - dispNodeW / 2;

@@ -6,6 +6,12 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-02 — Title view: the row is enlarged when the grid is drawn small; gateway and title headings are white (RED, build 2027-01-02n)
+
+- **Reported by the author:** on a desktop the cluster, gateway and title of the title view were very small. A long work's grid is fitted by shrinking the whole picture (the Tao Te Ching: to about half), and the row's three nodes, a fixed size, shrank with it. `handleTitlePageTap` now enlarges those three by the amount of the shrink (`rowScale`: at most 2.2 times, never wider together than the grid), so they are drawn at about their ordinary size. Class `row-node`; `exitSnakeView` puts the sizes back.
+- **Also reported:** a title's card heading came out a dark red he could not read. A gateway's and a title's heading are now white, as a passage's already was.
+- **Checked:** Tao Te Ching title view at desktop size: cluster 94 x 47 px, gateway 165 x 38, title 117 x 36 on screen (about half that before), all on screen, sizes back to 98 / 170 / 120 after BACK; at phone size 73 x 37, 129 x 30, 92 x 30. Headings of the title and the gateway measured white. Pictures looked at for both sizes.
+
 ## 2027-01-02 — The cluster in a work's row has a brighter outline (BLUE, build 2027-01-02m)
 
 - **Asked for by the author.** Beside a gateway or a title the cluster's outline was drawn at the word-cloud strength (0.1), hard to see at the end of the new bright line. The cluster that ends a row line is now drawn at 0.5 (`CLOUD_ROW_OPACITY`, in `renderMembership`). Clusters beside a passage are unchanged.
