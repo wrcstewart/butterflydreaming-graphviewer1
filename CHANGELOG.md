@@ -6,6 +6,11 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-02 — The cluster in a work's row has a brighter outline (BLUE, build 2027-01-02m)
+
+- **Asked for by the author.** Beside a gateway or a title the cluster's outline was drawn at the word-cloud strength (0.1), hard to see at the end of the new bright line. The cluster that ends a row line is now drawn at 0.5 (`CLOUD_ROW_OPACITY`, in `renderMembership`). Clusters beside a passage are unchanged.
+- **Checked** at desktop size: 0.5 in the gateway view and the title view, 0.1 for the nine clusters beside a passage; the gateway view looked at in a picture.
+
 ## 2027-01-02 — A gateway shows titles only; the row of a work is joined by brighter straight lines (GREEN, build 2027-01-02l)
 
 - **The author's decision, for clarity of operation:** a cluster shows gateways, a gateway shows titles, a title shows the parts. A gateway opened through a cluster no longer shows the work's passages in that cluster; they are found in the title's tableau, coloured. It shows the cluster, the gateway and only the titles that have a part in the cluster (his choice). A module gateway, which has no titles, shows its own nodes as before.

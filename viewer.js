@@ -1272,6 +1272,7 @@ const CLOUD_OPACITY = 0.1;        // a cluster's ring beside a text (0.2 at firs
 // the parts beside it or the title. A hint, no more; these lines have no
 // arrowheads.
 const CLOUD_LINE_OPACITY = 0.18;
+const CLOUD_ROW_OPACITY = 0.5;    // the ring of the cluster in a work's row (gateway view, title view): "brighten somewhat" (the author, 2027-01-02)
 const CLOUD_COUNT_OPACITY = 0.35;      // a cluster's count beside a text: its name's colour, quieter (the author, 2026-12-24)
 let wordCloudView = false;      // true while the node being read is a text node
 let cloudLinesHidden = false;   // true while the cluster lines carry the class 'cloud-hidden'
@@ -2615,7 +2616,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2027-01-02l' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2027-01-02m' };
 
 let bdViewTitleText = '';
 
@@ -7081,7 +7082,12 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
           'border-width': 0,
           'outline-width': n.id() === centralId ? HALO_THIN * SEL_MUL_IN : HALO_THIN,
           'outline-color': MARK_RING,
-          'outline-opacity': (wordCloudView && n.data('type') === 'Cluster') ? CLOUD_OPACITY : RING_LOCAL,
+          // 2027-01-02 — the cluster at the end of a work's row (gateway
+          // view, title view) is an end of a bright line, so its outline
+          // is brighter than a cluster's beside a passage (the author).
+          'outline-opacity': (wordCloudView && n.data('type') === 'Cluster')
+            ? (n.connectedEdges('.row-edge').length ? CLOUD_ROW_OPACITY : CLOUD_OPACITY)
+            : RING_LOCAL,
           'outline-offset': 0,
         });
       });
