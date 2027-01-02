@@ -2520,6 +2520,9 @@ function playNextSpeech() {
 // a closed feature, asks for a code or offers an email for one. It says only
 // that this is a development version, and that the reading works.
 //
+// 2027-01-02 — under the title it now asks for feedback through the FEEDBACK
+// button and says nothing else (the author).
+//
 // Shown every visit, like the speech dialog and for the same reason: no state,
 // nothing to get out of step, and while BD is in development the notice is
 // worth repeating. It should be deleted outright when it stops being true —
@@ -2535,8 +2538,10 @@ function showDevNotice() {
     h.textContent = 'This is a development version';
 
     const p1 = document.createElement('p');
-    p1.textContent = 'You are very welcome to explore. All of the writing is here to be read, '
-                   + 'and everything you need for that works normally.';
+    // 2027-01-02 — the author's words, in place of "You are very welcome to
+    // explore ..." (the button's name in capitals, as in all guidance text).
+    p1.textContent = 'Please use the FEEDBACK button at the bottom of the main window '
+                   + 'to anonymously send us some feedback.';
 
     const row = document.createElement('div');
     row.className = 'si-row';
@@ -2610,7 +2615,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2027-01-01n' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2027-01-02a' };
 
 let bdViewTitleText = '';
 

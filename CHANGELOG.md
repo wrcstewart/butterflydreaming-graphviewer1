@@ -6,6 +6,10 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-02 — The development notice asks for feedback (BLUE, build 2027-01-02a)
+
+- **The author's words**, under the title "This is a development version": "Please use the FEEDBACK button at the bottom of the main window to anonymously send us some feedback." The welcome sentence is gone. `viewer.js`, `showDevNotice`.
+
 ## 2027-01-01 — The two flashes on every node (GREEN, build 2027-01-01n)
 
 The state before this is tagged `before-flash-on-every-node`.
