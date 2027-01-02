@@ -6,6 +6,10 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-02 — Development notice: "if you wish" added (RED, build 2027-01-02b)
+
+- Now: "Please use the FEEDBACK button at the bottom of the main window if you wish to anonymously send us some feedback."
+
 ## 2027-01-02 — The development notice asks for feedback (BLUE, build 2027-01-02a)
 
 - **The author's words**, under the title "This is a development version": "Please use the FEEDBACK button at the bottom of the main window to anonymously send us some feedback." The welcome sentence is gone. `viewer.js`, `showDevNotice`.

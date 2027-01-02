@@ -2541,7 +2541,7 @@ function showDevNotice() {
     // 2027-01-02 — the author's words, in place of "You are very welcome to
     // explore ..." (the button's name in capitals, as in all guidance text).
     p1.textContent = 'Please use the FEEDBACK button at the bottom of the main window '
-                   + 'to anonymously send us some feedback.';
+                   + 'if you wish to anonymously send us some feedback.';
 
     const row = document.createElement('div');
     row.className = 'si-row';
@@ -2615,7 +2615,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2027-01-02a' };
+const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2027-01-02b' };
 
 let bdViewTitleText = '';
 
