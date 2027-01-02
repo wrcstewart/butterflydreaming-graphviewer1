@@ -2615,7 +2615,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2027-01-02f' };
+const BD_CANARY_EXPECTED = { hex: '#2980b9', rgb: 'rgb(41, 128, 185)', build: '2027-01-02g' };
 
 let bdViewTitleText = '';
 
@@ -9650,7 +9650,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     // still coloured. Reached from a section the pair had already been
     // cleared (expandToNode), which is why it was only "sometimes".
     gatewayTopPair = null;
-    const clusterNode   = lastClusterNode;
+    let clusterNode     = lastClusterNode;
     const clusterColour = currentClusterColour;
 
     // Get all content parts that belong to this title page via PART_OF
@@ -9662,6 +9662,21 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     if (!parts.length) {
       expandToNode(titlePage);
       return;
+    }
+
+    // 2027-01-02 — THE CLUSTER IS SHOWN ONLY WHEN SOME PART HERE BELONGS TO
+    // IT (the author's decision). lastClusterNode is whatever cluster was
+    // seen last and is never cleared, so a work opened another way (Quick
+    // Gateways) had that cluster beside its title with no part coloured.
+    // The gateway view already validates its context (ctxValid); this is the
+    // same rule, asked of THIS title's parts, so that a cluster in the row
+    // always means "the coloured parts are the ones in it". Not while the
+    // curator is assigning parts to clusters: there the cluster is the tool.
+    if (clusterNode && clusterNode.length && !clusterEditActive()) {
+      const cid = clusterNode.id();
+      const any = parts.some(n => n.outgoers('edge[type="CLUSTER_REL"]')
+        .some(e => e.target().id() === cid));
+      if (!any) clusterNode = null;
     }
 
     exitSnakeView();

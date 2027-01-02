@@ -6,6 +6,11 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-02 — Title view: the cluster is shown only when the work's parts belong to it (BLUE, build 2027-01-02g)
+
+- **The author's decision.** The title view showed whichever cluster was visited last, even beside a work with nothing in it. Now, as the gateway view already does, it shows the cluster only when at least one of that title's parts is in it; otherwise the row is gateway and title. Unchanged while the curator is assigning parts to clusters.
+- **Checked** at phone and desktop size: after Water/Reflection, the Tao Te Ching title shows the cluster (11 parts coloured); Song of Myself, The Voice and Clever Elsie, which have none in it, show no cluster; Dreaming of Li Bai and Zhuangzi, with one each, show it.
+
 ## 2027-01-02 — Title view: the gateway and cluster no longer vanish off the top (GREEN, build 2027-01-02f)
 
 - **Reported by the author:** pressing a title node sometimes shows the gateway and the cluster, and sometimes ("I think immediately from a gateway") only the title and the sections, with the cluster's sections still coloured.
