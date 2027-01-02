@@ -2616,7 +2616,7 @@ function showSpeechIntro() {
 // `ok` is computed from the COLOUR alone. So a readout that was telling the
 // truth was contradicting itself in the same line, and I read the half that
 // agreed with me. `ok` now takes the build into account too.
-const BD_CANARY_EXPECTED = { hex: '#c0392b', rgb: 'rgb(192, 57, 43)', build: '2027-01-02n' };
+const BD_CANARY_EXPECTED = { hex: '#27ae60', rgb: 'rgb(39, 174, 96)', build: '2027-01-02o' };
 
 let bdViewTitleText = '';
 
@@ -9520,6 +9520,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
     cy.$('edge.row-edge').removeClass('row-edge');
     cy.$('node.row-node').forEach(n => {      // the title view's enlarged row
       n.removeClass('row-node');
+      n.removeScratch('_rowScale');
       n.removeStyle('width height font-size text-max-width');
     });
     cy.$('.snake-section').forEach(n => {
@@ -9872,6 +9873,7 @@ function setupInteractions(cy, wsRef, addBadge, youCy) {
         rowSize[n.id()] = { w: w * rowScale, h: h * rowScale };
         if (rowScale > 1.01) {
           n.addClass('row-node');
+          n.scratch('_rowScale', rowScale);   // read by the count badge
           n.style({
             'width': w * rowScale, 'height': h * rowScale,
             'font-size': (n.numericStyle('font-size') * rowScale) + 'px',
@@ -11293,7 +11295,10 @@ function setupNrBadges(cy) {
       // has in the cluster being viewed): those say something.
       if (node.data('type') === 'TextNode' && !node.data('gateway')) { div.style.display = 'none'; return; }
       div.style.display = 'block';
-      div.style.fontSize = fontSize;
+      // 2027-01-02 — a node enlarged in the title view's row (class
+      // 'row-node') has its count enlarged by the same amount (the author).
+      const rowK = node.hasClass('row-node') ? (node.scratch('_rowScale') || 1) : 1;
+      div.style.fontSize = rowK > 1 ? (Math.max(5, 9 * cy.zoom() * rowK) + 'px') : fontSize;
       // The word-cloud look: beside a text, a cluster's count takes the
       // colour of the cluster's own name (the author, 2026-12-24: "do not
       // remove the count but put it in same colour as the Cluster name

@@ -6,6 +6,11 @@ The full commit history in `git log` is authoritative; this file is the friendli
 
 ---
 
+## 2027-01-02 — Title view: the cluster's count is enlarged with the cluster (GREEN, build 2027-01-02o)
+
+- **Asked for by the author.** The count under a cluster's name is drawn by the page, not the graph, so it did not grow with the enlarged row. The badge now reads the node's row scale (`_rowScale` in the node's scratch) and grows by the same amount.
+- **Checked** at desktop size in the Tao Te Ching title view: 8.5 px (5 px before); looked at in a picture.
+
 ## 2027-01-02 — Title view: the row is enlarged when the grid is drawn small; gateway and title headings are white (RED, build 2027-01-02n)
 
 - **Reported by the author:** on a desktop the cluster, gateway and title of the title view were very small. A long work's grid is fitted by shrinking the whole picture (the Tao Te Ching: to about half), and the row's three nodes, a fixed size, shrank with it. `handleTitlePageTap` now enlarges those three by the amount of the shrink (`rowScale`: at most 2.2 times, never wider together than the grid), so they are drawn at about their ordinary size. Class `row-node`; `exitSnakeView` puts the sizes back.
